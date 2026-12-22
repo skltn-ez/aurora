@@ -103,6 +103,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final SettingsValues v = SettingsValues(ref, all);
     final String? pane = _pane;
 
+    // Analytics has its own header and its own scrolling list, so it takes
+    // the whole page. Inside the list below it has no height and stays blank.
+    if (pane == 'log' && widget.analyticsBuilder != null) {
+      return widget.analyticsBuilder!(_back);
+    }
+
     return Column(
       children: <Widget>[
         // Header: back button + script title, like the design's 52px top.
@@ -354,21 +360,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       'talk' => buildTalkPane(v),
       'groups' => const GroupsPane(),
       'mem' => MemoryPane(v: v),
-      'log' => _analyticsPane(),
+      'log' => const AuroraEmptyState(
+        title: 'Analytics',
+        message: "Analytics isn't available yet.",
+      ),
       'upd' => UpdatesPane(v: v, onLeave: _leave),
       'data' => DataPane(v: v),
       _ => const SizedBox.shrink(),
     };
-  }
-
-  Widget _analyticsPane() {
-    final Widget Function(VoidCallback)? builder = widget.analyticsBuilder;
-    if (builder == null) {
-      return const AuroraEmptyState(
-        title: 'Analytics',
-        message: "Analytics isn't available yet.",
-      );
-    }
-    return builder(() => setState(() => _pane = null));
   }
 }

@@ -137,6 +137,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Settings > Analytics shows the page, and back returns', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+    await tester.runAsync(
+      () => data.tasks.createTask(title: 'Wash scooter', day: data.ctx.today()),
+    );
+
+    await tester.tap(find.bySemanticsLabel('Settings').first);
+    await settle(tester);
+    await tester.ensureVisible(find.text('Analytics'));
+    await tester.tap(find.text('Analytics'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Analytics'), findsOneWidget);
+    expect(find.textContaining('Wash scooter'), findsWidgets);
+
+    await tester.tap(find.bySemanticsLabel('Back').first);
+    await settle(tester);
+    expect(find.byType(AnalyticsPane), findsNothing);
+    expect(find.text('Your data'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every Settings page opens from the list without an error', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+    await tester.tap(find.bySemanticsLabel('Settings').first);
+    await settle(tester);
+    for (final String title in settingsPaneTitles.values) {
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+      await settle(tester);
+      expect(tester.takeException(), isNull, reason: title);
+      expect(find.text('What I call you'), findsNothing, reason: title);
+      await tester.tap(find.bySemanticsLabel('Back').first);
+      await settle(tester);
+      expect(find.text('What I call you'), findsOneWidget, reason: title);
+    }
+  });
+
   testWidgets('Insights opens Analytics and Analytics goes back', (
     WidgetTester tester,
   ) async {

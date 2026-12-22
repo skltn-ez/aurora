@@ -1,5 +1,6 @@
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/data/data.dart';
+import 'package:aurora/ui/insights/analytics_pane.dart';
 import 'package:aurora/ui/settings/settings_page.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:aurora/ui/shared/shared.dart';
@@ -92,7 +93,8 @@ Future<void> _checkPane(
       SettingsPage(
         key: UniqueKey(),
         initialPane: pane,
-        analyticsBuilder: (VoidCallback onBack) => const Text('Analytics body'),
+        analyticsBuilder: (VoidCallback onBack) =>
+            AnalyticsPane(onBack: onBack),
       ),
       brightness: brightness,
       textScale: 2,
@@ -107,7 +109,7 @@ Future<void> _checkPane(
     reason: 'pane $pane in ${brightness.name}',
   );
 
-  final Finder list = find.byType(ListView);
+  final Finder list = find.byType(pane == 'log' ? CustomScrollView : ListView);
   for (int step = 0; step < 10; step++) {
     await tester.drag(list, const Offset(0, -600));
     await tester.pump();
@@ -189,7 +191,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Analytics'), findsWidgets);
+    // The pane brings its own header, so Settings adds none.
+    expect(find.text('Analytics'), findsNothing);
     expect(find.text('Analytics body'), findsOneWidget);
 
     await tester.tap(find.text('Back to list'));
