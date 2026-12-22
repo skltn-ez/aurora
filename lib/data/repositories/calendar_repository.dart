@@ -89,6 +89,7 @@ class CalendarRepository {
     String? externalId,
     int reminderLeadMinutes = 0,
     String who = 'aurora',
+    bool logChange = true,
   }) => db.transaction(() async {
     CalendarEvent? existing;
     if (id != null) {
@@ -126,31 +127,39 @@ class CalendarRepository {
         db.calendarEvents,
       )..where((e) => e.id.equals(eid))).write(row.toCompanion(false));
     }
-    final after = {target: await _snap.event(eid)};
-    await _recorder.record(
-      who: who,
-      kind: 'calendar',
-      summary: existing == null ? 'Added $title' : 'Edited $title',
-      before: before,
-      after: after,
-    );
+    if (logChange) {
+      final after = {target: await _snap.event(eid)};
+      await _recorder.record(
+        who: who,
+        kind: 'calendar',
+        summary: existing == null ? 'Added $title' : 'Edited $title',
+        before: before,
+        after: after,
+      );
+    }
     return row;
   });
 
-  Future<void> deleteEvent(String eventId, {String who = 'user'}) =>
-      db.transaction(() async {
-        final event = await byId(eventId);
-        if (event == null) return;
-        final before = {'event:$eventId': await _snap.event(eventId)};
-        await (db.delete(
-          db.calendarEvents,
-        )..where((e) => e.id.equals(eventId))).go();
-        await _recorder.record(
-          who: who,
-          kind: 'calendar',
-          summary: 'Deleted ${event.title}',
-          before: before,
-          after: <String, Object?>{'event:$eventId': null},
-        );
-      });
+  /// Deletes an event row. [logChange] false is for sync bookkeeping (a
+  /// remote delete pulled in): it is not the user's history and is not undone.
+  Future<void> deleteEvent(
+    String eventId, {
+    String who = 'user',
+    bool logChange = true,
+  }) => db.transaction(() async {
+    final event = await byId(eventId);
+    if (event == null) return;
+    final before = {'event:$eventId': await _snap.event(eventId)};
+    await (db.delete(
+      db.calendarEvents,
+    )..where((e) => e.id.equals(eventId))).go();
+    if (!logChange) return;
+    await _recorder.record(
+      who: who,
+      kind: 'calendar',
+      summary: 'Deleted ${event.title}',
+      before: before,
+      after: <String, Object?>{'event:$eventId': null},
+    );
+  });
 }

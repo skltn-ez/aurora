@@ -7,5 +7,8 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         UpdatesChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
+        CalendarChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
+        StepsChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
     }
+
 }
