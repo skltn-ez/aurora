@@ -140,12 +140,19 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
   required String today,
   required String currency,
 }) => switch (a) {
-  AddTaskAction(:final title, :final day, :final timeMinutes, :final repeat) =>
+  AddTaskAction(
+    :final title,
+    :final day,
+    :final timeMinutes,
+    :final repeat,
+    :final groupName,
+  ) =>
     (
       title,
       [
         dayLabel(day, today),
         if (timeMinutes != null) clockText(timeMinutes),
+        if (groupName != null && groupName.isNotEmpty) groupName,
         if (repeat == 'day') 'every day',
         if (repeat == 'weekday') 'weekdays',
         if (repeat == 'week') 'every ${weekdayName(day)}',

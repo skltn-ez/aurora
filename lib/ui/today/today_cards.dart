@@ -21,10 +21,11 @@ Widget cardLink(
   required String label,
   required String semanticLabel,
   VoidCallback? onTap,
+  bool? expanded,
 }) {
   final AuroraTheme theme = AuroraTheme.of(context);
   final AuroraColors c = theme.colors;
-  return AuroraPressable(
+  Widget button = AuroraPressable(
     onTap: onTap,
     semanticLabel: semanticLabel,
     child: ConstrainedBox(
@@ -42,6 +43,10 @@ Widget cardLink(
       ),
     ),
   );
+  if (expanded != null) {
+    button = Semantics(expanded: expanded, child: button);
+  }
+  return button;
 }
 
 /// The "What's next" card: the next timed item, the one after it, and the
@@ -207,6 +212,9 @@ class TaskListCard extends ConsumerWidget {
     this.showDayFor,
     this.emptyText,
     this.onAdd,
+    this.headerAction,
+    this.belowHeader,
+    this.filterEmptyText,
   });
 
   final String title;
@@ -221,6 +229,15 @@ class TaskListCard extends ConsumerWidget {
   final String? emptyText;
   final VoidCallback? onAdd;
 
+  /// A link-style action shown in the card head (for the Groups filter).
+  final Widget? headerAction;
+
+  /// Extra content below the title row (the filter chips).
+  final Widget? belowHeader;
+
+  /// Shown when [items] is empty because a filter matched nothing.
+  final String? filterEmptyText;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AuroraTheme theme = AuroraTheme.of(context);
@@ -233,6 +250,11 @@ class TaskListCard extends ConsumerWidget {
     final List<Bill> bills =
         ref.watch(allBillsProvider).value ?? const <Bill>[];
     final String currency = ref.watch(currencyProvider);
+    final Map<String, TaskGroup> groups = <String, TaskGroup>{
+      for (final TaskGroup g
+          in ref.watch(groupsProvider).value ?? const <TaskGroup>[])
+        g.id: g,
+    };
     // A task turns late while the page is open.
     ref.watch(nowTickProvider);
     final List<TaskOccurrence> sorted = lateFirst(
@@ -241,6 +263,9 @@ class TaskListCard extends ConsumerWidget {
       zone: zone,
       today: todayKey,
     );
+    final bool isFilteredEmpty = sorted.isEmpty && filterEmptyText != null;
+    final bool isRealEmpty =
+        sorted.isEmpty && filterEmptyText == null && emptyText != null;
     return AuroraCard(
       padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
       child: Column(
@@ -248,15 +273,39 @@ class TaskListCard extends ConsumerWidget {
         children: <Widget>[
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              title,
-              style: theme.text.title18.copyWith(color: c.ink),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.text.title18.copyWith(color: c.ink),
+                  ),
+                ),
+                if (headerAction case final Widget action)
+                  Flexible(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      heightFactor: 1,
+                      child: action,
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (sorted.isNotEmpty)
+          ?belowHeader,
+          if (isFilteredEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 14, right: 8),
+              child: Text(
+                filterEmptyText!,
+                style: theme.text.body16.copyWith(color: c.mute),
+              ),
+            )
+          else if (sorted.isNotEmpty)
             for (final TaskOccurrence o in sorted)
-              _row(context, o, todayKey, zone, clock, bills, currency)
-          else if (emptyText != null)
+              _row(context, o, todayKey, zone, clock, bills, currency, groups)
+          else if (isRealEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: Column(
@@ -292,13 +341,16 @@ class TaskListCard extends ConsumerWidget {
     AppClock clock,
     List<Bill> bills,
     String currency,
+    Map<String, TaskGroup> groups,
   ) {
     final Bill? bill = billForTask(bills, o.task.id);
     final bool isBill = bill != null;
     final bool late = taskIsLate(o, clock: clock, zone: zone, today: todayKey);
-    final String? sub = isBill
+    final TaskGroup? group = groups[o.task.groupId];
+    final String? billText = isBill
         ? billSub(bill, done: o.done, currency: currency)
         : null;
+    final String sub = <String>[?group?.name, ?billText].join(', ');
     final String label = o.done
         ? 'Mark as not done: ${o.task.title}'
         : isBill
@@ -314,7 +366,8 @@ class TaskListCard extends ConsumerWidget {
       onOpen: () => showTaskSheet(context, taskId: o.task.id, day: o.day),
       isBill: isBill,
       late: late,
-      sub: sub,
+      sub: sub.isEmpty ? null : sub,
+      groupColor: group?.color,
     );
   }
 

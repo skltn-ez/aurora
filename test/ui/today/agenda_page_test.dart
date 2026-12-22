@@ -55,7 +55,7 @@ void main() {
     expect(find.text("What's next"), findsOneWidget);
     expect(
       find.text(
-        'Nothing with a time yet. Connect a calendar, or tell me something '
+        'Nothing coming up. Connect a calendar, or tell me something '
         'like "dentist tomorrow at 10".',
       ),
       findsOneWidget,

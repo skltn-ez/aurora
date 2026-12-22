@@ -39,6 +39,7 @@ class TaskRow extends StatelessWidget {
     this.isBill = false,
     this.late = false,
     this.sub,
+    this.groupColor,
   });
 
   final String title;
@@ -52,12 +53,16 @@ class TaskRow extends StatelessWidget {
   final bool late;
   final String? sub;
 
+  /// The task group's colour, or null when it has no group.
+  final int? groupColor;
+
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final String subText = sub ?? '';
-    final bool showSub = late || subText.isNotEmpty || repeats;
+    final bool showSub =
+        late || subText.isNotEmpty || repeats || groupColor != null;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 50),
       child: Row(
@@ -120,6 +125,17 @@ class TaskRow extends StatelessWidget {
                                             style: theme.text.body15.copyWith(
                                               color: c.red,
                                               fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        if (groupColor != null)
+                                          ExcludeSemantics(
+                                            child: Container(
+                                              width: 10,
+                                              height: 10,
+                                              decoration: BoxDecoration(
+                                                color: Color(groupColor!),
+                                                shape: BoxShape.circle,
+                                              ),
                                             ),
                                           ),
                                         if (subText.isNotEmpty)

@@ -52,6 +52,7 @@ ShellEnv _journeyEnv(Env data) {
     calendar: CalendarRepository(data.db, data.ctx),
     memory: MemoryRepository(data.db, data.ctx),
     history: HistoryRepository(data.db, data.ctx),
+    groups: GroupRepository(data.db, data.ctx),
   );
   return ShellEnv(
     db: base.db,

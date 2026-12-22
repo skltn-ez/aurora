@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../shared/shared.dart';
-import 'group_chips.dart';
+import 'agenda_data.dart';
 import 'sheet_bits.dart';
 import 'today_toast.dart';
 

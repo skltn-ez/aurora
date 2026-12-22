@@ -324,7 +324,7 @@ void main() {
       await _settle(tester);
       expect(
         find.text(
-          "Nothing with a time yet. Connect a calendar, or tell me something like \"dentist tomorrow at 10\".",
+          "Nothing coming up. Connect a calendar, or tell me something like \"dentist tomorrow at 10\".",
         ),
         findsOneWidget,
       );

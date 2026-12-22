@@ -16,7 +16,7 @@ import '../../platform/updates/updates.dart';
 import '../money/money_format.dart';
 import '../money/money_providers.dart';
 import '../shared/shared.dart';
-import '../today/group_chips.dart';
+import '../today/agenda_data.dart' show groupsProvider;
 import 'calendar_pane.dart';
 import 'data_pane.dart';
 import 'groups_pane.dart';

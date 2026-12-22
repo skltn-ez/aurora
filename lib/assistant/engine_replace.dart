@@ -131,12 +131,18 @@ extension _Replacement on AssistantEngine {
   ) async {
     try {
       final localCtx = await _localContext();
-      final parsed = LocalAgent.parse(text, ctx.now(), localCtx);
+      final originalParsed = LocalAgent.parse(text, ctx.now(), localCtx);
       // The title question this message once answered, never a newer one.
       final pending = _titleAnswers[replaces];
+      final (parsed, group) = await _withGroup(
+        text,
+        originalParsed,
+        localCtx,
+        answersTitle: pending != null,
+      );
 
-      if (_containsSecret(parsed)) {
-        final steps = await _planner(localCtx.currency).plan(parsed);
+      if (_containsSecret(originalParsed)) {
+        final steps = await _planner(localCtx.currency).plan(originalParsed);
         if (gen != _generation) return const _PlanStopped();
         return _PlanReady(
           _TurnPlan(
@@ -148,7 +154,7 @@ extension _Replacement on AssistantEngine {
         );
       }
 
-      final marks = _marksFor(parsed, text);
+      final marks = _marksFor(originalParsed, text);
       if (pending != null) {
         if (_isCancel(text)) {
           return _PlanReady(
@@ -161,6 +167,7 @@ extension _Replacement on AssistantEngine {
           );
         }
         if (_isPlainTitle(parsed, ctx.today())) {
+          final live = await _liveGroup(pending.groupId);
           return _PlanReady(
             _TurnPlan(
               steps: [
@@ -170,6 +177,8 @@ extension _Replacement on AssistantEngine {
                     day: pending.day,
                     timeMinutes: pending.timeMinutes,
                     leadMinutes: localCtx.defaultLeadMinutes,
+                    groupId: live?.id,
+                    groupName: live?.name,
                   ),
                 ),
               ],
@@ -209,9 +218,10 @@ extension _Replacement on AssistantEngine {
             if (answer.isNotEmpty) steps.add(SayStep(answer));
             final result = value.result;
             if (result != null && result is! NotUnderstood) {
+              final sg = await _taskGroup(text, result);
               steps.addAll(
                 await _planner(localCtx.currency)
-                    .plan(result, fromService: true),
+                    .plan(result, fromService: true, group: sg.group),
               );
             }
             if (steps.isEmpty) steps.add(await _offline(parsed));
@@ -227,7 +237,8 @@ extension _Replacement on AssistantEngine {
         }
       }
 
-      final steps = await _planner(localCtx.currency).plan(parsed);
+      final steps = await _planner(localCtx.currency)
+          .plan(parsed, group: group);
       if (gen != _generation) return const _PlanStopped();
       return _PlanReady(
         _TurnPlan(steps: steps, userText: text, marks: marks, heard: true),

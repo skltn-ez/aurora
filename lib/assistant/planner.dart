@@ -8,6 +8,7 @@ import 'package:aurora/agent/local/local_agent.dart';
 import 'package:aurora/assistant/actions.dart';
 import 'package:aurora/assistant/answers.dart';
 import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/assistant/group_words.dart';
 import 'package:aurora/assistant/matching.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
@@ -41,10 +42,17 @@ final class UndoLastStep extends Step {
 
 /// "Remind me tonight": asks for the title and keeps the time for the answer.
 final class AskTitleStep extends Step {
-  const AskTitleStep({required this.day, this.timeMinutes});
+  const AskTitleStep({
+    required this.day,
+    this.timeMinutes,
+    this.groupId,
+    this.groupName,
+  });
 
   final String day;
   final int? timeMinutes;
+  final String? groupId;
+  final String? groupName;
 }
 
 const String suggestionText =
@@ -93,9 +101,10 @@ class Planner {
   Future<List<Step>> plan(
     LocalAgentResult result, {
     bool fromService = false,
+    TaskGroup? group,
   }) async {
     final out = <Step>[];
-    await _add(out, result, fromService);
+    await _add(out, result, fromService, group);
     return out;
   }
 
@@ -103,14 +112,15 @@ class Planner {
     List<Step> out,
     LocalAgentResult r,
     bool fromService,
+    TaskGroup? group,
   ) async {
     switch (r) {
       case Several(:final results):
         for (final child in results) {
-          await _add(out, child, fromService);
+          await _add(out, child, fromService, group);
         }
       case AddTask():
-        out.addAll(_addTask(r, fromService));
+        out.addAll(_addTask(r, fromService, group));
       case AddHabit():
         out.add(
           ActStep(
@@ -192,6 +202,8 @@ class Planner {
           AskTitleStep(
             day: dayKey(r.day),
             timeMinutes: r.time?.minutesSinceMidnight,
+            groupId: group?.id,
+            groupName: group?.name,
           ),
         );
       case AddMeal():

@@ -228,6 +228,7 @@ AssistantEngine engineOver(Env env, RemoteAgent remote) => AssistantEngine(
   calendar: env.calendar,
   memory: env.memory,
   history: env.history,
+  groups: env.groups,
 );
 
 /// The cards in [entries], in order.

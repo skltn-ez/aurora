@@ -17,6 +17,8 @@ AssistantAction? actionFromJson(Object? raw) {
         timeMinutes: _intOrNull(m, 'time', 0, 1439),
         leadMinutes: _int(m, 'lead', 0, maxLeadMinutes),
         repeat: _choice(m, 'repeat', const ['', 'day', 'weekday', 'week']),
+        groupId: _strOrNull(m, 'groupId', 80),
+        groupName: _strOrNull(m, 'groupName', 20),
       ),
       'addHabit' => AddHabitAction(
         name: _str(m, 'name', 120),

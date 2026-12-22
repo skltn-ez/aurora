@@ -136,6 +136,7 @@ final class ShellEnv {
       calendar: CalendarRepository(db, clock),
       memory: MemoryRepository(db, clock),
       history: HistoryRepository(db, clock),
+      groups: GroupRepository(db, clock),
     );
     final SwitchingVoice voice = SwitchingVoice(
       setting: () => settings.getString(kVoiceServiceSetting),

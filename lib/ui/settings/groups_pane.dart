@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../shared/shared.dart';
-import '../today/group_chips.dart';
+import '../today/agenda_data.dart' show groupsProvider;
 import '../today/group_sheet.dart';
 import 'settings_panes_a.dart';
 import 'settings_rows.dart';

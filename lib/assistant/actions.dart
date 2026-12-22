@@ -38,6 +38,8 @@ final class AddTaskAction extends AssistantAction {
     this.timeMinutes,
     this.leadMinutes = 0,
     this.repeat = '',
+    this.groupId,
+    this.groupName,
   });
 
   final String title;
@@ -45,6 +47,12 @@ final class AddTaskAction extends AssistantAction {
   final int? timeMinutes;
   final int leadMinutes;
   final String repeat;
+
+  /// The group to place the task in, or null.
+  final String? groupId;
+
+  /// The group name shown on the card, or null.
+  final String? groupName;
 
   @override
   CardKind get cardKind => CardKind.task;
@@ -60,6 +68,8 @@ final class AddTaskAction extends AssistantAction {
     'time': timeMinutes,
     'lead': leadMinutes,
     'repeat': repeat,
+    'groupId': groupId,
+    'groupName': groupName,
   };
 }
 

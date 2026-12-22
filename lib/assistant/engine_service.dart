@@ -26,7 +26,7 @@ extension _ServiceAnswers on AssistantEngine {
       if (identical(_remoteToken, token)) _remoteToken = null;
     }
     if (gen != _generation) return;
-    final steps = await _stepsFor(outcome, parsed, currency);
+    final steps = await _stepsFor(outcome, parsed, currency, text);
     if (steps == null) return;
     await _applySteps(steps, gen, ownerRowId: ownerRowId);
   }
@@ -36,6 +36,7 @@ extension _ServiceAnswers on AssistantEngine {
     RemoteOutcome<AiUnderstanding> outcome,
     LocalAgentResult parsed,
     String currency,
+    String text,
   ) async {
     switch (outcome) {
       case RemoteAnswered(:final value):
@@ -44,8 +45,10 @@ extension _ServiceAnswers on AssistantEngine {
         if (answer.isNotEmpty) steps.add(SayStep(answer));
         final result = value.result;
         if (result != null && result is! NotUnderstood) {
+          final sg = await _taskGroup(text, result);
           steps.addAll(
-            await _planner(currency).plan(result, fromService: true),
+            await _planner(currency)
+                .plan(result, fromService: true, group: sg.group),
           );
         }
         if (steps.isEmpty) steps.add(await _offline(parsed));
@@ -173,5 +176,45 @@ extension _ServiceAnswers on AssistantEngine {
       last = m.end;
     }
     return out;
+  }
+
+  /// Reads the group out of [text], and the task without the group's words.
+  ///
+  /// "Finish the essay" means mark it done, unless there is no such task and
+  /// the user named a group for it or was just asked for a title.
+  Future<(LocalAgentResult, TaskGroup?)> _withGroup(
+    String text,
+    LocalAgentResult parsed,
+    LocalAgentContext localCtx, {
+    required bool answersTitle,
+  }) async {
+    final adds = isTaskAddResult(parsed);
+    if (!adds && parsed is! CompleteTask) return (parsed, null);
+    final match = extractGroup(text, await groups.groups());
+    if (adds) {
+      if (match.group == null) return (parsed, null);
+      final without = LocalAgent.parse(match.text, ctx.now(), localCtx);
+      return isTaskAddResult(without) ? (without, match.group) : (parsed, null);
+    }
+    if (match.group == null && !answersTitle) return (parsed, null);
+    final done = LocalAgent.parse(match.text, ctx.now(), localCtx);
+    final words = done is CompleteTask ? done.words : match.text;
+    final open = await openTasks(db, tasks, ctx.today());
+    if (matchTask(words, open) is! NoTaskMatch) return (done, null);
+    final added = LocalAgent.parse('add ${match.text}', ctx.now(), localCtx);
+    return added is AddTask ? (added, match.group) : (parsed, null);
+  }
+
+  Future<GroupMatch> _taskGroup(String text, LocalAgentResult parsed) async {
+    if (!isTaskAddResult(parsed)) return GroupMatch(text, null);
+    return extractGroup(text, await groups.groups());
+  }
+
+  Future<TaskGroup?> _liveGroup(String? id) async {
+    if (id == null) return null;
+    for (final g in await groups.groups()) {
+      if (g.id == id) return g;
+    }
+    return null;
   }
 }

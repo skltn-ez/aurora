@@ -1,7 +1,7 @@
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/data/data.dart';
+import 'package:aurora/ui/today/agenda_data.dart';
 import 'package:aurora/ui/shared/shared.dart';
-import 'package:aurora/ui/today/group_chips.dart';
 import 'package:aurora/ui/today/group_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

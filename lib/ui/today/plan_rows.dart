@@ -25,6 +25,7 @@ class PlanRow {
     this.task,
     this.event,
     this.habit,
+    this.groupColor,
   });
 
   final PlanKind kind;
@@ -47,6 +48,9 @@ class PlanRow {
   final TaskOccurrence? task;
   final AgendaItem? event;
   final HabitVm? habit;
+
+  /// The task group's colour, or null when it has no group.
+  final int? groupColor;
 
   bool get repeats => task?.repeats ?? false;
   String get when => minutes == null ? 'Any time' : clockText(minutes!);
@@ -112,12 +116,20 @@ List<PlanRow> planRows({
   required String zone,
   required Map<String, String> calendarNames,
   required String currency,
+  Map<String, TaskGroup> groups = const <String, TaskGroup>{},
 }) {
   final String today = clock.today();
   final List<PlanRow> out = <PlanRow>[
     for (final TaskOccurrence o in tasks)
       if (o.timeMinutes != null || o.day == today)
-        _taskRow(o, billForTask(bills, o.task.id), clock, zone, currency),
+        _taskRow(
+          o,
+          billForTask(bills, o.task.id),
+          clock,
+          zone,
+          currency,
+          groups[o.task.groupId],
+        ),
     for (final AgendaItem e in events)
       if (!e.allDay && e.startMinutes != null)
         ?_eventRow(e, clock, zone, calendarNames),
@@ -151,16 +163,27 @@ PlanRow _taskRow(
   AppClock clock,
   String zone,
   String currency,
-) => PlanRow._(
-  kind: bill == null ? PlanKind.task : PlanKind.bill,
-  title: o.task.title,
-  day: o.day,
-  minutes: o.timeMinutes,
-  sub: bill == null ? '' : billSub(bill, done: o.done, currency: currency),
-  over: o.done,
-  late: taskIsLate(o, clock: clock, zone: zone, today: clock.today()),
-  task: o,
-);
+  TaskGroup? group,
+) {
+  final String billText = bill == null
+      ? ''
+      : billSub(bill, done: o.done, currency: currency);
+  final String sub = <String>[
+    ?group?.name,
+    if (billText.isNotEmpty) billText,
+  ].join(', ');
+  return PlanRow._(
+    kind: bill == null ? PlanKind.task : PlanKind.bill,
+    title: o.task.title,
+    day: o.day,
+    minutes: o.timeMinutes,
+    sub: sub,
+    over: o.done,
+    late: taskIsLate(o, clock: clock, zone: zone, today: clock.today()),
+    task: o,
+    groupColor: group?.color,
+  );
+}
 
 /// Null for an event of an earlier day that has ended.
 PlanRow? _eventRow(

@@ -17,6 +17,7 @@ import '../shared/shared.dart';
 import 'agenda_data.dart';
 import 'calendar_names.dart';
 import 'event_sheet.dart';
+import 'group_filter.dart';
 import 'kind_mark.dart';
 import 'plan_rows.dart';
 import 'task_sheet.dart';
@@ -41,6 +42,7 @@ class AgendaPage extends ConsumerStatefulWidget {
 
 class _AgendaPageState extends ConsumerState<AgendaPage> {
   bool _earlierOpen = false;
+  String _selected = 'all';
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +58,11 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     final Map<String, Setting> settings =
         ref.watch(settingsProvider).value ?? const <String, Setting>{};
 
+    final List<TaskGroup> groups =
+        ref.watch(groupsProvider).value ?? const <TaskGroup>[];
+    final Map<String, TaskGroup> groupById = <String, TaskGroup>{
+      for (final TaskGroup g in groups) g.id: g,
+    };
     final List<TaskOccurrence> tasks =
         ref.watch(taskOccurrencesProvider).value ?? const <TaskOccurrence>[];
     final List<TaskOccurrence> open =
@@ -75,14 +82,25 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
       zone: defaultZone(settings, clock),
       calendarNames: names,
       currency: ref.watch(currencyProvider),
+      groups: groupById,
     );
     final Set<String> sources =
         ref.watch(eventSourcesProvider).value ?? const <String>{};
 
+    final List<String> groupIds = agendaGroupIds(rows, groupById);
+    final bool hasEvents = agendaHasEvents(rows);
+    final String selected = resolveAgendaGroupSelection(
+      selected: _selected,
+      availableGroupIds: groupIds,
+      hasEvents: hasEvents,
+    );
+    final List<PlanRow> visibleRows = visibleAgendaRows(rows, selected);
+    final bool showFilters = hasEvents || groupIds.isNotEmpty;
+
     bool folded(PlanRow r) => r.over && r.day == today;
-    final List<PlanRow> earlier = rows.where(folded).toList();
+    final List<PlanRow> earlier = visibleRows.where(folded).toList();
     final List<PlanRow> active = <PlanRow>[
-      for (final PlanRow r in rows)
+      for (final PlanRow r in visibleRows)
         if (!folded(r)) r,
     ];
 
@@ -102,12 +120,27 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: <Widget>[
+                  if (showFilters)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: GroupFilterChips(
+                        options: groupFilterOptions(
+                          groups: groupById,
+                          groupIds: groupIds,
+                          includeEvents: hasEvents,
+                        ),
+                        selected: selected,
+                        onSelected: (String id) =>
+                            setState(() => _selected = id),
+                        unselectedBackground: c.card,
+                      ),
+                    ),
                   if (earlier.isNotEmpty) _earlierCard(context, earlier),
                   if (days.isEmpty)
                     AuroraCard(
                       padding: const EdgeInsets.all(20),
                       child: Text(
-                        'Nothing with a time yet. Connect a calendar, or tell me something like "dentist tomorrow at 10".',
+                        agendaEmptyText(selected),
                         style: theme.text.body16.copyWith(color: c.mute),
                       ),
                     )
@@ -295,6 +328,17 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
                                   style: theme.text.body15.copyWith(
                                     color: c.red,
                                     fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              if (row.groupColor != null)
+                                ExcludeSemantics(
+                                  child: Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: Color(row.groupColor!),
+                                      shape: BoxShape.circle,
+                                    ),
                                   ),
                                 ),
                               if (row.sub.isNotEmpty)

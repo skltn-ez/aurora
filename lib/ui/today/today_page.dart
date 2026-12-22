@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/shared.dart';
 import 'agenda_data.dart';
 import 'calendar_names.dart';
+import 'group_filter.dart';
 import 'today_actions.dart';
 import 'today_cards.dart';
 import 'today_format.dart';
@@ -17,7 +18,7 @@ import 'today_widgets.dart';
 
 /// Today tab. [habitsSection] is the habits block built by the habits
 /// package; when it is null nothing is drawn in its place.
-class TodayPage extends ConsumerWidget {
+class TodayPage extends ConsumerStatefulWidget {
   const TodayPage({
     super.key,
     this.onOpenAgenda,
@@ -48,7 +49,15 @@ class TodayPage extends ConsumerWidget {
   final void Function(Suggestion suggestion)? onAccept;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TodayPage> createState() => _TodayPageState();
+}
+
+class _TodayPageState extends ConsumerState<TodayPage> {
+  String _todayGroup = 'all';
+  bool _todayGroupsOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final AppClock clock = ref.watch(appClockProvider);
@@ -75,6 +84,11 @@ class TodayPage extends ConsumerWidget {
     final MonthBudget? budget = ref.watch(monthBudgetProvider).value;
     final Set<String> calendarSources =
         ref.watch(eventSourcesProvider).value ?? const <String>{};
+    final Map<String, TaskGroup> groups = <String, TaskGroup>{
+      for (final TaskGroup g
+          in ref.watch(groupsProvider).value ?? const <TaskGroup>[])
+        g.id: g,
+    };
 
     // "What's next" merges timed tasks and events, next unfinished item first.
     final List<AgendaItem> plan = mergeAgendaItems(occurrences, events);
@@ -92,6 +106,25 @@ class TodayPage extends ConsumerWidget {
     final List<TaskOccurrence> todayItems = lists.today;
     final List<TaskOccurrence> laterItems = lists.later;
     final int leftCount = lists.left;
+
+    final List<String> todayGroups = todayGroupIds(todayItems, groups);
+    final bool canSort = showTodayGroupsButton(todayGroups);
+    // Without the button there is no way back, so show everything.
+    final String selectedGroup = resolveTodayGroupSelection(
+      selected: _todayGroup,
+      availableGroupIds: canSort ? todayGroups : const <String>[],
+    );
+    final bool sortOpen =
+        canSort && (_todayGroupsOpen || selectedGroup != 'all');
+    final String sortText = selectedGroup != 'all'
+        ? 'Show all'
+        : _todayGroupsOpen
+        ? 'Hide groups'
+        : 'Groups';
+    final List<TaskOccurrence> visibleToday = visibleTodayTasks(
+      todayItems,
+      selectedGroup,
+    );
 
     final Suggestion? suggestion = firstEnabledSuggestion(
       suggestions,
@@ -120,8 +153,8 @@ class TodayPage extends ConsumerWidget {
                 noCalendars: calendarSources.isEmpty,
                 clock: clock,
                 zone: zone,
-                onSeeAll: onOpenAgenda,
-                onOpenCalendars: onOpenCalendars,
+                onSeeAll: widget.onOpenAgenda,
+                onOpenCalendars: widget.onOpenCalendars,
                 onOpenItem: openAgendaItem,
                 names: names,
               ),
@@ -129,21 +162,64 @@ class TodayPage extends ConsumerWidget {
             const SizedBox(height: 14),
             TaskListCard(
               title: 'Today',
-              items: todayItems,
+              items: visibleToday,
               today: today,
               showDayFor: (TaskOccurrence o) => o.day != today,
               onToggle: (TaskOccurrence o) =>
                   toggleTaskOccurrence(context, ref, o),
-              emptyText: 'Nothing here yet. Say something like "remind me to call mum at 6" and it lands on this list.',
-              onAdd: onOpenTalk,
+              emptyText: todayItems.isEmpty
+                  ? 'Nothing here yet. Say something like "remind me to call mum at 6" and it lands on this list.'
+                  : null,
+              filterEmptyText: todayItems.isNotEmpty && visibleToday.isEmpty
+                  ? 'Nothing in this group today.'
+                  : null,
+              onAdd: widget.onOpenTalk,
+              headerAction: canSort
+                  ? cardLink(
+                      context,
+                      label: sortText,
+                      semanticLabel: sortText,
+                      expanded: sortOpen,
+                      onTap: () {
+                        setState(() {
+                          if (selectedGroup != 'all') {
+                            _todayGroup = 'all';
+                            _todayGroupsOpen = false;
+                          } else {
+                            _todayGroupsOpen = !_todayGroupsOpen;
+                          }
+                        });
+                      },
+                    )
+                  : null,
+              belowHeader: sortOpen
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: GroupFilterChips(
+                        options: groupFilterOptions(
+                          groups: groups,
+                          groupIds: todayGroups,
+                        ),
+                        selected: selectedGroup,
+                        onSelected: (String id) {
+                          setState(() {
+                            _todayGroup = id;
+                          });
+                        },
+                      ),
+                    )
+                  : null,
             ),
             if (suggestion != null) ...<Widget>[
               const SizedBox(height: 14),
               _suggestionCard(context, ref, suggestion),
             ],
-            if (habitsSection != null) ...<Widget>[
+            if (widget.habitsSection != null) ...<Widget>[
               const SizedBox(height: 14),
-              HabitsCard(onSeeAll: onOpenHabits, child: habitsSection!),
+              HabitsCard(
+                onSeeAll: widget.onOpenHabits,
+                child: widget.habitsSection!,
+              ),
             ],
             const SizedBox(height: 14),
             DaySummaryCards(
@@ -154,8 +230,8 @@ class TodayPage extends ConsumerWidget {
               moneySpentMinor: budget?.spentMinor ?? 0,
               moneyBudgetMinor: budget?.budgetMinor ?? 0,
               currency: currency,
-              onOpenFood: onOpenFood,
-              onOpenMoney: onOpenMoney,
+              onOpenFood: widget.onOpenFood,
+              onOpenMoney: widget.onOpenMoney,
             ),
             if (laterItems.isNotEmpty) ...<Widget>[
               const SizedBox(height: 14),
@@ -213,13 +289,13 @@ class TodayPage extends ConsumerWidget {
           AuroraIconButton(
             icon: Icon(Icons.photo_camera_outlined, size: 24, color: c.ink),
             semanticLabel: 'Take a food photo',
-            onPressed: onOpenCamera,
+            onPressed: widget.onOpenCamera,
           ),
           const SizedBox(width: 8),
           AuroraIconButton(
             icon: Icon(Icons.tune, size: 24, color: c.ink),
             semanticLabel: 'Settings',
-            onPressed: onOpenSettings,
+            onPressed: widget.onOpenSettings,
           ),
         ],
       ),
@@ -232,7 +308,7 @@ class TodayPage extends ConsumerWidget {
     Suggestion suggestion,
   ) {
     final Map<String, Object?>? payload = decodePayload(suggestion.payload);
-    final bool canAct = payload?['rows'] is List || onAccept != null;
+    final bool canAct = payload?['rows'] is List || widget.onAccept != null;
     return SuggestionBanner(
       title: suggestion.title,
       body: suggestion.body,
@@ -243,7 +319,7 @@ class TodayPage extends ConsumerWidget {
               ref,
               suggestion,
               payload,
-              onAccept: onAccept,
+              onAccept: widget.onAccept,
             )
           : null,
       dismissLabel: 'Dismiss suggestion',

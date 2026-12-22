@@ -9,6 +9,16 @@ import 'package:aurora/data/data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Task groups, live.
+final groupsProvider = StreamProvider.autoDispose<List<TaskGroup>>(
+  (ref) => ref.watch(groupRepositoryProvider).watchGroups(),
+);
+
+final groupRepositoryProvider = Provider<GroupRepository>(
+  (ref) =>
+      GroupRepository(ref.watch(databaseProvider), ref.watch(appClockProvider)),
+);
+
 /// The current `yyyy-MM-dd` day. Emits right away, again at each local
 /// midnight, and whenever the app returns to the foreground, so providers
 /// and pages that read `today()` once do not go stale while the app stays

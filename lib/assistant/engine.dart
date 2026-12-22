@@ -17,7 +17,9 @@ import 'package:aurora/assistant/answers.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/chat_store.dart';
+import 'package:aurora/assistant/group_words.dart';
 import 'package:aurora/assistant/hints.dart';
+import 'package:aurora/assistant/matching.dart';
 import 'package:aurora/assistant/photos.dart';
 import 'package:aurora/assistant/planner.dart';
 import 'package:aurora/assistant/request.dart';
@@ -55,6 +57,7 @@ class AssistantEngine implements Assistant {
     required this.calendar,
     required this.memory,
     required this.history,
+    required this.groups,
   }) {
     _store = ChatStore(db, chat);
     _runner = ActionRunner(
@@ -107,6 +110,7 @@ class AssistantEngine implements Assistant {
   final CalendarRepository calendar;
   final MemoryRepository memory;
   final HistoryRepository history;
+  final GroupRepository groups;
 
   late final ChatStore _store;
   late final ActionRunner _runner;
@@ -238,11 +242,17 @@ class AssistantEngine implements Assistant {
   Future<void> _runTurn(String text, int gen, {bool heard = false}) async {
     try {
       final localCtx = await _localContext();
-      final parsed = LocalAgent.parse(text, ctx.now(), localCtx);
+      final originalParsed = LocalAgent.parse(text, ctx.now(), localCtx);
       final pending = _takePending();
+      final (parsed, group) = await _withGroup(
+        text,
+        originalParsed,
+        localCtx,
+        answersTitle: pending != null,
+      );
 
       // A secret is never stored, sent or kept as a title.
-      if (_containsSecret(parsed)) {
+      if (_containsSecret(originalParsed)) {
         final rowId = await _writes.run(
           () => _store.addUser(privateNote, null),
         );
@@ -254,7 +264,7 @@ class AssistantEngine implements Assistant {
         return;
       }
 
-      final marks = _marksFor(parsed, text);
+      final marks = _marksFor(originalParsed, text);
       final rowId = await _writes.run(
         () => _store.addUser(text, marks, heard: heard),
       );
@@ -266,6 +276,7 @@ class AssistantEngine implements Assistant {
           return;
         }
         if (_isPlainTitle(parsed, ctx.today())) {
+          final live = await _liveGroup(pending.groupId);
           await _applySteps(
             [
               ActStep(
@@ -274,6 +285,8 @@ class AssistantEngine implements Assistant {
                   day: pending.day,
                   timeMinutes: pending.timeMinutes,
                   leadMinutes: localCtx.defaultLeadMinutes,
+                  groupId: live?.id,
+                  groupName: live?.name,
                 ),
               ),
             ],
@@ -294,7 +307,8 @@ class AssistantEngine implements Assistant {
         );
         return;
       }
-      final steps = await _planner(localCtx.currency).plan(parsed);
+      final steps = await _planner(localCtx.currency)
+          .plan(parsed, group: group);
       await _applySteps(steps, gen, ownerRowId: rowId);
     } catch (_) {
       if (gen == _generation) {

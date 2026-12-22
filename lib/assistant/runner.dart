@@ -88,14 +88,7 @@ class ActionRunner {
   Future<String?> _apply(AssistantAction a) async {
     switch (a) {
       case AddTaskAction():
-        final t = await tasks.createTask(
-          title: a.title,
-          day: a.day,
-          timeMinutes: a.timeMinutes,
-          reminderLeadMinutes: a.leadMinutes,
-          repeat: a.repeat,
-          who: _who,
-        );
+        final t = await _createTask(a);
         return t.id;
       case AddHabitAction():
         final h = await habits.createHabit(
@@ -197,6 +190,31 @@ class ActionRunner {
         return a.factId;
       case PatternAction():
         return _memoryId(await memory.accept(a.proposalId, who: _who));
+    }
+  }
+
+  Future<Task> _createTask(AddTaskAction a) async {
+    try {
+      return await tasks.createTask(
+        title: a.title,
+        day: a.day,
+        timeMinutes: a.timeMinutes,
+        reminderLeadMinutes: a.leadMinutes,
+        repeat: a.repeat,
+        groupId: a.groupId,
+        who: _who,
+      );
+    } on ArgumentError {
+      // The group may have been deleted while the card/question was waiting.
+      if (a.groupId == null) rethrow;
+      return await tasks.createTask(
+        title: a.title,
+        day: a.day,
+        timeMinutes: a.timeMinutes,
+        reminderLeadMinutes: a.leadMinutes,
+        repeat: a.repeat,
+        who: _who,
+      );
     }
   }
 

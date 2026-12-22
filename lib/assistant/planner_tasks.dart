@@ -2,8 +2,11 @@ part of 'planner.dart';
 
 /// Steps for tasks: adding with repeats, changing by words, and matching.
 extension _TaskSteps on Planner {
-  List<Step> _addTask(AddTask r, bool fromService) {
-    final title = r.title.trim();
+  List<Step> _addTask(AddTask r, bool fromService, TaskGroup? group) {
+    // A service may leave the group's words in the title it gives back.
+    final title = group == null
+        ? r.title.trim()
+        : extractGroup(r.title.trim(), [group]).text;
     if (title.isEmpty) {
       return const [SayStep('What should the task be called?')];
     }
@@ -21,6 +24,8 @@ extension _TaskSteps on Planner {
       timeMinutes: time,
       leadMinutes: lead,
       repeat: repeat,
+      groupId: group?.id,
+      groupName: group?.name,
     );
     switch (r.repeat.type) {
       case RepeatType.never:

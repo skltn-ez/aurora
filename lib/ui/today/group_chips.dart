@@ -1,23 +1,10 @@
-/// Group chip row for the task sheet, and the groups stream provider.
+/// Group chip row for the task sheet.
 library;
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../shared/shared.dart';
-import 'sheet_bits.dart';
-
-/// All task groups, live, ordered by position then created time.
-final groupsProvider = StreamProvider<List<TaskGroup>>(
-  (ref) => ref.watch(groupRepositoryProvider).watchGroups(),
-);
-
-final groupRepositoryProvider = Provider<GroupRepository>(
-  (ref) =>
-      GroupRepository(ref.watch(databaseProvider), ref.watch(appClockProvider)),
-);
 
 /// A wrapping row of group choices: None, each group with its colour dot, and
 /// "+ Add". Matches the design's wrapping chip row (not horizontal scroll).
@@ -132,39 +119,6 @@ class _GroupChip extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// "Group" label and wrapping chips for the task sheet.
-class TaskGroupSection extends StatelessWidget {
-  const TaskGroupSection({
-    super.key,
-    required this.groups,
-    required this.selectedGroupId,
-    required this.onSelected,
-    required this.onAdd,
-  });
-
-  final List<TaskGroup> groups;
-  final String? selectedGroupId;
-  final ValueChanged<String?> onSelected;
-  final VoidCallback onAdd;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const SheetLabel('Group'),
-        GroupChips(
-          groups: groups,
-          selectedGroupId: selectedGroupId,
-          onSelected: onSelected,
-          onAdd: onAdd,
-        ),
-      ],
     );
   }
 }
