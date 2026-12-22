@@ -52,6 +52,27 @@ abstract interface class VoiceRecorder {
   bool get isRecording;
 }
 
+/// One guess from the recognizer. [confidence] is null when the platform does
+/// not report one.
+final class SpeechGuess {
+  const SpeechGuess(this.text, {this.confidence});
+
+  final String text;
+  final double? confidence;
+}
+
+/// One recognition result: every guess in the recognizer's order, best first,
+/// and whether the recognizer considers them final.
+final class SpeechResult {
+  const SpeechResult(this.guesses, {this.isFinal = false});
+
+  final List<SpeechGuess> guesses;
+  final bool isFinal;
+
+  /// The best guess, or an empty string when there are none.
+  String get text => guesses.isEmpty ? '' : guesses.first.text;
+}
+
 /// On-device speech recognition (the phone's own, no key, no network).
 abstract interface class SpeechRecognizer {
   /// Prepares recognition. False when the phone has none.
@@ -60,18 +81,20 @@ abstract interface class SpeechRecognizer {
   /// Locale ids the recognizer supports, like `en_US` or `fr`.
   Future<List<String>> languages();
 
-  /// Starts one recognition pass. [onResult] gets the words heard so far and
-  /// whether they are final. [onLevel] gets loudness 0 to 1 while listening,
-  /// when the platform can report it.
+  /// Starts one recognition pass. [onResult] gets all guesses heard so far,
+  /// best first, with confidence where known, and whether they are final.
+  /// Partial words still show the first guess. [onLevel] gets loudness 0 to 1
+  /// while listening, when the platform can report it.
   Future<void> listen({
     required String localeId,
-    required void Function(String text, bool isFinal) onResult,
+    required void Function(SpeechResult result) onResult,
     void Function(double level)? onLevel,
     Duration? listenFor,
   });
 
-  /// Ends recognition and returns the final words, or null.
-  Future<String?> stop();
+  /// Ends recognition and returns the final result with all guesses, or null
+  /// when the final result has not arrived yet.
+  Future<SpeechResult?> stop();
 
   /// Drops the current recognition without a result.
   Future<void> cancel();

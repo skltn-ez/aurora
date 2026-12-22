@@ -135,7 +135,7 @@ final class SpeechToTextRecognizer implements SpeechRecognizer {
     : _speech = speech ?? stt.SpeechToText();
 
   final stt.SpeechToText _speech;
-  String? _lastFinal;
+  SpeechResult? _lastFinal;
 
   @override
   Future<bool> initialize() => _speech.initialize();
@@ -147,7 +147,7 @@ final class SpeechToTextRecognizer implements SpeechRecognizer {
   @override
   Future<void> listen({
     required String localeId,
-    required void Function(String text, bool isFinal) onResult,
+    required void Function(SpeechResult result) onResult,
     void Function(double level)? onLevel,
     Duration? listenFor,
   }) {
@@ -164,22 +164,62 @@ final class SpeechToTextRecognizer implements SpeechRecognizer {
               onLevel(((db + 60) / 60).clamp(0.0, 1.0));
             },
       onResult: (result) {
-        if (result.finalResult) _lastFinal = result.recognizedWords;
-        onResult(result.recognizedWords, result.finalResult);
+        final List<SpeechGuess> guesses = <SpeechGuess>[];
+        for (final alternate in result.alternates) {
+          final String text = alternate.recognizedWords;
+          if (text.trim().isEmpty) continue;
+          guesses.add(
+            SpeechGuess(
+              text,
+              confidence: _knownConfidence(alternate.confidence),
+            ),
+          );
+        }
+        final String best = result.recognizedWords;
+        if (best.trim().isNotEmpty) {
+          if (guesses.isEmpty) {
+            guesses.add(
+              SpeechGuess(
+                best,
+                confidence: _knownConfidence(result.confidence),
+              ),
+            );
+          } else if (guesses.first.text.trim() != best.trim()) {
+            guesses.insert(
+              0,
+              SpeechGuess(
+                best,
+                confidence: _knownConfidence(result.confidence),
+              ),
+            );
+          }
+        }
+        final SpeechResult mapped = SpeechResult(
+          guesses,
+          isFinal: result.finalResult,
+        );
+        if (mapped.isFinal) _lastFinal = mapped;
+        onResult(mapped);
       },
     );
   }
 
-  /// speech_to_text 7 `stop` returns void; the final words arrive through
+  /// speech_to_text uses 0 (or a negative value) when no confidence is known.
+  static double? _knownConfidence(double value) => value > 0 ? value : null;
+
+  /// speech_to_text 7 `stop` returns void; the final result arrives through
   /// the listen callback, kept in [_lastFinal].
   @override
-  Future<String?> stop() async {
+  Future<SpeechResult?> stop() async {
     await _speech.stop();
     return _lastFinal;
   }
 
   @override
-  Future<void> cancel() => _speech.cancel();
+  Future<void> cancel() async {
+    _lastFinal = null;
+    await _speech.cancel();
+  }
 }
 
 /// package:flutter_tts, the phone's own voice.

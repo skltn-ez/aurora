@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:aurora/platform/voice/src/locale.dart';
 import 'package:aurora/platform/voice/src/native.dart';
+import 'package:aurora/platform/voice/src/pick_heard.dart';
 import 'package:aurora/platform/voice/src/ports.dart';
 import 'package:aurora/platform/voice/voice.dart';
 
@@ -14,6 +15,9 @@ const Duration kVoiceSilenceDuration = Duration(seconds: 5);
 
 /// The longest one listen may run, even while sound keeps coming.
 const Duration kVoiceMaxListenDuration = Duration(seconds: 60);
+
+/// How long finish waits for a final result that arrives just after stop.
+const Duration kVoiceFinishWait = Duration(milliseconds: 800);
 
 /// Loudness above which listening counts as hearing the user; below it the
 /// silence timer keeps running.
@@ -27,6 +31,7 @@ final class PhoneVoice implements Voice {
     this.deviceLocale,
     this.silenceDuration = kVoiceSilenceDuration,
     this.maxDuration = kVoiceMaxListenDuration,
+    this.finishWait = kVoiceFinishWait,
     NativeVoicePorts? native,
   }) : _permissions = permissions,
        _recognizer = recognizer,
@@ -44,6 +49,7 @@ final class PhoneVoice implements Voice {
 
   final Duration silenceDuration;
   final Duration maxDuration;
+  final Duration finishWait;
 
   _PhoneListen? _session;
 
@@ -90,9 +96,13 @@ final class _PhoneListen {
 
   Timer? _silenceTimer;
   Timer? _maxTimer;
+  Timer? _finishTimer;
+  Completer<void>? _finalWait;
   bool _done = false;
   bool _cancelled = false;
-  String _lastText = '';
+  bool _hasFinal = false;
+  List<SpeechGuess> _lastGuesses = const <SpeechGuess>[];
+  List<SpeechGuess>? _finalGuesses;
   String _lastPartial = '';
 
   /// Events may still be sent while [finish] is wrapping up; only an explicit
@@ -110,6 +120,7 @@ final class _PhoneListen {
   Future<void> start() async {
     try {
       final MicAccess access = await _micAccess();
+      if (_cancelled || _done) return;
       if (access != MicAccess.granted) {
         _emit(_problemFor(access));
         _finishNow();
@@ -117,6 +128,7 @@ final class _PhoneListen {
       }
       final SpeechRecognizer rec = _voice._rec;
       final bool ready = await rec.initialize();
+      if (_cancelled || _done) return;
       if (!ready) {
         _emit(
           const VoiceProblem(
@@ -128,6 +140,7 @@ final class _PhoneListen {
         return;
       }
       final List<String> languages = await rec.languages();
+      if (_cancelled || _done) return;
       final String? locale = pickLocaleId(languages, _voice._locale);
       if (locale == null) {
         _emit(
@@ -145,6 +158,7 @@ final class _PhoneListen {
         onResult: _onResult,
         onLevel: _onLevel,
       );
+      if (_cancelled || _done) return;
       _armTimers();
     } catch (_) {
       if (_open) {
@@ -186,23 +200,33 @@ final class _PhoneListen {
   void _onLevel(double level) {
     if (!_open) return;
     _emit(VoiceLevel(level));
-    if (level >= kVoiceSpeechLevel) _resetSilence();
+    if (!_done && level >= kVoiceSpeechLevel) _resetSilence();
   }
 
-  void _onResult(String text, bool isFinal) {
+  void _onResult(SpeechResult result) {
     if (!_open) return;
-    _resetSilence();
-    final String trimmed = text.trim();
-    if (trimmed.isEmpty) return;
-    _lastText = trimmed;
-    if (isFinal) return;
-    if (trimmed != _lastPartial) {
-      _lastPartial = trimmed;
-      _emit(PartialWords(trimmed));
+    if (!_done) _resetSilence();
+    final List<SpeechGuess> guesses = <SpeechGuess>[
+      for (final SpeechGuess guess in result.guesses)
+        if (guess.text.trim().isNotEmpty) guess,
+    ];
+    if (result.isFinal) {
+      _hasFinal = true;
+      if (guesses.isNotEmpty) _finalGuesses = guesses;
+      _signalFinal();
+      return;
+    }
+    if (guesses.isEmpty) return;
+    _lastGuesses = guesses;
+    final String first = guesses.first.text.trim();
+    if (first != _lastPartial) {
+      _lastPartial = first;
+      _emit(PartialWords(first));
     }
   }
 
   void _armTimers() {
+    if (_cancelled || _done || _controller.isClosed) return;
     _resetSilence();
     _maxTimer?.cancel();
     _maxTimer = Timer(_voice.maxDuration, finish);
@@ -213,22 +237,54 @@ final class _PhoneListen {
     _silenceTimer = Timer(_voice.silenceDuration, finish);
   }
 
+  void _signalFinal() {
+    final Completer<void>? waiter = _finalWait;
+    _finalWait = null;
+    if (waiter != null && !waiter.isCompleted) waiter.complete();
+  }
+
+  Future<void> _waitForFinal() {
+    if (_hasFinal || _cancelled) return Future<void>.value();
+    final Completer<void> waiter = Completer<void>();
+    _finalWait = waiter;
+    _finishTimer = Timer(_voice.finishWait, () {
+      if (!waiter.isCompleted) waiter.complete();
+    });
+    return waiter.future.whenComplete(() {
+      _finishTimer?.cancel();
+      _finishTimer = null;
+      if (identical(_finalWait, waiter)) _finalWait = null;
+    });
+  }
+
   /// The user tapped stop, or silence/max time ran out.
   Future<void> finish() async {
     if (_done || _cancelled) return;
     _done = true;
     _silenceTimer?.cancel();
     _maxTimer?.cancel();
-    String? finalText;
+    SpeechResult? stopped;
     try {
-      finalText = await _voice._rec.stop();
+      stopped = await _voice._rec.stop();
     } catch (_) {
       // Fall through to what was heard so far.
     }
-    final String heard = (finalText != null && finalText.trim().isNotEmpty)
-        ? finalText.trim()
-        : _lastText;
-    _emit(Heard(heard));
+    if (_cancelled) return;
+    if (stopped != null) {
+      _hasFinal = true;
+      if (stopped.guesses.isNotEmpty) {
+        final List<SpeechGuess> guesses = <SpeechGuess>[
+          for (final SpeechGuess guess in stopped.guesses)
+            if (guess.text.trim().isNotEmpty) guess,
+        ];
+        if (guesses.isNotEmpty) _finalGuesses = guesses;
+      }
+      _signalFinal();
+    }
+    await _waitForFinal();
+    if (_cancelled) return;
+    final List<SpeechGuess> guesses = _finalGuesses ?? _lastGuesses;
+    _emit(Heard(pickHeard(guesses).trim()));
     _close();
     if (identical(_voice._session, this)) _voice._session = null;
   }
@@ -239,18 +295,24 @@ final class _PhoneListen {
     _done = true;
     _silenceTimer?.cancel();
     _maxTimer?.cancel();
+    _finishTimer?.cancel();
+    _finishTimer = null;
+    _signalFinal();
     _voice._rec.cancel().ignore();
-    _emit(Heard(_lastText));
+    _emit(Heard(pickHeard(_finalGuesses ?? _lastGuesses).trim()));
     _close();
   }
 
   /// The subscription was cancelled: drop everything, no parting event.
   void cancel() {
-    if (_done || _cancelled) return;
+    if (_cancelled || _controller.isClosed) return;
     _cancelled = true;
     _done = true;
     _silenceTimer?.cancel();
     _maxTimer?.cancel();
+    _finishTimer?.cancel();
+    _finishTimer = null;
+    _signalFinal();
     _voice._rec.cancel().ignore();
     _close();
   }

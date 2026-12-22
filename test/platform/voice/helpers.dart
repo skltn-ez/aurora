@@ -99,7 +99,11 @@ class FakePermissions implements MicPermission {
 class FakeRecognizer implements SpeechRecognizer {
   bool available = true;
   List<String> supported = const ['en_US', 'en_GB', 'fr_FR', 'hi_IN'];
+
+  /// Final text returned by [stop]. An empty string means a final result with
+  /// no words; null means the final result has not arrived yet.
   String? stopResult = '';
+  List<SpeechGuess>? stopGuesses;
   bool throwOnListen = false;
 
   String? lastLocale;
@@ -109,7 +113,7 @@ class FakeRecognizer implements SpeechRecognizer {
   int stopCalls = 0;
   int cancelCalls = 0;
 
-  void Function(String text, bool isFinal)? onResult;
+  void Function(SpeechResult result)? onResult;
   void Function(double level)? onLevel;
 
   @override
@@ -124,7 +128,7 @@ class FakeRecognizer implements SpeechRecognizer {
   @override
   Future<void> listen({
     required String localeId,
-    required void Function(String text, bool isFinal) onResult,
+    required void Function(SpeechResult result) onResult,
     void Function(double level)? onLevel,
     Duration? listenFor,
   }) async {
@@ -136,17 +140,32 @@ class FakeRecognizer implements SpeechRecognizer {
     this.onLevel = onLevel;
   }
 
-  /// Test driver: the recognizer heard [text].
-  void say(String text, {bool isFinal = false}) =>
-      onResult?.call(text, isFinal);
+  /// Test driver: the recognizer heard [text] as its only guess.
+  void say(String text, {bool isFinal = false, double? confidence}) =>
+      sayGuesses(<SpeechGuess>[
+        SpeechGuess(text, confidence: confidence),
+      ], isFinal: isFinal);
+
+  /// Test driver: the recognizer heard all [guesses], best first.
+  void sayGuesses(List<SpeechGuess> guesses, {bool isFinal = false}) =>
+      onResult?.call(SpeechResult(guesses, isFinal: isFinal));
 
   /// Test driver: a loudness sample.
   void loud(double level) => onLevel?.call(level);
 
   @override
-  Future<String?> stop() async {
+  Future<SpeechResult?> stop() async {
     stopCalls++;
-    return stopResult;
+    final List<SpeechGuess>? guesses = stopGuesses;
+    if (guesses != null) {
+      return SpeechResult(guesses, isFinal: true);
+    }
+    final String? text = stopResult;
+    if (text == null) return null;
+    if (text.isEmpty) {
+      return const SpeechResult(<SpeechGuess>[], isFinal: true);
+    }
+    return SpeechResult(<SpeechGuess>[SpeechGuess(text)], isFinal: true);
   }
 
   @override
@@ -347,6 +366,7 @@ PhoneVoice buildPhone({
   String deviceLocale = 'en-US',
   Duration silence = const Duration(milliseconds: 60),
   Duration max = const Duration(milliseconds: 400),
+  Duration finishWait = const Duration(milliseconds: 800),
 }) => PhoneVoice(
   permissions: permissions ?? FakePermissions(),
   recognizer: recognizer ?? FakeRecognizer(),
@@ -354,6 +374,7 @@ PhoneVoice buildPhone({
   deviceLocale: () => deviceLocale,
   silenceDuration: silence,
   maxDuration: max,
+  finishWait: finishWait,
 );
 
 /// Wires fakes into [NativeVoicePorts] for a [KeyedVoice].
