@@ -16,8 +16,10 @@ import '../../platform/updates/updates.dart';
 import '../money/money_format.dart';
 import '../money/money_providers.dart';
 import '../shared/shared.dart';
+import '../today/group_chips.dart';
 import 'calendar_pane.dart';
 import 'data_pane.dart';
+import 'groups_pane.dart';
 import 'keys_pane.dart';
 import 'memory/memory_pane.dart';
 import 'money_pane.dart';
@@ -39,6 +41,7 @@ const Map<String, String> settingsPaneTitles = <String, String>{
   'today': 'Appearance',
   'suggestions': 'Suggestions',
   'talk': 'Talk and camera',
+  'groups': 'Task groups',
   'mem': 'Memory',
   'log': 'Analytics',
   'upd': 'Updates',
@@ -249,6 +252,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ? 'Asks before adding'
         : 'Adds straight away';
 
+    // Task groups.
+    final List<TaskGroup> groups =
+        ref.watch(groupsProvider).value ?? const <TaskGroup>[];
+    final String groupsNow = groups.isEmpty
+        ? 'None yet'
+        : groups.map((TaskGroup g) => g.name).join(', ');
+
     // Memory.
     final bool memOn = vv.boolOf(SettingKeys.useMemory);
     final int memCount = ref.watch(memoryFactsProvider).value?.length ?? 0;
@@ -289,6 +299,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       'today': appearanceNow,
       'suggestions': suggestionsNow,
       'talk': talkNow,
+      'groups': groupsNow,
       'mem': memNow,
       'log': logNow,
       'upd': updNow,
@@ -341,6 +352,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       'today' => buildAppearancePane(v),
       'suggestions' => buildSuggestionsPane(v),
       'talk' => buildTalkPane(v),
+      'groups' => const GroupsPane(),
       'mem' => MemoryPane(v: v),
       'log' => _analyticsPane(),
       'upd' => UpdatesPane(v: v, onLeave: _leave),

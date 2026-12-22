@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
 import 'agenda_data.dart';
+import 'group_chips.dart';
+import 'group_sheet.dart';
 import 'reminder_picker.dart';
 import 'sheet_bits.dart';
 import 'today_format.dart';
@@ -59,6 +61,7 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
   int? _time;
   int _lead = 0;
   String _repeat = '';
+  String? _groupId;
   bool _done = false;
   bool _loaded = false;
   bool _dayDirty = false;
@@ -103,6 +106,7 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
     _time = task.timeMinutes;
     _lead = task.reminderLeadMinutes;
     _repeat = task.repeat;
+    _groupId = task.groupId;
     _done = occurrence.done;
     // The day picker edits the task's own day — for a repeating task that is
     // the series start, not the occurrence day the sheet was opened on.
@@ -138,6 +142,7 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
             repeat: _repeat,
             source: 'user',
             who: 'user',
+            groupId: _groupId,
           ),
         );
         _toast('$title added', undo: action);
@@ -245,6 +250,34 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
     }
   }
 
+  Future<void> _setGroup(String? groupId) async {
+    if (groupId == _groupId) return;
+    if (_isNew) {
+      setState(() => _groupId = groupId);
+      return;
+    }
+    final TaskOccurrence? occ = _occurrence;
+    if (occ == null) return;
+    final String? prev = _groupId;
+    setState(() => _groupId = groupId);
+    try {
+      await ref.read(taskRepositoryProvider).setGroup(occ.task.id, groupId);
+    } catch (_) {
+      if (mounted) setState(() => _groupId = prev);
+      _toast('Could not save that task');
+    }
+  }
+
+  Future<void> _addGroup() async {
+    final TaskOccurrence? occ = _occurrence;
+    final TaskGroup? g = await showGroupSheet(
+      widget.pageContext,
+      forTaskId: _isNew ? null : occ?.task.id,
+    );
+    if (!mounted || g == null) return;
+    setState(() => _groupId = g.id);
+  }
+
   Future<void> _delete() async {
     if (_isNew || _occurrence == null) return;
     _deleted = true;
@@ -271,6 +304,8 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
     final AppClock clock = ref.watch(appClockProvider);
     final Map<String, Setting> settings =
         ref.watch(settingsProvider).value ?? const <String, Setting>{};
+    final List<TaskGroup> groups =
+        ref.watch(groupsProvider).value ?? const <TaskGroup>[];
     final String today = clock.today();
 
     TaskOccurrence? occurrence;
@@ -370,6 +405,14 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
               onChanged: (int m) => setState(() => _lead = m),
             ),
           ],
+          const SizedBox(height: 16),
+          const SheetLabel('Group'),
+          GroupChips(
+            groups: groups,
+            selectedGroupId: _groupId,
+            onSelected: _setGroup,
+            onAdd: _addGroup,
+          ),
           const SizedBox(height: 16),
           const SheetLabel('Repeat'),
           SheetChipRow(
