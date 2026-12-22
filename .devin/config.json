@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(flutter analyze)", "Exec(flutter test)", "Exec(flutter pub get)", "Exec(flutter build apk)",
+      "Exec(dart format)", "Exec(dart analyze)", "Exec(dart run build_runner)",
+      "Exec(git status)", "Exec(git diff)"
+    ],
+    "deny": [
+      "Write(design/**)", "Write(docs/**)", "Write(tools/**)", "Write(AGENTS.md)",
+      "Write(opencode.jsonc)", "Write(.devin/**)", "Write(.git/**)",
+      "Exec(adb)", "Exec(git push)", "Exec(git commit)", "Exec(gh)", "Exec(rm)",
+      "Exec(flutter install)", "Exec(flutter run)", "Exec(flutter upgrade)", "Exec(flutter channel)"
+    ]
+  }
+}

@@ -1,0 +1,2 @@
+- 2026-12-22T07:59:40.100Z (1797926306-5583): added SettingsUpdates.dc.html, UpdateFailed.dc.html, UpdateFound.dc.html; changed Main.dc.html, canvas.json
+- 2026-12-22T08:06:31.834Z (1797926504-a0da): added UpdateAllow.dc.html, UpdateUnsafe.dc.html; changed Main.dc.html, canvas.json

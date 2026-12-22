@@ -1,0 +1,1273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aurora</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700&family=Yellowtail&display=swap">
+<style>
+body{margin:0}
+a{color:#1F5FE0}a:hover{color:#174BB4}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+input{font:inherit;color:inherit}
+button{transition:transform .12s,background-color .2s}button:active{transform:scale(.96)}
+button:focus-visible,input:focus-visible{outline:3px solid #1F6BFF;outline-offset:2px}
+main,div{scrollbar-width:none}
+input::placeholder{color:var(--mute);opacity:1}
+@keyframes wave{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+.wv{animation:wave .5s ease-in-out infinite alternate}
+@keyframes up{from{transform:translateY(100%)}}
+@keyframes down{from{transform:translateY(-140%)}}
+@keyframes fade{from{opacity:0}}
+@keyframes scan{from{transform:translateY(0)}to{transform:translateY(290px)}}
+.up{animation:up .3s cubic-bezier(.2,.8,.2,1)}.down{animation:down .35s cubic-bezier(.2,.8,.2,1)}.fade{animation:fade .2s}.scan{animation:scan .7s ease-in-out infinite alternate}
+.tick{transition:stroke-dashoffset .25s}
+@keyframes slideR{from{opacity:0;transform:translateX(36px)}}
+@keyframes slideL{from{opacity:0;transform:translateX(-36px)}}
+.slideR{animation:slideR .38s cubic-bezier(.2,.8,.2,1)}.slideL{animation:slideL .38s cubic-bezier(.2,.8,.2,1)}
+.drop{animation:drop .42s cubic-bezier(.2,.9,.3,1.2) backwards}@keyframes drop{from{opacity:0;transform:translateY(28px) scale(.96)}}
+.lt{--ground:#ECEDF0;--card:#fff;--soft:#ECEDF0;--ink:#000;--pill:#000;--onpill:#fff;--pill2:#2C2D30;--onmute:#C4C8CF;--bar:#000;--mute:#535963;--mute2:#5A6069;--mute3:#6B727C;--mid:#454B54;--link:#1F5FE0;--track:#E4E6EA;--blue:#CFE0FF;--peach:#FFD9AE;--redsoft:#FBE3DD;--redink:#8A2410;--red:#A32A12;--chip:#DDE0E5;--plate:#C3CFD7;--undo:#A9C6FF;--line:#A9B0BA;--blob:#fff;--pale:#BFE6D2;--gtext:#14774F;--rest:#CDD1D8;--glass:rgba(214,218,225,.42);--edge:rgba(255,255,255,.55);color-scheme:light}
+.dk{--ground:#0D0E10;--card:#1B1D20;--soft:#2C2F34;--ink:#F3F4F6;--pill:#F3F4F6;--onpill:#000;--pill2:#D5D8DE;--onmute:#535963;--bar:#2C2F34;--mute:#A6ACB6;--mute2:#A6ACB6;--mute3:#959CA6;--mid:#C3C8D0;--link:#86AEFF;--track:#34383E;--blue:#22355C;--peach:#5C3B14;--redsoft:#4A231B;--redink:#FFB4A3;--red:#FF8E75;--chip:#2C2F34;--plate:#3A444C;--undo:#1F5FE0;--line:#5D646E;--blob:#454A52;--pale:#1D4C38;--gtext:#5FD69D;--rest:#474C54;--glass:rgba(58,62,69,.55);--edge:rgba(255,255,255,.12);color-scheme:dark}
+.dk [stroke="#000"]{stroke:var(--ink)}.dk [fill="#000"]{fill:var(--ink)}.dk [stroke="#5A6069"],.dk [stroke="#535963"],.dk [stroke="#6B727C"]{stroke:var(--mute)}.dk [stroke="#fff"]:not(.tick){stroke:var(--onpill)}.dk [fill="#fff"]{fill:var(--onpill)}.dk [stroke="#8A4500"]{stroke:#FFC183}
+.dk .keep [stroke="#000"]{stroke:#000}.dk .keep [fill="#000"]{fill:#000}.dk .keep [stroke="#fff"]:not(.tick){stroke:#fff}.dk .keep [fill="#fff"]{fill:#fff}
+.dk .calm{--pill:#363A41;--onpill:#fff;--pill2:#4B5059;--onmute:#BFC4CD}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);box-shadow:inset 0 0 0 1px var(--edge),0 6px 20px rgba(20,30,45,.12)}
+@media (prefers-reduced-motion:reduce){.wv,.up,.down,.fade,.scan,.slideR,.slideL,.drop{animation:none}nav span,.card{transition:none!important}}
+</style>
+</helmet>
+<div class="{{ look }}" style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; background: var(--ground); color: var(--ink); font-family: 'Albert Sans', 'Helvetica Neue', Arial, sans-serif; font-size: 16px; line-height: 1.35">
+
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+<defs><clipPath id="inbowl"><circle cx="195" cy="205" r="124"/></clipPath></defs>
+<symbol id="bowl" viewBox="50 60 290 290">
+<ellipse cx="200" cy="213" rx="139" ry="136" fill="#8FA0AD" opacity=".55"/>
+<circle cx="195" cy="205" r="140" fill="#24485C"/><circle cx="195" cy="205" r="132" fill="#356780"/><circle cx="195" cy="205" r="124" fill="#1D3B4C"/>
+<g clip-path="url(#inbowl)">
+<path d="M60 70H200L196 205L72 262Z" fill="#6FA344"/>
+<path d="M84 128q26-26 48 0t44-8M80 160q24-20 46 2t52-6M78 196q26-22 48 0t46-8M112 96q20-14 38 4t38-4" fill="none" stroke="#9CCB66" stroke-width="9" stroke-linecap="round"/>
+<path d="M96 142q24-18 44 2M100 178q28-16 50 2" fill="none" stroke="#4B7D2B" stroke-width="5" stroke-linecap="round"/>
+<path d="M56 236Q110 196 196 206Q214 262 186 340H60Z" fill="#F7F1E2"/>
+<path d="M92 246l9 4M112 232l10-2M134 226l7 7M158 222l9-3M104 268l10-3M128 256l8 6M152 246l10-1M174 238l6 8M118 290l9 4M144 278l10-4M168 268l7 7M140 306l10 1M164 296l9-5M178 316l7 5M88 262l5 8M186 262l4 9M126 240l8-5" stroke="#DCCFB2" stroke-width="5" stroke-linecap="round"/>
+<path d="M192 60H340V214L196 206Z" fill="#7A3E17"/>
+<g stroke="#8A4516" stroke-width="3">
+<rect x="196" y="102" width="104" height="33" rx="16" fill="#D98A45" transform="rotate(24 248 118)"/>
+<rect x="198" y="132" width="112" height="33" rx="16" fill="#E09A55" transform="rotate(20 254 148)"/>
+<rect x="198" y="164" width="116" height="33" rx="16" fill="#D98A45" transform="rotate(14 256 180)"/>
+</g>
+<path d="M226 104l-8 20M252 115l-8 21M278 127l-8 20M228 134l-7 21M255 144l-7 21M282 153l-7 21M230 164l-5 22M258 171l-5 22M286 178l-5 22" stroke="#6B3411" stroke-width="5" stroke-linecap="round"/>
+<path d="M196 206L340 214V340H184Q212 262 196 206Z" fill="#C6DB7A"/>
+<g fill="#D9E88F" stroke="#5E8A2C" stroke-width="5">
+<path d="M212 226q48-10 88 12q-42 18-88-12Z"/><path d="M212 250q46-6 84 18q-44 14-84-18Z"/><path d="M208 276q42-2 74 24q-42 8-74-24Z"/>
+</g>
+<g><circle cx="164" cy="196" r="19" fill="#D8392B"/><circle cx="164" cy="196" r="12" fill="#F0705A"/><circle cx="196" cy="222" r="18" fill="#D8392B"/><circle cx="196" cy="222" r="11" fill="#F0705A"/><circle cx="184" cy="180" r="15" fill="#C92F23"/><circle cx="179" cy="175" r="4" fill="#F7A99C"/></g>
+</g>
+</symbol>
+</svg>
+
+<sc-if value="{{ isToday }}" hint-placeholder-val="{{ true }}">
+<main class="{{ slide }}" style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 56px 16px 112px; display: flex; flex-direction: column; gap: 14px">
+<header style="padding: 0 0 4px 6px; display: flex; align-items: flex-start; gap: 12px">
+<div style="flex: 1; min-width: 0"><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 38px; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-left: -8px; padding: 0 6px 0 8px">{{ greeting }}</h1>
+<p style="margin: 4px 0 0; color: var(--mute); white-space: nowrap">Tuesday 22 December, {{ leftCount }} to do</p></div>
+<button onClick="{{ goCamera }}" aria-label="Take a food photo" style="flex: none; width: 48px; height: 48px; margin-right: -4px; border-radius: 24px; background: var(--card); display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 015.5 6H8l1.5-2h5L16 6h2.5A2.5 2.5 0 0121 8.5v8a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 16.5z"/><circle cx="12" cy="12.5" r="3.6"/></svg></button>
+<button onClick="{{ goSettings }}" aria-label="Settings" style="flex: none; width: 48px; height: 48px; border-radius: 24px; background: var(--card); display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7.500h9M19 7.500h1M4 16.500h1M11 16.500h9"/><circle cx="16" cy="7.500" r="2.800"/><circle cx="8" cy="16.500" r="2.800"/></svg></button>
+</header>
+
+<sc-if value="{{ showNext }}" hint-placeholder-val="{{ true }}"><section style="flex: none; background: var(--card); border-radius: 28px; padding: 8px 14px 14px 20px">
+<div style="display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 18px; font-weight: 600">What's next</h2><button onClick="{{ goAgenda }}" aria-label="See everything coming up" style="height: 44px; padding: 0 8px; font-weight: 600; color: var(--link)">See all</button></div>
+<sc-if value="{{ nx.some }}" hint-placeholder-val="{{ true }}"><button onClick="{{ nx.open }}" style="display: block; width: 100%; text-align: left"><span style="display: flex; align-items: center; gap: 10px"><span style="flex: 1; min-width: 0; font-size: 21px; line-height: 1.25; font-weight: 600; text-wrap: pretty">{{ nx.title }}</span><span style="flex: none; height: 32px; padding: 0 12px; border-radius: 16px; background: var(--pill); color: var(--onpill); font-size: 15px; font-weight: 600; line-height: 32px; white-space: nowrap; margin-right: 6px">{{ nx.ahead }}</span></span><span style="display: block; color: var(--mute); margin-top: 3px">{{ nx.sub }}</span></button><sc-if value="{{ nx.hasThen }}" hint-placeholder-val="{{ true }}"><p style="margin: 10px 6px 2px 0; padding-top: 10px; border-top: 1px solid var(--track); font-size: 15px">{{ nx.then }}</p></sc-if></sc-if>
+<sc-if value="{{ nx.none }}" hint-placeholder-val="{{ false }}"><p style="margin: 0 6px 4px 0; color: var(--mute)">{{ nx.emptyText }}</p></sc-if>
+<sc-if value="{{ noCals }}" hint-placeholder-val="{{ false }}"><button onClick="{{ goCals }}" style="height: 44px; margin-top: 8px; padding: 0 18px; border-radius: 22px; background: var(--soft); font-weight: 600">Connect a calendar</button></sc-if>
+</section></sc-if>
+
+
+
+
+
+
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 12px 10px 20px">
+<h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 600">Today</h2>
+<sc-if value="{{ todayEmpty }}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 8px 14px 0; color: var(--mute)">Nothing here yet. Say something like "remind me to call mum at 6" and it lands on this list.</p><button onClick="{{ goTalk }}" style="height: 46px; padding: 0 18px; border-radius: 23px; background: var(--pill); color: var(--onpill); font-weight: 600; margin-bottom: 10px">Add something</button></sc-if>
+<sc-for list="{{ todayItems }}" as="it" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; min-height: 50px">
+<button onClick="{{ it.toggle }}" aria-pressed="{{ it.done }}" aria-label="{{ it.checkLabel }}" style="flex: none; width: 44px; height: 48px; margin-left: -9px; display: grid; place-items: center"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="1.5" width="23" height="23" rx="8" fill="{{ it.boxFill }}" stroke="{{ it.boxStroke }}" stroke-width="2"/><path class="tick" d="M7.5 13.5l4 4 7.5-8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="18" stroke-dashoffset="{{ it.tick }}"/></svg></button>
+<button onClick="{{ it.open }}" style="flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 12px; padding-left: 4px; text-align: left"><span style="flex: 1; min-width: 0; color: {{ it.ink }}; text-decoration: {{ it.strike }}">{{ it.title }}</span><sc-if value="{{ it.repeats }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="#5A6069" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Repeats" style="flex: none"><path d="M3 8.500V8a3 3 0 013-3h8.500M12 2.500L14.500 5 12 7.500M15 9.500v.5a3 3 0 01-3 3H3.500M6 15.500L3.500 13 6 10.500"/></svg></sc-if><span style="color: var(--mute2); font-size: 15px; padding-right: 8px; white-space: nowrap">{{ it.time }}</span></button>
+</div>
+</sc-for>
+</section>
+<sc-if value="{{ showGym }}" hint-placeholder-val="{{ true }}"><section aria-label="Suggestion" class="calm" style="flex: none; background: var(--pill); color: var(--onpill); border-radius: 28px; padding: 8px 8px 8px 20px; display: flex; align-items: center; gap: 6px; min-height: 64px; box-sizing: border-box">
+<sc-if value="{{ gymAsk }}" hint-placeholder-val="{{ true }}"><p style="margin: 0; flex: 1; min-width: 0; font-weight: 600; line-height: 1.25">Gym tomorrow, 7:30 am?<span style="display: block; font-weight: 400; font-size: 14px; color: var(--onmute); margin-top: 2px">You skip it after 5 pm</span></p><button onClick="{{ moveGym }}" style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--onpill); color: var(--pill); font-weight: 600">Move</button><button onClick="{{ keepGym }}" aria-label="Keep the gym at 5:30 pm" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--pill2); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></sc-if>
+<sc-if value="{{ gymAnswered }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; flex: 1; font-weight: 600">{{ gymResult }}</p><button onClick="{{ undoGym }}" style="flex: none; height: 44px; padding: 0 18px; border-radius: 22px; background: var(--pill2); color: var(--onpill); font-weight: 600">Undo</button></sc-if>
+</section></sc-if>
+
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 8px 14px 14px; overflow: hidden">
+<div style="display: flex; align-items: center; justify-content: space-between; padding-left: 6px"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Habits</h2><button onClick="{{ goHabits }}" style="height: 44px; padding: 0 8px; font-weight: 600; color: var(--link)">See all</button></div>
+<sc-if value="{{ noHabits }}" hint-placeholder-val="{{ false }}"><p style="margin: 2px 6px 6px; color: var(--mute)">No habits today. Try saying "read 10 pages every night".</p></sc-if>
+<sc-if value="{{ isDeck }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="Today's habits, swipe for the next one" onPointerDown="{{ deckDown }}" onPointerMove="{{ deckMove }}" onPointerUp="{{ deckUp }}" onPointerCancel="{{ deckUp }}" onLostPointerCapture="{{ deckUp }}" style="position: relative; isolation: isolate; height: 148px; touch-action: pan-y; user-select: none; -webkit-user-select: none">
+<sc-for list="{{ deck }}" as="h" hint-placeholder-count="1"><div class="card" aria-hidden="{{ h.behind }}" style="position: absolute; left: 0; right: 0; top: 0; height: 128px; border-radius: 22px; overflow: hidden; background: var(--soft); box-shadow: 0 0 0 3px var(--card); transform-origin: 50% 100%; transform: {{ h.move }}; opacity: {{ h.seen }}; z-index: {{ h.z }}; pointer-events: {{ h.hit }}; transition: {{ h.ease }}"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{ h.pct }}; background: {{ h.fill }}; transition: width .35s, background-color .2s"></span><button onClick="{{ h.openCard }}" tabIndex="{{ h.tab }}" aria-label="{{ h.openAria }}" style="position: absolute; inset: 0; width: 100%; box-sizing: border-box; padding: 16px 84px 16px 18px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; text-align: left; color: {{ h.ink }}; transform: none; border-radius: 22px"><span style="font-size: 21px; line-height: 1.2; font-weight: 600; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ h.name }}</span><span><span style="display: block; font-weight: 600">{{ h.value }}</span><span style="display: block; font-size: 15px; margin-top: 2px">{{ h.streakText }}</span></span></button><button onClick="{{ h.tapCard }}" tabIndex="{{ h.tab }}" aria-label="{{ h.aria }}" style="position: absolute; right: 16px; top: 38px; width: 52px; height: 52px; border-radius: 26px; background: var(--card); color: {{ h.mark }}; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ h.icon }}"/></svg></button></div></sc-for>
+</div>
+<sc-if value="{{ hasDots }}" hint-placeholder-val="{{ true }}"><div style="display: flex; justify-content: center; height: 44px; margin: 0 0 -14px"><sc-for list="{{ deck }}" as="h" hint-placeholder-count="4"><button onClick="{{ h.show }}" aria-label="{{ h.showAria }}" aria-current="{{ h.isTop }}" style="flex: 0 1 32px; height: 44px; display: grid; place-items: center"><span class="card" style="display: block; width: {{ h.dotW }}; height: 8px; border-radius: 4px; background: {{ h.dot }}; transition: width .3s, background-color .3s"></span></button></sc-for></div></sc-if>
+</sc-if>
+<sc-if value="{{ isRow }}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Today's habits, drag sideways for more" onPointerDown="{{ rowDown }}" onPointerMove="{{ rowMove }}" onPointerUp="{{ rowUp }}" onPointerCancel="{{ rowUp }}" onLostPointerCapture="{{ rowUp }}" style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 0 14px; overscroll-behavior-x: contain; user-select: none; -webkit-user-select: none">
+<sc-for list="{{ tiles }}" as="h" hint-placeholder-count="4"><button onClick="{{ h.tap }}" aria-label="{{ h.aria }}" style="position: relative; flex: 1 0 104px; height: 96px; border-radius: 20px; overflow: hidden; background: var(--soft); text-align: left"><span style="position: absolute; left: 0; right: 0; bottom: 0; height: {{ h.fillH }}; background: {{ h.fill }}; transition: height .35s, background-color .2s"></span><span style="position: absolute; inset: 0; box-sizing: border-box; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; color: {{ h.ink }}; font-size: 15px; line-height: 1.2"><span style="font-weight: 600">{{ h.name }}</span><span style="white-space: nowrap; font-size: 14px">{{ h.short }}</span></span></button></sc-for>
+</div>
+</sc-if>
+</section>
+
+<div style="flex: none; display: flex; gap: 10px"><button onClick="{{ goFood }}" style="flex: 1; min-width: 0; text-align: left; background: var(--card); border-radius: 24px; padding: 16px 16px 18px; display: flex; flex-direction: column"><span style="font-weight: 600; white-space: nowrap">{{ kcalLeftText }} left</span><span style="color: var(--mute2); font-size: 15px; margin: 2px 0 12px; white-space: nowrap">{{ kcalEaten }} eaten</span><span style="display: flex; width: 100%; height: 12px; border-radius: 6px; overflow: hidden; background: var(--track)"><span style="width: {{ eatenPct }}; background: #F08A24; border-radius: 0 4px 4px 0; transition: width .4s"></span></span></button><button onClick="{{ goMoney }}" style="flex: 1; min-width: 0; text-align: left; background: var(--card); border-radius: 24px; padding: 16px 16px 18px; display: flex; flex-direction: column"><span style="font-weight: 600; white-space: nowrap">{{ moneyLeft }} left</span><span style="color: var(--mute2); font-size: 15px; margin: 2px 0 12px; white-space: nowrap">{{ moneySpent }} spent</span><span style="display: flex; width: 100%; height: 12px; border-radius: 6px; overflow: hidden; background: var(--track)"><span style="width: {{ spentPct }}; background: {{ spentFill }}; border-radius: 0 4px 4px 0; transition: width .4s"></span></span></button></div>
+
+
+<sc-if value="{{ hasLater }}" hint-placeholder-val="{{ true }}"><section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 12px 10px 20px">
+<h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 600">Coming up</h2>
+<sc-for list="{{ laterItems }}" as="it" hint-placeholder-count="1">
+<div style="display: flex; align-items: center; min-height: 50px">
+<button onClick="{{ it.toggle }}" aria-pressed="{{ it.done }}" aria-label="{{ it.checkLabel }}" style="flex: none; width: 44px; height: 48px; margin-left: -9px; display: grid; place-items: center"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1.5" y="1.5" width="23" height="23" rx="8" fill="{{ it.boxFill }}" stroke="{{ it.boxStroke }}" stroke-width="2"/><path class="tick" d="M7.5 13.5l4 4 7.5-8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="18" stroke-dashoffset="{{ it.tick }}"/></svg></button>
+<button onClick="{{ it.open }}" style="flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 12px; padding-left: 4px; text-align: left"><span style="flex: 1; min-width: 0; color: {{ it.ink }}; text-decoration: {{ it.strike }}">{{ it.title }}</span><sc-if value="{{ it.repeats }}" hint-placeholder-val="{{ false }}"><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="#5A6069" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Repeats" style="flex: none"><path d="M3 8.500V8a3 3 0 013-3h8.500M12 2.500L14.500 5 12 7.500M15 9.500v.5a3 3 0 01-3 3H3.500M6 15.500L3.500 13 6 10.500"/></svg></sc-if><span style="color: var(--mute2); font-size: 15px; padding-right: 8px; white-space: nowrap">{{ it.dayTime }}</span></button>
+</div>
+</sc-for>
+</section></sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{ isTalk }}" hint-placeholder-val="{{ false }}">
+<header style="flex: none; padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px">
+<button onClick="{{ goToday }}" aria-label="Back to Today" style="width: 48px; height: 48px; border-radius: 24px; background: var(--card); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5L7 11l6.5 6.5"/></svg></button>
+<h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 34px; line-height: 1.1">Aurora</h1>
+</header>
+<div ref="{{ logRef }}" style="flex: 1; min-height: 0; overflow-y: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ msgs }}" as="m" hint-placeholder-count="4">
+<sc-if value="{{ m.isUser }}" hint-placeholder-val="{{ true }}">
+<p style="flex: none; align-self: flex-end; max-width: 300px; box-sizing: border-box; margin: 6px 0 0; padding: 13px 18px; border-radius: 24px 24px 6px 24px; background: var(--pill); color: var(--onpill); font-size: 17px; line-height: 1.55; white-space: pre-wrap"><sc-for list="{{ m.segs }}" as="s" hint-placeholder-count="3"><span style="background: {{ s.bg }}; color: {{ s.ink }}; padding: {{ s.pad }}; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone">{{ s.t }}</span></sc-for></p>
+</sc-if>
+<sc-if value="{{ m.isCard }}" hint-placeholder-val="{{ true }}">
+<div style="flex: none; align-self: flex-start; width: 300px; box-sizing: border-box; background: var(--card); border-radius: 6px 24px 24px 24px; padding: 16px 12px 12px 18px; opacity: {{ m.fade }}">
+<p style="margin: 0 0 10px; color: var(--mute); font-size: 15px">{{ m.label }}</p>
+<p style="margin: 0; font-size: 18px; line-height: 1.5; font-weight: 600"><span style="background: var(--blue); padding: 2px 6px; border-radius: 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone">{{ m.title }}</span></p>
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-top: 4px">
+<span style="font-weight: 500; background: {{ m.whenBg }}; padding: {{ m.whenPad }}; border-radius: 6px">{{ m.when }}</span>
+<sc-if value="{{ m.live }}" hint-placeholder-val="{{ true }}"><span style="display: flex"><button onClick="{{ m.edit }}" style="height: 44px; padding: 0 9px; font-weight: 600; color: var(--link)">Edit</button><button onClick="{{ m.undo }}" style="height: 44px; padding: 0 9px; font-weight: 600; color: var(--link)">Undo</button></span></sc-if>
+</div>
+<sc-if value="{{ m.pending }}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px; margin: 8px 0 4px"><button onClick="{{ m.confirm }}" style="height: 44px; padding: 0 18px; border-radius: 22px; background: var(--pill); color: var(--onpill); font-weight: 600">Add it</button><button onClick="{{ m.reject }}" style="height: 44px; padding: 0 18px; border-radius: 22px; background: var(--soft); font-weight: 600">Don't add</button></div></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ m.isText }}" hint-placeholder-val="{{ false }}">
+<p style="flex: none; align-self: flex-start; max-width: 300px; box-sizing: border-box; margin: 0; padding: 14px 18px; border-radius: 6px 24px 24px 24px; background: var(--card); text-wrap: pretty">{{ m.text }}</p>
+</sc-if>
+</sc-for>
+<sc-if value="{{ thinking }}" hint-placeholder-val="{{ false }}"><p role="status" class="fade" style="flex: none; align-self: flex-start; margin: 0; padding: 14px 18px; border-radius: 6px 24px 24px 24px; background: var(--card); color: var(--mute)">Working on it</p></sc-if>
+</div>
+<div style="flex: none; padding: 6px 0 26px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 8px; overflow-x: auto; padding: 2px 16px; scrollbar-width: none">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.say }}" style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--chip); font-size: 15px; font-weight: 500; white-space: nowrap">{{ c.t }}</button></sc-for>
+</div>
+<sc-if value="{{ listening }}" hint-placeholder-val="{{ false }}">
+<div class="keep" role="status" style="margin: 0 16px; height: 60px; border-radius: 30px; background: var(--bar); color: #fff; display: flex; align-items: center; gap: 14px; padding: 0 8px 0 24px; box-sizing: border-box">
+<span style="font-weight: 500">Listening</span>
+<span aria-hidden="true" style="flex: 1; display: flex; align-items: center; gap: 5px; height: 32px"><sc-for list="{{ waves }}" as="w" hint-placeholder-count="14"><span class="wv" style="width: 4px; height: {{ w.h }}; border-radius: 2px; background: #6FA0FF; animation-delay: {{ w.d }}"></span></sc-for></span>
+<button onClick="{{ stopListening }}" aria-label="Stop listening" style="width: 44px; height: 44px; border-radius: 22px; background: #fff; display: grid; place-items: center"><svg width="14" height="14" aria-hidden="true"><rect width="14" height="14" rx="3" fill="#000"/></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ notListening }}" hint-placeholder-val="{{ true }}">
+<form onSubmit="{{ submit }}" style="margin: 0 16px; height: 60px; border-radius: 30px; background: var(--card); display: flex; align-items: center; gap: 4px; padding: 0 8px; box-sizing: border-box">
+<button type="button" onClick="{{ goCamera }}" aria-label="Take a food photo" style="flex: none; width: 44px; height: 44px; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 015.5 6H8l1.5-2h5L16 6h2.5A2.5 2.5 0 0121 8.5v8a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 16.5z"/><circle cx="12" cy="12.5" r="3.6"/></svg></button>
+<label style="flex: 1; min-width: 0; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Message</span><input value="{{ draft }}" onChange="{{ onDraft }}" placeholder="Remind me to…" autocomplete="off" style="width: 100%; height: 44px; border: 0; background: none; font-size: 17px; border-radius: 8px"></label>
+<sc-if value="{{ hasDraft }}" hint-placeholder-val="{{ false }}"><button type="submit" class="keep" aria-label="Send" style="flex: none; width: 46px; height: 46px; border-radius: 23px; background: #1F6BFF; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 16.5v-13M4.5 9L10 3.5 15.5 9"/></svg></button></sc-if>
+<sc-if value="{{ noDraft }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ listen }}" aria-label="Speak" style="flex: none; width: 46px; height: 46px; border-radius: 23px; background: var(--pill); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="2.5" width="6" height="10.5" rx="3" fill="#fff"/><path d="M4.5 10.5a6.5 6.5 0 0013 0M11 17v2.5"/></svg></button></sc-if>
+</form>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isPhoto }}" hint-placeholder-val="{{ false }}">
+<div class="keep" style="color: #000; position: relative; flex: none; height: {{ photoH }}; background: #C3CFD7; overflow: hidden">
+<svg width="390" height="700" viewBox="0 0 390 700" aria-hidden="true" style="position: absolute; inset: 0"><path d="M0 0H390V700H0Z" fill="#C3CFD7"/><path d="M286 0L390 0V700H330Z" fill="#E9EDEF"/><path d="M300 0L346 700M314 0L360 700" stroke="#7FA0B5" stroke-width="4"/></svg>
+<svg width="330" height="330" role="img" aria-label="A bowl of rice, grilled chicken, avocado, salad and tomatoes" style="position: absolute; left: 30px; top: {{ bowlTop }}"><use href="#bowl"/></svg>
+<button onClick="{{ closePhoto }}" aria-label="Close camera" style="position: absolute; left: 16px; top: 52px; width: 48px; height: 48px; border-radius: 24px; background: #fff; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.5 4.5l11 11M15.5 4.5l-11 11"/></svg></button>
+<sc-if value="{{ aiming }}" hint-placeholder-val="{{ false }}">
+<svg width="350" height="350" viewBox="0 0 350 350" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 20px; top: 160px"><path d="M4 44V28A24 24 0 0128 4h16M306 4h16a24 24 0 0124 24v16M346 306v16a24 24 0 01-24 24h-16M44 346H28a24 24 0 01-24-24v-16"/></svg>
+</sc-if>
+<sc-if value="{{ reading }}" hint-placeholder-val="{{ false }}"><div class="scan" style="position: absolute; left: 34px; width: 322px; top: 190px; height: 4px; border-radius: 2px; background: #fff"></div></sc-if>
+<sc-if value="{{ found }}" hint-placeholder-val="{{ true }}">
+<span style="position: absolute; left: 246px; top: 122px; background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 15px; font-weight: 600">Chicken</span>
+<span style="position: absolute; left: 62px; top: 294px; background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 15px; font-weight: 600">Rice</span>
+<span style="position: absolute; left: 244px; top: 296px; background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 15px; font-weight: 600">Avocado</span>
+<span style="position: absolute; left: 66px; top: 164px; background: #fff; border-radius: 16px; padding: 5px 12px; font-size: 15px; font-weight: 600">Tomatoes</span>
+</sc-if>
+</div>
+<sc-if value="{{ aiming }}" hint-placeholder-val="{{ false }}">
+<div class="keep" style="flex: 1; background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding-bottom: 16px">
+<p style="margin: 0; font-size: 17px">Fit the whole plate in the frame</p>
+<button onClick="{{ shoot }}" aria-label="Take photo" style="width: 76px; height: 76px; border-radius: 38px; border: 5px solid #fff; background: #fff; box-shadow: inset 0 0 0 4px #000"></button>
+</div>
+</sc-if>
+<sc-if value="{{ reading }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="flex: 1; background: #000; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding-bottom: 16px"><p style="margin: 0; font-size: 21px; font-weight: 600">Finding the food on your plate</p><p style="margin: 0; color: #C4C8CF">You can fix anything I get wrong</p></div>
+</sc-if>
+<sc-if value="{{ found }}" hint-placeholder-val="{{ true }}">
+<section class="up" style="position: relative; flex: 1; margin-top: -32px; background: var(--card); border-radius: 32px 32px 0 0; padding: 22px 20px 24px; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h1 style="margin: 0; font-size: 21px; font-weight: 600">Chicken rice bowl</h1><span style="font-size: 21px; font-weight: 700">{{ bowlKcal }} kcal</span></div>
+<p style="margin: 4px 0 8px; color: var(--mute); font-size: 15px">About {{ bowlP }} g protein, {{ bowlC }} g carbs, {{ bowlF }} g fat</p>
+<sc-for list="{{ parts }}" as="p" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; min-height: 56px">
+<div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{ p.name }}</div><div style="color: var(--mute2); font-size: 15px">{{ p.kcal }} kcal</div></div>
+<button onClick="{{ p.less }}" aria-label="{{ p.lessLabel }}" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button>
+<span style="width: 76px; text-align: center; font-weight: 500">{{ p.amount }}</span>
+<button onClick="{{ p.more }}" aria-label="{{ p.moreLabel }}" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button>
+</div>
+</sc-for>
+<button onClick="{{ addLunch }}" style="margin-top: auto; height: 58px; flex: none; border-radius: 29px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">Add to lunch</button>
+</section>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{ isFood }}" hint-placeholder-val="{{ false }}">
+<main class="{{ slide }}" style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 56px 16px 112px; display: flex; flex-direction: column; gap: 14px">
+<header style="padding: 0 6px 2px"><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 38px; line-height: 1.1">Food</h1><p style="margin: 4px 0 0; color: var(--mute)">Tuesday 22 December</p></header>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 20px">
+<p style="margin: 0; font-size: 26px; font-weight: 600; line-height: 1.2">{{ kcalLeft }} kcal left</p>
+<p style="margin: 4px 0 18px; color: var(--mute)">{{ kcalEaten }} of your {{ goalText }} goal</p>
+<div style="display: flex; gap: 2px; height: 36px; border-radius: 12px; overflow: hidden; background: var(--card)">
+<sc-for list="{{ meals }}" as="m" hint-placeholder-count="2"><span style="width: {{ m.w }}; background: #F08A24; border-radius: 4px"></span></sc-for>
+<span style="flex: 1; background: var(--track); border-radius: 4px"></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 20px">
+<sc-for list="{{ macros }}" as="x" hint-placeholder-count="3"><div><div style="font-size: 15px; color: var(--mute)">{{ x.name }}</div><div style="font-weight: 600; margin: 2px 0 8px">{{ x.now }} <span style="font-weight: 400; color: var(--mute2)">/ {{ x.goal }} g</span></div><div style="height: 6px; border-radius: 3px; background: var(--track); overflow: hidden"><div style="height: 6px; width: {{ x.w }}; border-radius: 3px; background: var(--pill)"></div></div></div></sc-for>
+</div>
+</section>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 20px 14px">
+<h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 600">Meals</h2>
+<sc-for list="{{ meals }}" as="m" hint-placeholder-count="2">
+<button onClick="{{ m.open }}" style="display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; text-align: left">
+<sc-if value="{{ m.photo }}" hint-placeholder-val="{{ false }}"><svg width="48" height="48" aria-hidden="true" style="flex: none; background: var(--plate); border-radius: 16px"><use href="#bowl"/></svg></sc-if>
+<sc-if value="{{ m.noPhoto }}" hint-placeholder-val="{{ true }}"><span style="flex: none; width: 48px; height: 48px; border-radius: 16px; background: var(--peach); display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8A4500" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3v6a2.5 2.5 0 005 0V3M9.500 3v18M17.500 21V3c-2.500 1-3.500 4-3.500 7.500 0 1.500 1 2.500 3.500 2.500"/></svg></span></sc-if>
+<div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{ m.name }}</div><div style="color: var(--mute2); font-size: 15px">{{ m.what }}</div></div><span style="font-weight: 600">{{ m.kcalText }}</span></button>
+</sc-for>
+<sc-if value="{{ noLunch }}" hint-placeholder-val="{{ true }}">
+<button onClick="{{ goCamera }}" style="display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 54px; margin: 8px 0 6px; border-radius: 27px; background: var(--pill); color: var(--onpill); font-weight: 600"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 015.500 6H8l1.500-2h5L16 6h2.500A2.500 2.500 0 0121 8.500v8a2.500 2.500 0 01-2.500 2.500h-13A2.500 2.500 0 013 16.500z"/><circle cx="12" cy="12.500" r="3.600"/></svg>Photograph lunch</button>
+</sc-if>
+</section>
+<sc-if value="{{ showFoodTip }}" hint-placeholder-val="{{ true }}"><p style="flex: none; margin: 0; background: var(--blue); border-radius: 24px; padding: 16px 20px; text-wrap: pretty">{{ foodTip }}</p></sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{ isMoney }}" hint-placeholder-val="{{ false }}">
+<main class="{{ slide }}" style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 56px 16px 112px; display: flex; flex-direction: column; gap: 14px">
+<header style="padding: 0 6px 2px"><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 38px; line-height: 1.1">Money</h1><p style="margin: 4px 0 0; color: var(--mute)">December</p></header>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 20px">
+<p style="margin: 0; font-size: 26px; font-weight: 600; line-height: 1.2">{{ moneyHead }}</p>
+<p style="margin: 4px 0 18px; color: var(--mute)">{{ moneySub }}</p>
+<div style="height: 36px; border-radius: 12px; overflow: hidden; background: var(--track)"><div style="height: 36px; width: {{ spentPct }}; background: {{ spentFill }}; border-radius: 0 4px 4px 0; transition: width .4s"></div></div>
+<div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 15px; color: var(--mute)"><span>Expense <b style="color: var(--ink); font-weight: 600">{{ moneySpent }}</b></span><span>Income <b style="color: var(--ink); font-weight: 600">{{ moneyIn }}</b></span></div>
+<div style="display: flex; gap: 8px; margin-top: 18px"><button onClick="{{ addSpend }}" style="flex: 1; height: 52px; border-radius: 26px; background: var(--pill); color: var(--onpill); font-weight: 600">Add expense</button><button onClick="{{ scanReceipt }}" style="flex: 1; height: 52px; border-radius: 26px; background: var(--soft); font-weight: 600">Scan a receipt</button></div>
+</section>
+<sc-if value="{{ hasMoneyTip }}" hint-placeholder-val="{{ true }}"><p style="flex: none; margin: 0; background: var(--blue); border-radius: 24px; padding: 16px 20px; text-wrap: pretty">{{ moneyTip }}</p></sc-if>
+<sc-if value="{{ hasBills }}" hint-placeholder-val="{{ true }}"><section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 16px 10px 20px"><h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 600">Bills to pay</h2>
+<sc-for list="{{ bills }}" as="b" hint-placeholder-count="2"><div style="display: flex; align-items: center; gap: 12px; min-height: 64px"><div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{ b.what }}</div><div style="color: var(--mute2); font-size: 15px">{{ b.sub }}</div></div><button onClick="{{ b.pay }}" aria-label="{{ b.aria }}" style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--soft); font-weight: 600">Mark paid</button></div></sc-for></section></sc-if>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 8px 20px 20px"><div style="display: flex; align-items: center; justify-content: space-between"><h2 style="margin: 0; font-size: 18px; font-weight: 600">Where it goes</h2><button onClick="{{ goLimits }}" style="height: 44px; padding: 0 8px; margin-right: -8px; font-weight: 600; color: var(--link)">Limits</button></div>
+<div style="display: flex; flex-direction: column; gap: 16px; padding-top: 6px"><sc-for list="{{ cats }}" as="c" hint-placeholder-count="5"><div><div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px"><span style="font-weight: 600">{{ c.name }}</span><span style="font-size: 15px; color: {{ c.ink }}">{{ c.text }}</span></div><div style="height: 8px; border-radius: 4px; background: var(--track); overflow: hidden"><div style="height: 8px; width: {{ c.w }}; background: {{ c.fill }}; border-radius: 0 4px 4px 0; transition: width .4s"></div></div></div></sc-for></div></section>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 20px 10px"><h2 style="margin: 0 0 4px; font-size: 18px; font-weight: 600">Latest</h2>
+<sc-if value="{{ noSpends }}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 0 12px; color: var(--mute)">Nothing yet. Try saying "spent 450 on lunch".</p></sc-if>
+<sc-for list="{{ spends }}" as="x" hint-placeholder-count="5"><button onClick="{{ x.open }}" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; text-align: left"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{ x.what }}</span><span style="display: block; color: var(--mute2); font-size: 15px">{{ x.sub }}</span></span><span style="font-weight: 600; white-space: nowrap; color: {{ x.ink }}">{{ x.text }}</span></button></sc-for></section>
+</main>
+</sc-if>
+
+<sc-if value="{{ isInsights }}" hint-placeholder-val="{{ false }}">
+<main class="{{ slide }}" style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 56px 16px 112px; display: flex; flex-direction: column; gap: 14px">
+<header style="padding: 0 6px 2px"><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 38px; line-height: 1.1">Insights</h1><p style="margin: 4px 0 0; color: var(--mute)">Last week, 14 to 20 December</p></header>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 16px 16px 18px">
+<div style="position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--soft); border-radius: 24px; padding: 2px"><span class="card" aria-hidden="true" style="position: absolute; top: 2px; bottom: 2px; left: {{ pickL }}; right: {{ pickR }}; border-radius: 22px; background: var(--pill); transition: {{ pickMove }}"></span>
+<sc-for list="{{ metrics }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="position: relative; height: 44px; border-radius: 22px; font-weight: 600; color: {{ o.tabInk }}; transition: color .3s, transform .12s">{{ o.t }}</button></sc-for>
+</div>
+<p style="margin: 18px 4px 0; font-size: 21px; font-weight: 600; line-height: 1.25">{{ chartHead }}</p>
+<p style="margin: 4px 4px 0; color: var(--mute); font-size: 15px">{{ chartSub }}</p>
+<div style="position: relative; margin-top: 14px">
+<sc-if value="{{ onKcal }}" hint-placeholder-val="{{ false }}"><div style="position: absolute; left: 0; right: 0; top: {{ goalTop }}; border-top: 2px dashed var(--mute3); z-index: 1; pointer-events: none"></div></sc-if>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))">
+<sc-for list="{{ bars }}" as="b" hint-placeholder-count="7"><button onClick="{{ b.pick }}" aria-label="{{ b.label }}" aria-pressed="{{ b.on }}" style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 186px"><span style="font-size: 14px; font-weight: 600; height: 20px; white-space: nowrap">{{ b.val }}</span><span style="width: 24px; height: {{ b.h }}; background: {{ b.fill }}; border-radius: 6px 6px 0 0; transition: height .4s cubic-bezier(.3,.9,.2,1), background-color .3s"></span><span style="font-size: 14px; padding-top: 8px; height: 22px; font-weight: {{ b.weight }}; color: {{ b.ink }}">{{ b.day }}</span></button></sc-for>
+</div>
+</div>
+</section>
+<sc-if value="{{ hasTips }}" hint-placeholder-val="{{ true }}"><h2 style="margin: 6px 6px 0; font-size: 18px; font-weight: 600">What I'd change</h2></sc-if>
+<sc-for list="{{ tips }}" as="t" hint-placeholder-count="2">
+<section style="flex: none; background: var(--card); border-radius: 24px; padding: 18px 20px">
+<p style="margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3">{{ t.head }}</p><p style="margin: 4px 0 14px; color: var(--mute); text-wrap: pretty">{{ t.body }}</p>
+<button onClick="{{ t.act }}" aria-pressed="{{ t.on }}" style="height: 46px; padding: 0 18px; border-radius: 23px; font-weight: 600; background: {{ t.bg }}; color: {{ t.ink }}">{{ t.cta }}</button>
+</section>
+</sc-for>
+</main>
+</sc-if>
+
+<sc-if value="{{ isAgenda }}" hint-placeholder-val="{{ false }}">
+<header style="flex: none; padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px"><button onClick="{{ goToday }}" aria-label="Back to Today" style="width: 48px; height: 48px; border-radius: 24px; background: var(--card); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5L7 11l6.5 6.5"/></svg></button><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 34px; line-height: 1.1">What's next</h1></header>
+<main style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 24px; display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ agenda }}" as="d" hint-placeholder-count="2"><section style="flex: none; background: var(--card); border-radius: 28px; padding: 16px 16px 6px 20px"><h2 style="margin: 0 0 2px; font-size: 18px; font-weight: 600">{{ d.day }}</h2>
+<sc-for list="{{ d.rows }}" as="r" hint-placeholder-count="3"><button onClick="{{ r.open }}" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; text-align: left"><span style="flex: none; width: 74px; font-weight: 600; font-size: 15px; white-space: nowrap">{{ r.time }}</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{ r.title }}</span><span style="display: block; color: var(--mute2); font-size: 15px; margin-top: 1px">{{ r.from }}</span></span></button></sc-for></section></sc-for>
+<sc-if value="{{ agendaEmpty }}" hint-placeholder-val="{{ false }}"><section style="flex: none; background: var(--card); border-radius: 28px; padding: 20px; color: var(--mute)">Nothing with a time yet. Connect a calendar, or tell me something like "dentist tomorrow at 10".</section></sc-if>
+</main>
+<div style="flex: none; padding: 8px 16px 28px; display: flex; align-items: center; gap: 12px"><p role="status" style="margin: 0 0 0 6px; flex: 1; min-width: 0; color: var(--mute); font-size: 15px">{{ syncText }}</p><button onClick="{{ agendaAct }}" style="flex: none; height: 56px; padding: 0 26px; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ agendaCta }}</button></div>
+</sc-if>
+
+<sc-if value="{{ isHabits }}" hint-placeholder-val="{{ false }}">
+<header style="flex: none; padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px"><button onClick="{{ goToday }}" aria-label="Back to Today" style="width: 48px; height: 48px; border-radius: 24px; background: var(--card); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5L7 11l6.5 6.5"/></svg></button><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 34px; line-height: 1.1">Habits</h1></header>
+<main style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+<sc-if value="{{ noneAtAll }}" hint-placeholder-val="{{ false }}"><p style="margin: 8px; font-size: 18px; color: var(--mid); text-wrap: pretty">Start with one small thing you want to do most days.</p></sc-if>
+<sc-for list="{{ habits }}" as="h" hint-placeholder-count="4">
+<section style="flex: none; display: flex; align-items: center; gap: 8px; background: var(--card); border-radius: 24px; padding: 14px 14px 14px 18px">
+<button onClick="{{ h.open }}" style="flex: 1; min-width: 0; text-align: left"><span style="display: flex; align-items: baseline; justify-content: space-between; gap: 8px"><span style="font-size: 17px; font-weight: 600">{{ h.name }}</span><span style="font-size: 15px; color: var(--mute); white-space: nowrap">{{ h.value }}</span></span><span style="display: block; margin: 2px 0 10px; font-size: 15px; color: var(--mute)">{{ h.streakText }}</span><span style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px"><sc-for list="{{ h.week }}" as="d" hint-placeholder-count="7"><span style="display: grid; place-items: center; height: 28px; border-radius: 10px; font-size: 14px; font-weight: 600; background: {{ d.bg }}; color: {{ d.ink }}; box-shadow: {{ d.ring }}">{{ d.t }}</span></sc-for></span></button>
+<button onClick="{{ h.tap }}" aria-label="{{ h.aria }}" style="flex: none; width: 52px; height: 52px; border-radius: 26px; background: {{ h.btn }}; color: {{ h.btnInk }}; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ h.icon }}"/></svg></button>
+</section>
+</sc-for>
+</main>
+<div style="flex: none; padding: 8px 16px 28px; display: flex"><button onClick="{{ newHabit }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600; flex: 1">New habit</button></div>
+</sc-if>
+
+<sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
+<header style="flex: none; padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px"><button onClick="{{ settingsBack }}" aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; background: var(--card); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5L7 11l6.5 6.5"/></svg></button><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 34px; line-height: 1.1">{{ paneTitle }}</h1></header>
+<main style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 14px">
+<sc-if value="{{ isRoot }}" hint-placeholder-val="{{ true }}">
+<label style="flex: none; background: var(--card); border-radius: 24px; padding: 14px 20px; display: flex; flex-direction: column"><span style="color: var(--mute); font-size: 15px">What I call you</span><input value="{{ name }}" onChange="{{ onName }}" autocomplete="off" style="height: 40px; border: 0; padding: 0; background: none; font-size: 21px; font-weight: 600; border-radius: 6px"></label>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 8px 16px 8px 20px">
+<sc-for list="{{ panes }}" as="r" hint-placeholder-count="5"><button onClick="{{ r.open }}" style="display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; text-align: left"><span style="flex: 1; min-width: 0"><span style="display: block; font-size: 17px; font-weight: 600">{{ r.title }}</span><span style="display: block; color: var(--mute2); font-size: 15px; margin-top: 2px">{{ r.now }}</span></span><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#6B727C" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 4l5 5-5 5"/></svg></button></sc-for>
+</section>
+</sc-if>
+<sc-if value="{{ isPane }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ isUpd }}" hint-placeholder-val="{{ false }}">
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 20px">
+<div role="status"><p style="margin: 0; font-size: 21px; font-weight: 600; line-height: 1.25; text-wrap: pretty">{{ up.head }}</p><p style="margin: 4px 0 0; color: var(--mute); font-size: 15px; text-wrap: pretty">{{ up.sub }}</p></div>
+<sc-if value="{{ up.busy }}" hint-placeholder-val="{{ false }}"><div role="progressbar" aria-label="{{ up.head }}" aria-valuenow="{{ up.pct }}" aria-valuemin="0" aria-valuemax="100" style="height: 10px; border-radius: 5px; background: var(--track); overflow: hidden; margin-top: 16px"><div class="card" style="height: 10px; width: {{ up.w }}; border-radius: 5px; background: #1F6BFF; transition: width .2s linear"></div></div></sc-if>
+<sc-if value="{{ up.hasNew }}" hint-placeholder-val="{{ false }}"><h2 style="margin: 18px 0 2px; font-size: 16px; font-weight: 600">What's new</h2><ul style="margin: 0; padding: 0 0 0 20px"><sc-for list="{{ up.news }}" as="n" hint-placeholder-count="3"><li style="padding: 4px 0; line-height: 1.35">{{ n.t }}</li></sc-for></ul></sc-if>
+<sc-if value="{{ up.hasMain }}" hint-placeholder-val="{{ true }}"><button onClick="{{ up.go }}" style="width: 100%; height: 52px; margin-top: 18px; border-radius: 26px; background: var(--pill); color: var(--onpill); font-weight: 600">{{ up.cta }}</button></sc-if>
+<sc-if value="{{ up.hasStop }}" hint-placeholder-val="{{ false }}"><button onClick="{{ up.stop }}" style="width: 100%; height: 48px; margin-top: 14px; border-radius: 24px; background: var(--soft); font-weight: 600">{{ up.stopText }}</button></sc-if>
+</section>
+</sc-if>
+<sc-if value="{{ isLog }}" hint-placeholder-val="{{ false }}">
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 20px 14px">
+<p style="margin: 0; font-size: 21px; font-weight: 600; line-height: 1.25">{{ lg.head }}</p><p style="margin: 4px 0 0; color: var(--mute); font-size: 15px">{{ lg.sub }}</p>
+<div role="img" aria-label="{{ lg.aria }}" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-top: 14px"><sc-for list="{{ lg.days }}" as="b" hint-placeholder-count="7"><span style="display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 128px"><span style="font-size: 14px; font-weight: 600; height: 20px; color: {{ b.ink }}">{{ b.n }}</span><span class="card" style="width: 24px; height: {{ b.h }}; background: {{ b.fill }}; border-radius: 6px 6px 0 0; transition: height .3s"></span><span style="font-size: 14px; padding-top: 8px; height: 22px; font-weight: {{ b.weight }}; color: {{ b.ink }}">{{ b.day }}</span></span></sc-for></div>
+</section>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 20px 20px"><h2 style="margin: 0 0 6px; font-size: 18px; font-weight: 600">What changed</h2>
+<sc-for list="{{ lg.kinds }}" as="c" hint-placeholder-count="5"><div style="margin-top: 10px"><div style="display: flex; justify-content: space-between; font-size: 15px"><span style="font-weight: 600">{{ c.name }}</span><span style="color: var(--mute)">{{ c.n }}</span></div><div style="height: 8px; border-radius: 4px; background: var(--track); margin-top: 5px; overflow: hidden"><div class="card" style="height: 8px; width: {{ c.w }}; background: {{ c.fill }}; border-radius: 0 4px 4px 0; transition: width .3s"></div></div></div></sc-for>
+</section>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 18px 20px 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 600">History</h2>
+<div style="display: flex; gap: 8px; overflow-x: auto; margin: 8px -20px 0; padding: 2px 20px"><sc-for list="{{ lg.filters }}" as="o" hint-placeholder-count="6"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div>
+<sc-for list="{{ lg.groups }}" as="d" hint-placeholder-count="2"><h3 style="margin: 16px 0 2px; font-size: 15px; font-weight: 600; color: var(--mute)">{{ d.day }}</h3>
+<sc-for list="{{ d.rows }}" as="r" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 4px 0; box-sizing: border-box"><span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 5px; background: {{ r.dot }}"></span><span style="flex: 1; min-width: 0"><span style="display: block; line-height: 1.3; text-wrap: pretty">{{ r.text }}</span><span style="display: block; color: var(--mute2); font-size: 15px">{{ r.sub }}</span></span></div></sc-for></sc-for>
+<sc-if value="{{ lg.empty }}" hint-placeholder-val="{{ false }}"><p style="margin: 14px 0 12px; color: var(--mute)">{{ lg.emptyText }}</p></sc-if>
+</section>
+</sc-if>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 8px 20px">
+<sc-for list="{{ paneRows }}" as="r" hint-placeholder-count="4">
+<div style="padding: 14px 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 44px">
+<div style="flex: 1; min-width: 0"><div style="font-weight: 600">{{ r.label }}</div><div style="color: var(--mute2); font-size: 15px; margin-top: 2px; text-wrap: pretty">{{ r.sub }}</div><sc-if value="{{ r.canDrop }}" hint-placeholder-val="{{ false }}"><button onClick="{{ r.drop }}" aria-label="{{ r.dropAria }}" style="height: 44px; margin: -8px 0 -12px; font-size: 15px; font-weight: 600; color: var(--red)">Remove</button></sc-if></div>
+<sc-if value="{{ r.isToggle }}" hint-placeholder-val="{{ false }}"><button role="switch" aria-checked="{{ r.on }}" aria-label="{{ r.label }}" onClick="{{ r.flip }}" style="flex: none; width: 60px; height: 44px; display: grid; place-items: center"><span style="display: block; box-sizing: border-box; width: 56px; height: 34px; border-radius: 17px; padding: 3px; background: {{ r.track }}; transition: background .2s"><span style="display: block; width: 28px; height: 28px; border-radius: 14px; background: #fff; transform: {{ r.knob }}; transition: transform .2s"></span></span></button></sc-if>
+<sc-if value="{{ r.isStep }}" hint-placeholder-val="{{ false }}"><span style="display: flex; align-items: center; flex: none"><button onClick="{{ r.less }}" aria-label="Less, {{ r.label }}" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 78px; text-align: center; font-weight: 600; white-space: nowrap">{{ r.value }}</span><button onClick="{{ r.more }}" aria-label="More, {{ r.label }}" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></span></sc-if>
+<sc-if value="{{ r.isAct }}" hint-placeholder-val="{{ false }}"><button onClick="{{ r.act }}" style="flex: none; height: 44px; padding: 0 18px; border-radius: 22px; font-weight: 600; background: {{ r.bg }}; color: {{ r.ink }}">{{ r.cta }}</button></sc-if>
+</div>
+<sc-if value="{{ r.isPick }}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px; flex-wrap: {{ r.wrap }}; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ r.opts }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></sc-if><sc-if value="{{ r.cu.on }}" hint-placeholder-val="{{ false }}"><div class="fade" style="display: flex; gap: 8px; margin-top: -2px"><input value="{{ r.cu.n }}" onChange="{{ r.cu.onN }}" inputmode="numeric" autocomplete="off" aria-label="How long before" style="flex: none; width: 68px; height: 44px; box-sizing: border-box; border: 0; border-radius: 16px; background: var(--soft); text-align: center; font-size: 17px; font-weight: 600"><sc-for list="{{ r.cu.units }}" as="u" hint-placeholder-count="3"><button type="button" onClick="{{ u.pick }}" aria-pressed="{{ u.on }}" style="flex: 1; min-width: 0; height: 44px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ u.bg }}; color: {{ u.ink }}">{{ u.t }}</button></sc-for></div></sc-if>
+</div>
+</sc-for>
+</section>
+<p style="margin: 0 8px; color: var(--mute); font-size: 15px; text-wrap: pretty">{{ paneNote }}</p>
+</sc-if>
+</main>
+</sc-if>
+
+<sc-if value="{{ isWelcome }}" hint-placeholder-val="{{ false }}">
+<main style="flex: 1; min-height: 0; box-sizing: border-box; padding: 64px 24px 34px; display: flex; flex-direction: column">
+<sc-if value="{{ w0 }}" hint-placeholder-val="{{ true }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 14px">
+<p style="align-self: flex-end; max-width: 300px; margin: 0; padding: 14px 20px; border-radius: 26px 26px 6px 26px; background: var(--pill); color: var(--onpill); font-size: 19px; line-height: 1.6">Remind me to <span style="background: var(--blue); color: var(--ink); padding: 2px 6px; border-radius: 6px">pay rent</span> <span style="background: var(--peach); color: var(--ink); padding: 2px 6px; border-radius: 6px; white-space: nowrap">on Friday at 9</span></p>
+<div style="align-self: flex-start; width: 240px; box-sizing: border-box; background: var(--card); border-radius: 6px 26px 26px 26px; padding: 18px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px"><span style="background: var(--blue); padding: 2px 6px; border-radius: 6px; font-size: 19px; font-weight: 600">Pay rent</span><span style="background: var(--peach); padding: 2px 6px; border-radius: 6px; font-weight: 500">Friday, 9:00 am</span></div>
+</div>
+<h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 50px; line-height: 1.05">Hi, I'm Aurora</h1>
+<p style="margin: 12px 0 28px; font-size: 18px; color: var(--mid); text-wrap: pretty">Just tell me things. I keep your tasks, habits and spending, count calories from a photo, and point out what to change.</p>
+</sc-if>
+<sc-if value="{{ w1 }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center">
+<h1 style="margin: 0 0 20px; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 44px; line-height: 1.1">What should I call you?</h1>
+<label style="display: flex; background: var(--card); border-radius: 28px; padding: 8px 24px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Your name</span><input value="{{ name }}" onChange="{{ onName }}" placeholder="Your name" autocomplete="off" style="width: 100%; height: 56px; border: 0; background: none; font-size: 24px; font-weight: 600; border-radius: 8px"></label>
+</div>
+</sc-if>
+<sc-if value="{{ w2 }}" hint-placeholder-val="{{ false }}">
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center">
+<svg width="230" height="230" aria-hidden="true" style="align-self: center; margin-bottom: 28px"><use href="#bowl"/></svg>
+<h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 44px; line-height: 1.1">Your daily calories</h1>
+<p style="margin: 10px 0 20px; font-size: 18px; color: var(--mid)">Pick a goal. You can change it in Settings.</p>
+<div style="display: flex; align-items: center; justify-content: space-between; background: var(--card); border-radius: 32px; padding: 10px; font-size: 21px"><button onClick="{{ kcalLess }}" aria-label="Less, daily calories" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 92px; text-align: center; font-weight: 600; white-space: nowrap">{{ goalKcal }}</span><button onClick="{{ kcalMore }}" aria-label="More, daily calories" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></div>
+</div>
+</sc-if>
+<button onClick="{{ welcomeNext }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ welcomeCta }}</button>
+</main>
+</sc-if>
+
+<sc-if value="{{ hasDock }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 26px; display: flex; gap: 8px; align-items: center">
+<nav aria-label="Main" class="glass" style="position: relative; flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); height: 56px; box-sizing: border-box; padding: 4px; border-radius: 999px"><span aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: {{ blobL }}; right: {{ blobR }}; border-radius: 999px; background: var(--blob); box-shadow: 0 1px 4px rgba(0,0,0,.12); transition: {{ blobMove }}"></span>
+<sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.go }}" aria-current="{{ t.cur }}" style="position: relative; border-radius: 999px; font-size: 15px; font-weight: 600; color: {{ t.ink }}; transition: color .3s, transform .12s">{{ t.name }}</button></sc-for>
+</nav>
+<button onClick="{{ goTalk }}" aria-label="Talk to Aurora" style="width: 56px; height: 56px; border-radius: 28px; background: var(--pill); display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="8" y="2.5" width="6" height="10.5" rx="3" fill="#fff"/><path d="M4.500 10.500a6.500 6.500 0 0013 0M11 17v2.500"/></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ hasSheet }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; inset: 0; z-index: 5">
+<button onClick="{{ closeSheet }}" aria-label="Close" tabindex="-1" class="fade" style="position: absolute; inset: 0; width: 100%; background: rgba(0,0,0,.45); transform: none; cursor: default"></button>
+<sc-if value="{{ sheetTask }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Edit task" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: center"><label style="flex: 1; min-width: 0; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Task name</span><input value="{{ t.title }}" onChange="{{ t.onTitle }}" autocomplete="off" style="width: 100%; height: 44px; border: 0; padding: 0; background: none; font-size: 24px; font-weight: 600; border-radius: 8px"></label><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Day</p><div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ t.days }}" as="o" hint-placeholder-count="5"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div>
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px"><span style="font-weight: 600">Time</span>
+<sc-if value="{{ t.timed }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center"><button onClick="{{ t.earlier }}" aria-label="Less, time" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 92px; text-align: center; font-weight: 600; white-space: nowrap">{{ t.time }}</span><button onClick="{{ t.later }}" aria-label="More, time" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></span></sc-if>
+<sc-if value="{{ t.untimed }}" hint-placeholder-val="{{ false }}"><button onClick="{{ t.addTime }}" style="height: 44px; padding: 0 18px; border-radius: 22px; background: var(--soft); font-weight: 600">Add a time</button></sc-if>
+</div>
+<sc-if value="{{ t.timed }}" hint-placeholder-val="{{ true }}"><div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Remind me this early</p><div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0"><sc-for list="{{ t.leads }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div><sc-if value="{{ t.cu.on }}" hint-placeholder-val="{{ false }}"><div class="fade" style="display: flex; gap: 8px; margin-top: 10px"><input value="{{ t.cu.n }}" onChange="{{ t.cu.onN }}" inputmode="numeric" autocomplete="off" aria-label="How long before" style="flex: none; width: 68px; height: 44px; box-sizing: border-box; border: 0; border-radius: 16px; background: var(--soft); text-align: center; font-size: 17px; font-weight: 600"><sc-for list="{{ t.cu.units }}" as="u" hint-placeholder-count="3"><button type="button" onClick="{{ u.pick }}" aria-pressed="{{ u.on }}" style="flex: 1; min-width: 0; height: 44px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ u.bg }}; color: {{ u.ink }}">{{ u.t }}</button></sc-for></div></sc-if><p style="margin: 8px 0 0; color: var(--mute); font-size: 15px">{{ t.cu.says }}</p></div></sc-if>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Repeat</p><div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ t.repeats }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div>
+<button onClick="{{ t.finish }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600; margin-top: 4px">{{ t.finishText }}</button>
+<button onClick="{{ t.remove }}" style="height: 48px; flex: none; border-radius: 24px; font-weight: 600; color: var(--red); margin: -8px 0 -8px">Delete</button>
+</section>
+</sc-if>
+<sc-if value="{{ sheetMeal }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Edit meal" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">{{ e.what }}</h2><p style="margin: 4px 0 0; color: var(--mute); text-wrap: balance">{{ e.kcal }} kcal, {{ e.p }} g protein, {{ e.c }} g carbs, {{ e.f }} g fat</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div style="display: flex; align-items: center; justify-content: space-between"><span style="font-weight: 600">Servings</span><span style="display: flex; align-items: center"><button onClick="{{ e.less }}" aria-label="Less, servings" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 64px; text-align: center; font-weight: 600; white-space: nowrap">{{ e.qty }}</span><button onClick="{{ e.more }}" aria-label="More, servings" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></span></div>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Counted as</p><div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ e.kinds }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div>
+<button onClick="{{ closeSheet }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600; margin-top: 4px">Done</button>
+<button onClick="{{ e.remove }}" style="height: 48px; flex: none; border-radius: 24px; font-weight: 600; color: var(--red); margin: -8px 0 -8px">Delete</button>
+</section>
+</sc-if>
+<sc-if value="{{ sheetPlan }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Suggestion" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">{{ planHead }}</h2><p style="margin: 6px 0 0; color: var(--mute); text-wrap: pretty">{{ planSub }}</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div><sc-for list="{{ planRows }}" as="r" hint-placeholder-count="2"><button onClick="{{ r.toggle }}" aria-pressed="{{ r.on }}" class="drop" style="animation-delay: {{ r.wait }}; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; text-align: left"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" style="flex: none"><rect x="1.5" y="1.5" width="23" height="23" rx="8" fill="{{ r.fill }}" stroke="{{ r.edge }}" stroke-width="2"/><path class="tick" d="M7.5 13.5l4 4 7.5-8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="18" stroke-dashoffset="{{ r.tick }}"/></svg><span style="flex: 1; min-width: 0; font-weight: 600">{{ r.title }}</span><span style="color: var(--mute2); font-size: 15px">{{ r.sub }}</span></button></sc-for></div>
+<button onClick="{{ planGo }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ planCta }}</button>
+</section>
+</sc-if>
+<sc-if value="{{ sheetHabit }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Habit" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 780px; overflow-y: auto; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">{{ hb.name }}</h2><p style="margin: 4px 0 0; color: var(--mute)">{{ hb.when }}</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<sc-if value="{{ hb.isCount }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; justify-content: space-between"><span style="font-weight: 600">Today</span><span style="display: flex; align-items: center"><button onClick="{{ hb.less }}" aria-label="Less, today" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 124px; text-align: center; font-weight: 600; white-space: nowrap">{{ hb.value }}</span><button onClick="{{ hb.more }}" aria-label="More, today" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></span></div></sc-if>
+<sc-if value="{{ hb.isAuto }}" hint-placeholder-val="{{ false }}"><div><div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-weight: 600">{{ hb.value }}</span><span style="color: var(--mute); font-size: 15px">Counted by your phone</span></div><div style="height: 12px; border-radius: 6px; background: var(--track); overflow: hidden; margin-top: 10px"><div style="height: 12px; width: {{ hb.pct }}; background: #14774F; border-radius: 0 4px 4px 0"></div></div></div></sc-if>
+<sc-if value="{{ hb.canType }}" hint-placeholder-val="{{ false }}"><form onSubmit="{{ hb.addTyped }}" style="margin: 0"><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Add manually</p><div style="display: flex; align-items: center; gap: 10px; background: var(--soft); border-radius: 26px; padding: 4px 4px 4px 18px"><input value="{{ hb.typed }}" onChange="{{ hb.onTyped }}" inputmode="numeric" placeholder="0" aria-label="Amount to add" autocomplete="off" style="flex: 1; min-width: 0; height: 44px; border: 0; background: none; font-size: 17px; font-weight: 600; border-radius: 6px"><span style="color: var(--mute)">{{ hb.unit }}</span><button type="submit" style="flex: none; height: 44px; padding: 0 20px; border-radius: 22px; background: var(--pill); color: var(--onpill); font-weight: 600">Add</button></div>
+<sc-if value="{{ hb.hasByHand }}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; justify-content: space-between; margin-top: 4px"><span style="font-size: 15px; color: var(--mute)">{{ hb.byHandText }}</span><button type="button" onClick="{{ hb.dropByHand }}" style="height: 44px; padding: 0 4px; font-weight: 600; color: var(--link)">Remove</button></div></sc-if></form></sc-if>
+<sc-if value="{{ hb.isSteps }}" hint-placeholder-val="{{ false }}"><div><sc-for list="{{ hb.steps }}" as="x" hint-placeholder-count="3"><button onClick="{{ x.toggle }}" aria-pressed="{{ x.done }}" style="display: flex; align-items: center; gap: 14px; width: 100%; min-height: 50px; text-align: left"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" style="flex: none"><rect x="1.5" y="1.5" width="23" height="23" rx="8" fill="{{ x.fill }}" stroke="{{ x.edge }}" stroke-width="2"/><path class="tick" d="M7.5 13.5l4 4 7.5-8.5" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="18" stroke-dashoffset="{{ x.tick }}"/></svg><span style="font-weight: 500">{{ x.t }}</span></button></sc-for></div></sc-if>
+<sc-if value="{{ hb.isCheck }}" hint-placeholder-val="{{ false }}"><button onClick="{{ hb.tap }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ hb.checkText }}</button></sc-if>
+<div style="background: var(--soft); border-radius: 22px; padding: 14px 16px 16px"><div style="display: flex; justify-content: space-between; margin-bottom: 10px"><span style="font-weight: 600">{{ hb.streakText }}</span><span style="color: var(--mute); font-size: 15px">Last 4 weeks</span></div>
+<div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px"><sc-for list="{{ hb.letters }}" as="d" hint-placeholder-count="7"><span style="text-align: center; font-size: 14px; color: var(--mute)">{{ d }}</span></sc-for><sc-for list="{{ hb.grid }}" as="d" hint-placeholder-count="28"><span style="height: 20px; border-radius: 7px; background: {{ d.bg }}; box-shadow: {{ d.ring }}"></span></sc-for></div></div>
+<div style="display: flex; gap: 8px"><button onClick="{{ hb.remove }}" style="flex: 1; height: 52px; border-radius: 26px; background: var(--redsoft); color: var(--redink); font-weight: 600">Delete</button><button onClick="{{ hb.edit }}" style="flex: 2; height: 52px; border-radius: 26px; background: var(--soft); font-weight: 600">Edit habit</button></div>
+</section>
+</sc-if>
+<sc-if value="{{ sheetForm }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="{{ fm.head }}" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 780px; overflow-y: auto; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: center"><label style="flex: 1; min-width: 0; display: flex"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">Habit name</span><input value="{{ fm.name }}" onChange="{{ fm.onName }}" placeholder="Name your habit" autocomplete="off" style="width: 100%; height: 44px; border: 0; padding: 0; background: none; font-size: 24px; font-weight: 600; border-radius: 8px"></label><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">How you track it</p><div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ fm.types }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div>
+<sc-if value="{{ fm.isCount }}" hint-placeholder-val="{{ true }}"><div><div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px"><span style="font-weight: 600">Daily goal</span><span style="display: flex; align-items: center"><button onClick="{{ fm.less }}" aria-label="Less, daily goal" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 84px; text-align: center; font-weight: 600; white-space: nowrap">{{ fm.goal }}</span><button onClick="{{ fm.more }}" aria-label="More, daily goal" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></span></div><div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ fm.units }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div></sc-if>
+<sc-if value="{{ fm.isSteps }}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 8px"><sc-for list="{{ fm.steps }}" as="x" hint-placeholder-count="2"><div style="display: flex; align-items: center; background: var(--soft); border-radius: 16px; padding-right: 2px"><label style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding-left: 16px"><span style="font-weight: 600; color: var(--mute)">{{ x.n }}</span><input value="{{ x.t }}" onChange="{{ x.on }}" placeholder="What comes next?" aria-label="{{ x.aria }}" autocomplete="off" style="flex: 1; min-width: 0; height: 46px; border: 0; background: none; font-size: 16px; border-radius: 6px"></label><sc-if value="{{ x.canDrop }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ x.drop }}" aria-label="{{ x.dropAria }}" style="flex: none; width: 44px; height: 46px; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 20 20" stroke="#535963" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></sc-if></div></sc-for><button onClick="{{ fm.addStep }}" style="align-self: flex-start; height: 44px; padding: 0 4px; font-weight: 600; color: var(--link)">Add a step</button></div></sc-if>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Repeat on</p><div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px"><sc-for list="{{ fm.days }}" as="d" hint-placeholder-count="7"><button onClick="{{ d.pick }}" aria-label="{{ d.aria }}" aria-pressed="{{ d.on }}" style="height: 44px; border-radius: 22px; font-weight: 600; background: {{ d.bg }}; color: {{ d.ink }}">{{ d.t }}</button></sc-for></div></div>
+<div style="display: flex; align-items: center; justify-content: space-between; min-height: 44px"><span style="font-weight: 600">Remind me</span>
+<sc-if value="{{ fm.timed }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center"><button onClick="{{ fm.earlier }}" aria-label="Less, reminder time" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 92px; text-align: center; font-weight: 600; white-space: nowrap">{{ fm.time }}</span><button onClick="{{ fm.later }}" aria-label="More, reminder time" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></span></sc-if>
+<sc-if value="{{ fm.untimed }}" hint-placeholder-val="{{ false }}"><button onClick="{{ fm.addTime }}" style="height: 44px; padding: 0 18px; border-radius: 22px; background: var(--soft); font-weight: 600">Add a time</button></sc-if></div>
+<button onClick="{{ fm.save }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ fm.cta }}</button>
+</section>
+</sc-if>
+<sc-if value="{{ sheetKey }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="{{ k.head }}" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box">
+<form onSubmit="{{ k.save }}" style="display: flex; flex-direction: column; gap: 16px; margin: 0">
+<div style="display: flex; gap: 12px; align-items: center"><h2 style="flex: 1; margin: 0; font-size: 24px; font-weight: 600">{{ k.head }}</h2><button type="button" onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<p style="margin: 0; color: var(--mute); text-wrap: pretty">Make a key at <span style="color: var(--ink); font-weight: 600">{{ k.from }}</span>, copy it, then paste it here.</p>
+<div><div style="display: flex; align-items: center; background: var(--soft); border-radius: 20px; padding: 6px 6px 6px 18px; box-shadow: inset 0 0 0 2px {{ k.edge }}"><input type="password" value="{{ k.text }}" onChange="{{ k.on }}" placeholder="Your key" aria-label="Your key" autocomplete="off" style="flex: 1; min-width: 0; height: 48px; border: 0; background: none; font-size: 17px; border-radius: 6px"><sc-if value="{{ k.empty }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ k.paste }}" style="flex: none; height: 44px; padding: 0 18px; border-radius: 16px; background: var(--card); font-weight: 600">Paste</button></sc-if></div>
+<sc-if value="{{ k.hasError }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 8px 4px 0; color: var(--red); font-size: 15px; text-wrap: pretty">{{ k.error }}</p></sc-if></div>
+<button type="submit" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ k.cta }}</button>
+<sc-if value="{{ k.has }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ k.remove }}" style="height: 52px; flex: none; border-radius: 26px; background: var(--redsoft); color: var(--redink); font-weight: 600">Remove key</button></sc-if>
+</form>
+</section>
+</sc-if>
+<sc-if value="{{ sheetSpend }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="{{ sp.head }}" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<form onSubmit="{{ sp.save }}" style="display: flex; flex-direction: column; gap: 16px; margin: 0">
+<div style="display: flex; gap: 12px; align-items: center"><h2 style="flex: 1; margin: 0; font-size: 24px; font-weight: 600">{{ sp.head }}</h2><button type="button" onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div style="display: flex; gap: 8px"><sc-for list="{{ sp.ways }}" as="o" hint-placeholder-count="2"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div>
+<label style="display: flex; align-items: center; gap: 10px; background: var(--soft); border-radius: 22px; padding: 4px 18px; font-size: 34px; font-weight: 600"><span style="color: var(--mute)">{{ sp.cur }}</span><input value="{{ sp.amt }}" onChange="{{ sp.onAmt }}" inputmode="decimal" placeholder="0" aria-label="Amount" autocomplete="off" style="flex: 1; min-width: 0; height: 64px; border: 0; background: none; font-size: 34px; font-weight: 600; border-radius: 8px"></label>
+<div style="display: flex; align-items: center; gap: 10px; background: var(--soft); border-radius: 20px; padding: 2px 5px 2px 18px"><input value="{{ sp.what }}" onChange="{{ sp.onWhat }}" placeholder="{{ sp.hint }}" aria-label="What it was for" autocomplete="off" style="flex: 1; min-width: 0; height: 50px; border: 0; background: none; font-size: 17px; border-radius: 6px"><sc-if value="{{ sp.canKeep }}" hint-placeholder-val="{{ false }}"><button type="button" class="fade" onClick="{{ sp.keep }}" aria-label="{{ sp.keepAria }}" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--pill); color: var(--onpill); display: grid; place-items: center"><svg width="16" height="16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></sc-if></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ sp.cats }}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for><button type="button" onClick="{{ sp.newCat }}" aria-label="Add a category" style="flex: none; height: 44px; padding: 0 16px 0 12px; border-radius: 22px; box-shadow: inset 0 0 0 1.5px var(--line); display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 600; white-space: nowrap"><svg width="16" height="16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg>Add</button></div>
+<button type="submit" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ sp.cta }}</button>
+<sc-if value="{{ sp.old }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ sp.remove }}" style="height: 48px; flex: none; border-radius: 24px; font-weight: 600; color: var(--red); margin: -8px 0">Delete</button></sc-if>
+</form>
+</section>
+</sc-if>
+<sc-if value="{{ sheetCat }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="New category" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box">
+<form onSubmit="{{ ct.save }}" style="display: flex; flex-direction: column; gap: 16px; margin: 0">
+<div style="display: flex; gap: 12px; align-items: center"><h2 style="flex: 1; margin: 0; font-size: 24px; font-weight: 600">New category</h2><button type="button" onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<label style="display: flex; background: var(--soft); border-radius: 20px; padding: 2px 18px"><input value="{{ ct.name }}" onChange="{{ ct.onName }}" placeholder="{{ ct.hint }}" aria-label="Category name" autocomplete="off" style="width: 100%; height: 50px; border: 0; background: none; font-size: 17px; border-radius: 6px"></label>
+<sc-if value="{{ ct.hasLimit }}" hint-placeholder-val="{{ true }}"><div style="display: flex; align-items: center; justify-content: space-between"><span style="font-weight: 600">Monthly limit</span><span style="display: flex; align-items: center"><button type="button" onClick="{{ ct.less }}" aria-label="Less, monthly limit" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12"/></svg></button><span style="min-width: 96px; text-align: center; font-weight: 600; white-space: nowrap">{{ ct.limit }}</span><button type="button" onClick="{{ ct.more }}" aria-label="More, monthly limit" style="width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center; flex: none"><svg width="16" height="16" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M2 8h12M8 2v12"/></svg></button></span></div></sc-if>
+<button type="submit" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ ct.cta }}</button>
+</form>
+</section>
+</sc-if>
+<sc-if value="{{ sheetReceipt }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Scan a receipt" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0" role="status"><h2 style="margin: 0; font-size: 24px; font-weight: 600">{{ rc.head }}</h2><p style="margin: 4px 0 0; color: var(--mute)">{{ rc.sub }}</p></div><button type="button" onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div style="position: relative; height: 330px; border-radius: 24px; background: #7E8C97; overflow: hidden; display: grid; place-items: center"><div style="width: 212px; box-sizing: border-box; color: #000; background: #FBFAF6; padding: 20px 18px; font-size: 15px; line-height: 1.75; transform: rotate(-2deg); box-shadow: 0 14px 30px rgba(20,30,40,.3)"><div style="text-align: center; font-weight: 700; margin-bottom: 8px">Corner shop</div><div style="display: flex; justify-content: space-between"><span>Milk, 2 L</span><span>240</span></div><div style="display: flex; justify-content: space-between"><span>Eggs, 12</span><span>260</span></div><div style="display: flex; justify-content: space-between"><span>Tomatoes, 1 kg</span><span>120</span></div><div style="display: flex; justify-content: space-between"><span>Soap</span><span>90</span></div><div style="display: flex; justify-content: space-between; font-weight: 700; border-top: 2px dashed #A9B0BA; margin-top: 8px; padding-top: 6px"><span>Total</span><span>710</span></div></div>
+<sc-if value="{{ rc.reading }}" hint-placeholder-val="{{ false }}"><span class="scan" style="position: absolute; left: 20px; right: 20px; top: 18px; height: 4px; border-radius: 2px; background: #fff; box-shadow: 0 0 18px 4px rgba(255,255,255,.7)"></span></sc-if></div>
+<sc-if value="{{ rc.found }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ rc.cats }}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div><button onClick="{{ rc.add }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ rc.cta }}</button></sc-if>
+</section>
+</sc-if>
+<sc-if value="{{ sheetEvent }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Event" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">{{ ev.title }}</h2><p style="margin: 4px 0 0; color: var(--mute)">{{ ev.when }}</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Remind me this early</p><div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0"><sc-for list="{{ ev.leads }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div><sc-if value="{{ ev.cu.on }}" hint-placeholder-val="{{ false }}"><div class="fade" style="display: flex; gap: 8px; margin-top: 10px"><input value="{{ ev.cu.n }}" onChange="{{ ev.cu.onN }}" inputmode="numeric" autocomplete="off" aria-label="How long before" style="flex: none; width: 68px; height: 44px; box-sizing: border-box; border: 0; border-radius: 16px; background: var(--soft); text-align: center; font-size: 17px; font-weight: 600"><sc-for list="{{ ev.cu.units }}" as="u" hint-placeholder-count="3"><button type="button" onClick="{{ u.pick }}" aria-pressed="{{ u.on }}" style="flex: 1; min-width: 0; height: 44px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ u.bg }}; color: {{ u.ink }}">{{ u.t }}</button></sc-for></div></sc-if><p style="margin: 8px 0 0; color: var(--mute); font-size: 15px">{{ ev.cu.says }}</p></div>
+<sc-if value="{{ ev.canMove }}" hint-placeholder-val="{{ true }}"><div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Keep it in</p><div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ ev.homes }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div></sc-if>
+<p style="margin: 0; color: var(--mute); font-size: 15px; text-wrap: pretty">{{ ev.note }}</p>
+<button onClick="{{ closeSheet }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">Done</button>
+</section>
+</sc-if>
+<sc-if value="{{ sheetLink }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Connect a calendar" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">{{ lk.head }}</h2><p style="margin: 6px 0 0; color: var(--mute); text-wrap: pretty">{{ lk.sub }}</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Sync</p><div style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -20px; padding: 2px 20px"><sc-for list="{{ lk.ways }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div>
+<p style="margin: 0; color: var(--mute); font-size: 15px; text-wrap: pretty">{{ lk.note }}</p>
+<button onClick="{{ lk.go }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ lk.cta }}</button>
+</section>
+</sc-if>
+<sc-if value="{{ sheetErase }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="Delete everything" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div><h2 style="margin: 0; font-size: 24px; font-weight: 600">Delete everything?</h2><p style="margin: 6px 0 0; color: var(--mute); text-wrap: pretty">Your tasks, habits, meals, money, chat and keys will be removed, and calendars disconnected. Events stay in your calendars.</p></div>
+<button onClick="{{ erase }}" style="height: 56px; flex: none; border-radius: 28px; background: #A32A12; color: #fff; font-size: 17px; font-weight: 600">Delete everything</button>
+<button onClick="{{ closeSheet }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--soft); font-size: 17px; font-weight: 600">Keep it</button>
+</section>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ hasAlert }}" hint-placeholder-val="{{ false }}">
+<section class="down" role="alertdialog" aria-label="Reminder" style="position: absolute; z-index: 7; left: 10px; right: 10px; top: 46px; background: #1F5FE0; color: #fff; border-radius: 28px; padding: 18px 20px; box-shadow: 0 16px 40px rgba(0,0,0,.28)">
+<p style="margin: 0; font-size: 21px; font-weight: 600">{{ alertTitle }}</p><p style="margin: 2px 0 14px">{{ alertSub }}</p>
+<div style="display: flex; gap: 8px"><button onClick="{{ alertDone }}" style="flex: 1; height: 46px; border-radius: 23px; background: #fff; color: #000; font-weight: 600">Done</button><button onClick="{{ alertSnooze }}" style="flex: 1.4; height: 46px; border-radius: 23px; background: #143F96; color: #fff; font-weight: 600; white-space: nowrap">{{ snoozeText }}</button></div>
+</section>
+</sc-if>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div role="status" class="fade" style="position: absolute; z-index: 6; left: 16px; right: 16px; bottom: {{ toastBottom }}; min-height: 56px; box-sizing: border-box; border-radius: 28px; background: var(--pill); color: var(--onpill); display: flex; align-items: center; padding: 6px 8px 6px 22px; gap: 8px"><span style="flex: 1; min-width: 0; font-weight: 500">{{ toastText }}</span><sc-if value="{{ canUndo }}" hint-placeholder-val="{{ true }}"><button onClick="{{ toastUndo }}" style="height: 44px; padding: 0 16px; font-weight: 600; color: var(--undo)">Undo</button></sc-if></div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"screen":{"editor":"enum","default":"today","options":["today","talk","photo","food","money","add spending","scan receipt","insights","habits","habit routine","habit count","new habit","new routine","edit task","edit meal","plan mornings","reminder rings","reading photo","settings","settings goals","settings money","new category","settings reminders","settings suggestions","settings talk","settings data","settings keys","add key","welcome","welcome name","welcome goal"]},"$preview":{"width":390,"height":844}}'>
+const PARTS = [
+  { name: 'Rice', step: 0.5, unit: ' cup', k: 205, p: 4.3, c: 44.5, f: 0.4, start: 1 },
+  { name: 'Grilled chicken', step: 30, unit: ' g', k: 1.65, p: 0.31, c: 0, f: 0.036, start: 120 },
+  { name: 'Avocado', step: 0.25, unit: '', k: 320, p: 4, c: 17, f: 29, start: 0.5 },
+  { name: 'Salad and tomatoes', step: 0.5, unit: ' cup', k: 25, p: 1.2, c: 5, f: 0.2, start: 1 }
+];
+const FOODS = [['egg', 78, 6, 1, 5], ['toast', 80, 3, 14, 1], ['banana', 105, 1, 27, 0], ['apple', 95, 0, 25, 0], ['coffee', 5, 0, 0, 0], ['yoghurt', 100, 10, 8, 3], ['yogurt', 100, 10, 8, 3]];
+const NUM = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4 };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// Calendars the person can connect, and the sample time it is in this design (9:20 am).
+const CALS = { google: ['Google Calendar', 'Google', 'You sign in with Google and come straight back.'], outlook: ['Outlook', 'Outlook', 'You sign in with Microsoft and come straight back.'], phone: ['Phone calendar', 'Phone', 'Your phone asks you to allow it.'] };
+const NOW = 560;
+const VIEWS = {
+  'today dark': { screen: 'today', theme: 'dark' }, 'talk dark': { screen: 'talk', theme: 'dark' }, 'food dark': { screen: 'food', theme: 'dark' }, 'money dark': { screen: 'money', theme: 'dark' }, 'insights dark': { screen: 'insights', theme: 'dark' }, 'settings dark': { screen: 'settings', pane: 'today', theme: 'dark' },
+  'settings updates': { screen: 'settings', pane: 'upd' }, 'update found': { screen: 'settings', pane: 'upd', upd: 'found' }, 'update failed': { screen: 'settings', pane: 'upd', upd: 'fail' },
+  'update allow': { screen: 'settings', pane: 'upd', upd: 'allow' }, 'update unsafe': { screen: 'settings', pane: 'upd', upd: 'bad' },
+  'settings analytics': { screen: 'settings', pane: 'log' }, agenda: { screen: 'agenda' }, 'edit event': { screen: 'agenda', sheet: { type: 'event', id: 71 }, cals: ['google', 'outlook'] },
+  'settings calendar': { screen: 'settings', pane: 'cal', cals: ['google', 'outlook'] }, 'connect calendar': { screen: 'settings', pane: 'cal', sheet: { type: 'link', id: 'outlook' } },
+  today: { screen: 'today' }, talk: { screen: 'talk' }, photo: { screen: 'photo' }, food: { screen: 'food' }, insights: { screen: 'insights' },
+  habits: { screen: 'habits' }, 'habit routine': { screen: 'today', sheet: { type: 'habit', id: 64 } }, 'habit count': { screen: 'habits', sheet: { type: 'habit', id: 61 } }, 'new habit': { screen: 'habits', sheet: { type: 'form' }, form: { name: 'Practise guitar', type: 'count', unit: 'minutes', goal: 20, time: '6:00 pm' } }, 'new routine': { screen: 'habits', sheet: { type: 'form' }, form: { name: 'Morning routine', type: 'steps', steps: ['Make the bed', 'Drink water', ''], days: [0, 1, 2, 3, 4], time: '7:00 am' } },
+  money: { screen: 'money' }, 'add spending': { screen: 'money', sheet: { type: 'spend' }, sp: { id: null, what: 'Taxi home', amt: '380', cat: 'travel', src: 'salary', way: 'out' } }, 'scan receipt': { screen: 'money', sheet: { type: 'receipt' } }, 'settings money': { screen: 'settings', pane: 'money' },
+  'new category': { screen: 'settings', pane: 'money', sheet: { type: 'cat' }, ct: { name: 'Pets', limit: 2000 } },
+  'edit task': { screen: 'today', sheet: { type: 'task', id: 4 } }, 'edit meal': { screen: 'food', sheet: { type: 'meal', id: 1 } },
+  'plan mornings': { screen: 'insights', sheet: { type: 'am' } }, 'reminder rings': { screen: 'today', alert: 4 }, 'reading photo': { screen: 'photo', stage: 'reading' },
+  settings: { screen: 'settings' }, 'settings goals': { screen: 'settings', pane: 'goals' }, 'settings reminders': { screen: 'settings', pane: 'reminders' },
+  'settings suggestions': { screen: 'settings', pane: 'suggestions' }, 'settings talk': { screen: 'settings', pane: 'talk' }, 'settings data': { screen: 'settings', pane: 'data' },
+  'settings habits': { screen: 'settings', pane: 'today' },
+  'settings keys': { screen: 'settings', pane: 'keys', ai: 'claude', voice: 'eleven', keys: { claude: '7Kd2', eleven: 'm9Qx' } }, 'add key': { screen: 'settings', pane: 'keys', sheet: { type: 'key', id: 'claude', slot: 'ai' } },
+  welcome: { screen: 'welcome' }, 'welcome name': { screen: 'welcome', step: 1 }, 'welcome goal': { screen: 'welcome', step: 2 }
+};
+// Services the person can bring a key for. start: how that service's keys begin, where that is fixed.
+const KEYS = {
+  claude: { name: 'Claude', from: 'platform.claude.com', start: 'sk-ant-' }, openai: { name: 'OpenAI', from: 'platform.openai.com', start: 'sk-' }, gemini: { name: 'Gemini', from: 'aistudio.google.com' },
+  eleven: { name: 'ElevenLabs', from: 'elevenlabs.io' }, deepgram: { name: 'Deepgram', from: 'console.deepgram.com' }
+};
+const AGENTS = [['builtin', 'Built in'], ['claude', 'Claude'], ['openai', 'OpenAI'], ['gemini', 'Gemini']];
+const VOICES = [['phone', "Phone's own"], ['openai', 'OpenAI'], ['eleven', 'ElevenLabs'], ['deepgram', 'Deepgram']];
+const TABS = ['today', 'food', 'money', 'insights'];
+const LIME = '#93D90A', RED = 'var(--red)';
+// Spending groups: the name, the monthly limit's step, and words that point to it.
+const CATS = {
+  groceries: ['Groceries', 500, /grocer|vegetable|rice|milk|egg|fruit|market|soap/i], out: ['Eating out', 500, /lunch|dinner|breakfast|coffee|tea|snack|momo|pizza|restaurant|cafe/i],
+  travel: ['Transport', 500, /taxi|bus|fuel|petrol|ride|ticket|parking/i], bills: ['Bills', 500, /bill|rent|internet|electric|water|phone|recharge/i], fun: ['Fun', 500, null]
+};
+const DAYS_LEFT = 10, BLANK_SPEND = { id: null, what: '', amt: '', cat: 'groceries', src: 'salary', way: 'out' };
+const DAYS = ['Today', 'Tomorrow', 'Thursday', 'Friday', 'Saturday', 'Sunday', 'Monday'];
+const LEADS = [[0, 'On time'], [10, '10 min'], [30, '30 min'], [60, '1 hour']];
+const WEEKEND = [{ id: 'sat', title: 'Lentil soup and rice', day: 'Saturday', kcal: 520 }, { id: 'sun', title: 'Grilled fish and salad', day: 'Sunday', kcal: 460 }];
+// Units for a reminder time of the person's own, in minutes.
+const SPANS = [[1, 'Minutes', 'minute'], [60, 'Hours', 'hour'], [1440, 'Days', 'day']];
+const spanOf = (m) => m && m % 1440 === 0 ? 1440 : m && m % 60 === 0 ? 60 : 1;
+const ago = (m) => { const u = spanOf(m), n = m / u; return n + ' ' + SPANS.find((x) => x[0] === u)[2] + (n === 1 ? '' : 's'); };
+const THEMES = [['light', 'Light'], ['dark', 'Dark'], ['auto', 'Match phone']];
+const REPEATS = [['', 'Never'], ['day', 'Every day'], ['weekday', 'Weekdays'], ['week', 'Every week']];
+const WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], TODAY = 1;
+const UNITS = { glasses: [1, 8], pages: [5, 10], minutes: [5, 20], steps: [500, 8000] };
+const ALL = [0, 1, 2, 3, 4, 5, 6], GREEN = '#14774F', PALE = 'var(--pale)';
+const BLANK = { id: null, name: '', type: 'check', goal: 8, unit: 'glasses', steps: ['', ''], days: ALL, time: '' };
+const daysText = (d) => d.length === 7 ? 'Every day' : d.join() === '0,1,2,3,4' ? 'Weekdays' : d.join() === '5,6' ? 'Weekends' : d.map((i) => WEEK[i].slice(0, 3)).join(', ');
+// Share of today's habit that is done, 0 to 1.
+const share = (h) => h.type === 'count' ? Math.min(1, h.now / h.goal) : h.type === 'steps' ? h.did.filter(Boolean).length / h.steps.length : h.now ? 1 : 0;
+// Days in a row, counting only the days this habit is planned for.
+const streak = (h) => { let n = share(h) >= 1 && h.days.includes(TODAY) ? 1 : 0; for (let i = h.past.length - 1; i >= 0; i--) { if (!h.days.includes(i % 7)) continue; if (h.past[i] !== '1') break; n++; } return n; };
+const clock = (m) => { const d = (m + 1440) % 1440, h = Math.floor(d / 60); return (h % 12 || 12) + ':' + String(d % 60).padStart(2, '0') + (h < 12 ? ' am' : ' pm'); };
+const mins = (t) => { const x = t.match(/(\d+):(\d+) (am|pm)/); return x ? (+x[1] % 12 + (x[3] === 'pm' ? 12 : 0)) * 60 + +x[2] : 540; };
+const pill = (on) => ({ on, bg: on ? 'var(--pill)' : 'var(--soft)', ink: on ? 'var(--onpill)' : 'var(--ink)' });
+const box = (on) => ({ fill: on ? '#1F6BFF' : 'transparent', edge: on ? '#1F6BFF' : '#8A919B', tick: on ? 0 : 18 });
+
+// Analytics: every change in the app is written down. kind: [name, colour, how many earlier this week]
+const KINDS = { task: ['Tasks', '#1F6BFF', 15], habit: ['Habits', GREEN, 12], food: ['Food', '#F08A24', 7], money: ['Money', LIME, 5], set: ['Settings', 'var(--mute3)', 3] };
+const EARLIER = [['Wed', 9], ['Thu', 6], ['Fri', 11], ['Sat', 7], ['Sun', 4], ['Mon', 5]];
+const LOG = [
+  ['Yesterday', '10:12 am', 'You', 'task', 'Finished Book train tickets'], ['Yesterday', '1:40 pm', 'You', 'money', 'Added Bus card, Rs 500'], ['Yesterday', '6:05 pm', 'You', 'money', 'Added Vegetables and rice, Rs 1,450'],
+  ['Yesterday', '9:30 pm', 'Aurora', 'task', 'Added Call the dentist, Tomorrow, 10:00 am'], ['Yesterday', '10:20 pm', 'You', 'habit', 'Night routine, all steps done'],
+  ['Today', '8:02 am', 'You', 'task', 'Finished Take vitamins'], ['Today', '8:20 am', 'Aurora', 'food', 'Added Oats, milk, berries, 420 kcal'], ['Today', '9:05 am', 'You', 'habit', 'Drink water, 5 of 8 glasses']
+].map(([day, time, by, kind, text], n) => ({ key: 'old' + n, day, time, by, kind, text }));
+const SETS = { kcal: 'Daily calories', p: 'Protein goal', c: 'Carbs goal', f: 'Fat goal', time: 'Default reminder time', lead: 'Reminder lead time', snooze: 'Snooze time', quiet: 'Quiet hours', quietFrom: 'Quiet hours start', quietTo: 'Quiet hours end', sToday: 'Schedule suggestions', sFood: 'Food tips', sInsights: 'Weekly suggestions', sMoney: 'Money tips', cur: 'Currency', ask: 'Ask before adding', speak: 'Read answers aloud', keepPhotos: 'Keep food photos', level: 'Answer quality', fallback: 'Key fallback', habitView: 'Habits view', calWay: 'Calendar sync', calHome: 'Calendar for tasks', calStep: 'Sync between calendars', calNext: "What's next on Today", upAuto: 'Automatic update checks', upWifi: 'Wi-Fi only downloads' };
+// Updates come from the releases page on GitHub. The version, size and notes are samples.
+const NEWEST = '1.1.0', SIZE = 24, NEWS = ['Dark mode', 'Analytics, with a history of every change', 'Drag through your habits side by side'];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.logRef = { current: null };
+    this.timers = {};
+    this.state = {
+      screen: null, sheet: undefined, alert: undefined, stage: null, pane: undefined, step: null,
+      from: 'today', draft: '', listening: false, thinking: false, gym: 'ask', toast: null, planOff: {},
+      metric: 'tasks', day: null, tipsOn: {}, amounts: PARTS.map((p) => p.start), next: 100, name: 'skltn',
+      set: { kcal: 2100, p: 120, c: 240, f: 70, time: 540, lead: 10, snooze: 10, quiet: true, quietFrom: 1320, quietTo: 420, sToday: true, sFood: true, sInsights: true, sMoney: true, cur: 'Rs', groceries: 12000, out: 6000, travel: 4000, bills: 8000, fun: 5000, ask: false, speak: false, keepPhotos: true, level: 'mid', fallback: true, habitView: 'stack', calWay: 'both', calHome: 'google', calStep: false, calNext: true, track: true, upAuto: true, upWifi: true },
+      items: [
+        { id: 1, title: 'Take vitamins', day: 'Today', time: '8:00 am', done: true },
+        { id: 2, title: 'Send the project draft', day: 'Today', time: '' },
+        { id: 3, title: 'Pay the internet bill', day: 'Today', time: '' },
+        { id: 4, title: 'Gym', day: 'Today', time: '5:30 pm', lead: 30 },
+        { id: 5, title: 'Call the dentist', day: 'Tomorrow', time: '10:00 am' }
+      ],
+      form: null, log: LOG, logKind: 'all', logBase: 1, upd: null, ver: '1.0.2', pct: 0, mayInstall: false, checked: 'yesterday, 9:00 pm', top: null, theme: null, night: false, cu: null, pickDir: 0, drag: 0, fly: 0, dir: 0, typed: '', extra: [], inc: [{ id: 'salary', name: 'Salary' }, { id: 'side', name: 'Side work' }, { id: 'gift', name: 'Gift' }, { id: 'other', name: 'Other' }], ct: null, sp: null, scan: 'found', scanCat: 'groceries',
+      // earlier: what December had cost in each group before the entries listed below
+      earlier: { groceries: 6900, out: 4900, travel: 1900, bills: 5200, fun: 1850 },
+      spends: [
+        { id: 85, what: 'Salary', amt: 60000, src: 'salary', way: 'in', day: '1 December' },
+        { id: 84, what: 'Cinema', amt: 900, cat: 'fun', way: 'out', day: 'Sunday' },
+        { id: 83, what: 'Bus card', amt: 500, cat: 'travel', way: 'out', day: 'Yesterday' },
+        { id: 82, what: 'Vegetables and rice', amt: 1450, cat: 'groceries', way: 'out', day: 'Yesterday' },
+        { id: 81, what: 'Coffee with Maya', amt: 320, cat: 'out', way: 'out', day: 'Today' }
+      ],
+      cals: null, linking: false, synced: '2 min ago',
+      events: [
+        { id: 71, title: 'Project review with Maya', day: 'Today', at: 600, end: 645, cal: 'google' }, { id: 72, title: 'Lunch with Dev', day: 'Today', at: 780, end: 840, cal: 'google' },
+        { id: 73, title: 'Guitar lesson', day: 'Tomorrow', at: 960, end: 1020, cal: 'google' }, { id: 74, title: 'Family dinner', day: 'Thursday', at: 1140, end: 1260, cal: 'google' },
+        { id: 75, title: 'Team call', day: 'Today', at: 900, end: 930, cal: 'outlook' }, { id: 76, title: 'Monthly planning', day: 'Thursday', at: 660, end: 720, cal: 'outlook' },
+        { id: 77, title: "Maya's birthday", day: 'Friday', at: 1080, end: 1200, cal: 'phone' }
+      ],
+      bills: [{ id: 91, what: 'Internet', amt: 1500, day: 'today', item: 3 }, { id: 92, what: 'Electricity', amt: 1240, day: '28 December' }],
+      // Only the last four characters of a key are ever kept here.
+      keys: null, ai: null, voice: null, key: { text: '', error: '', checking: false },
+      // past: one mark a day from Monday four weeks back up to yesterday
+      habits: [
+        { id: 61, name: 'Drink water', type: 'count', goal: 8, unit: 'glasses', now: 5, days: ALL, time: '', past: '1111011111110111111111' },
+        { id: 62, name: 'Read', type: 'check', now: 0, days: ALL, time: '9:00 pm', past: '1011001110101011010111' },
+        { id: 63, name: 'Walk', type: 'count', goal: 8000, unit: 'steps', now: 6240, days: ALL, time: '', past: '0110111101101110111101' },
+        { id: 64, name: 'Night routine', type: 'steps', steps: ['Plan tomorrow', 'Phone away', 'Stretch for 5 minutes'], did: [true, false, false], days: [0, 1, 2, 3, 4], time: '10:00 pm', past: '1111100111010011111001' }
+      ],
+      meals: [
+        { id: 1, name: 'Breakfast', what: 'Oats, milk, berries', kcal: 420, p: 16, c: 68, f: 10 },
+        { id: 2, name: 'Snack', what: 'Banana, flat white', kcal: 160, p: 7, c: 32, f: 3 }
+      ],
+      msgs: [
+        { who: 'me', text: 'Remind me to call the dentist tomorrow at 10 am' },
+        { who: 'card', kind: 'item', ref: 5, label: 'Reminder set', title: 'Call the dentist', when: 'Tomorrow, 10:00 am' },
+        { who: 'me', text: "What's left today?" },
+        { who: 'text', text: 'Three things: send the project draft, pay the internet bill, and the gym at 5:30 pm.' }
+      ]
+    };
+  }
+  componentDidMount() {
+    this.was = this.state;
+    this.follow();
+    this.phone = window.matchMedia('(prefers-color-scheme: dark)'); this.onPhone = () => this.setState({ night: this.phone.matches });
+    this.phone.addEventListener('change', this.onPhone); if (this.phone.matches) this.onPhone();
+  }
+  componentDidUpdate() { this.follow(); this.track(); }
+  // Compare with the last state and write down what is different. Repeated changes to one thing become one line.
+  track() {
+    const a = this.was || this.state, b = this.state, out = [], num = (n) => Math.round(n).toLocaleString('en-US');
+    if (a === b) return;
+    this.was = b;
+    if (!a.set.track || !b.set.track || (a.log !== b.log && !(a.log.length && b.log.length))) return; // off, or history was just cleared or brought back
+    const add = (kind, key, text, edit) => out.push({ kind, key, text, edit: !!edit, day: 'Today', time: 'Just now', by: b.msgs.some((m) => m.who === 'card' && key.endsWith(':new' + m.ref) && !m.pending) ? 'Aurora' : 'You' });
+    const diff = (field, kind, name, detail, changed) => {
+      if (a[field] === b[field]) return;
+      b[field].forEach((x) => { const o = a[field].find((y) => y.id === x.id); if (!o) add(kind, field + ':new' + x.id, 'Added ' + name(x) + detail(x)); else if (o !== x) { const t = changed(o, x); if (t) add(kind, field + ':' + x.id, t, true); } });
+      a[field].forEach((o) => { if (!b[field].some((x) => x.id === o.id)) add(kind, field + ':gone' + o.id, 'Deleted ' + name(o)); });
+    };
+    diff('items', 'task', (x) => x.title, (x) => ', ' + x.day + (x.time ? ', ' + x.time : ''), (o, x) => !!o.done !== !!x.done ? (x.done ? 'Finished ' : 'Reopened ') + x.title : o.title !== x.title ? 'Renamed a task to ' + x.title : o.day !== x.day || o.time !== x.time ? 'Moved ' + x.title + ' to ' + x.day + (x.time ? ', ' + x.time : '') : o.lead !== x.lead ? 'Reminder for ' + x.title + ' set to ' + (x.lead ? ago(x.lead) + ' before' : 'on time') : o.repeat !== x.repeat ? 'Changed how often ' + x.title + ' repeats' : '');
+    diff('habits', 'habit', (x) => x.name, () => '', (o, x) => x.type === o.type && (o.now !== x.now || String(o.did) !== String(x.did)) ? x.name + ', ' + (x.type === 'count' ? num(x.now) + ' of ' + num(x.goal) + ' ' + x.unit : x.type === 'steps' ? x.did.filter(Boolean).length + ' of ' + x.steps.length + ' steps' : x.now ? 'done' : 'not done') : 'Edited ' + x.name);
+    diff('meals', 'food', (x) => x.what, (x) => ', ' + num(x.kcal * (x.qty ?? 1)) + ' kcal', (o, x) => 'Changed ' + x.what + ' to ' + num(x.kcal * (x.qty ?? 1)) + ' kcal');
+    diff('spends', 'money', (x) => x.what, (x) => ', ' + this.cash(x.amt), (o, x) => o.what === x.what && o.amt === x.amt && o.cat !== x.cat && !b.extra.some((y) => y.id === o.cat) && a.extra !== b.extra ? '' : 'Changed ' + x.what + ', ' + this.cash(x.amt));
+    diff('extra', 'money', (x) => x.name + ' category', () => '', () => '');
+    diff('inc', 'money', (x) => x.name + ' income category', () => '', () => '');
+    diff('events', 'task', (x) => x.title, () => '', (o, x) => o.cal !== x.cal ? 'Moved ' + x.title + ' to ' + CALS[x.cal][0] : 'Reminder for ' + x.title + ' changed');
+    if (a.set !== b.set) Object.keys(b.set).forEach((k) => { if (a.set[k] === b.set[k] || !(k in a.set)) return; const v = b.set[k], cat = this.cats()[k]; if (cat || SETS[k]) add(cat ? 'money' : 'set', 'set:' + k, cat ? cat[0] + ' limit changed to ' + this.cash(v) : v === true || v === false ? SETS[k] + ' turned ' + (v ? 'on' : 'off') : typeof v === 'number' && /^(kcal|p|c|f)$/.test(k) ? SETS[k] + ' changed to ' + num(v) + (k === 'kcal' ? '' : ' g') : SETS[k] + ' changed', true); });
+    if (a.cals !== b.cals && b.cals) { const v = (VIEWS[this.props.screen] || {}).cals ?? ['google'], from = a.cals ?? v; Object.keys(CALS).forEach((k) => { if (from.includes(k) !== b.cals.includes(k)) add('set', 'cal:' + k, CALS[k][0] + (b.cals.includes(k) ? ' connected' : ' disconnected')); }); }
+    if (a.theme !== b.theme) add('set', 'theme', 'Theme changed to ' + THEMES.find((x) => x[0] === (b.theme || 'light'))[1].toLowerCase(), true);
+    if (a.ver !== b.ver) add('set', 'ver', 'Updated Aurora to ' + b.ver);
+    if (a.keys !== b.keys) add('set', 'keys', 'Your own keys changed', true);
+    if (!out.length) return;
+    const undone = this.undoing; this.undoing = false;
+    this.setState((p) => ({ log: (undone ? [{ ...out[0], kind: out[0].kind, key: 'undo', edit: false, text: 'Undid: ' + (p.log[p.log.length - 1]?.text ?? 'the last change'), by: 'You' }] : out).reduce((l, x) => { const last = l[l.length - 1]; return x.edit && last && last.edit && last.key === x.key ? [...l.slice(0, -1), x] : [...l, x]; }, p.log) }));
+  }
+  componentWillUnmount() { if (this.phone) this.phone.removeEventListener('change', this.onPhone); Object.values(this.timers).forEach(clearTimeout); }
+  follow() {
+    const key = this.now().screen + ':' + this.state.msgs.length + this.state.thinking;
+    if (key === this.lastKey) return;
+    this.lastKey = key;
+    this.later('scroll', 60, () => { const el = this.logRef.current; if (el) el.scrollTop = el.scrollHeight; });
+  }
+  later(id, ms, fn) { clearTimeout(this.timers[id]); this.timers[id] = setTimeout(fn, ms); }
+
+  // Where the app is now: what the person has opened, else what this artboard starts on.
+  now() {
+    const v = VIEWS[this.props.screen] || VIEWS.today, s = this.state;
+    return {
+      cals: s.cals ?? v.cals ?? ['google'], keys: s.keys ?? v.keys ?? {}, ai: s.ai ?? v.ai ?? 'builtin', voice: s.voice ?? v.voice ?? 'phone',
+      screen: s.screen ?? v.screen, stage: s.stage ?? v.stage ?? 'found', step: s.step ?? v.step ?? 0,
+      sheet: s.sheet === undefined ? v.sheet ?? null : s.sheet, alert: s.alert === undefined ? v.alert ?? null : s.alert, pane: s.pane === undefined ? v.pane ?? null : s.pane
+    };
+  }
+  // Everything with a time that is still ahead: events from connected calendars and the person's own tasks.
+  ahead() {
+    const { cals } = this.now(), s = this.state;
+    return [...s.events.filter((x) => cals.includes(x.cal)).map((x) => ({ ...x, event: true })), ...s.items.filter((x) => x.time && !x.done).map((x) => ({ id: x.id, title: x.title, day: x.day, at: mins(x.time) }))]
+      .filter((x) => x.day !== 'Today' || x.at >= NOW).sort((a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.at - b.at);
+  }
+  // Apply a change and offer to take it back.
+  act(text, change, canUndo = true, clears = false) {
+    this.setState((p) => {
+      const back = { items: p.items, meals: p.meals, habits: p.habits, spends: p.spends, bills: p.bills, events: p.events, cals: p.cals, earlier: p.earlier, extra: p.extra, inc: p.inc, tipsOn: p.tipsOn, msgs: p.msgs, gym: p.gym, keys: p.keys, ai: p.ai, voice: p.voice, ...(clears ? { log: p.log, logBase: p.logBase } : {}) };
+      return { sheet: null, ...change(p), toast: { text, back: canUndo ? back : null } };
+    });
+    this.later('toast', 5000, () => this.setState({ toast: null }));
+  }
+  read() { this.later('read', 1500, () => this.setState({ stage: 'found' })); }
+
+  parse(raw) {
+    const text = raw.trim().replace(/[.!]+$/, '');
+    const re = /\b(?:(today|tonight|tomorrow|(?:on |this |next )?(?:mon|tues|wednes|thurs|fri|satur|sun)day)(?:\s+at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?))?|at\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)(?:\s+(today|tonight|tomorrow))?)(?=\W|$)/i;
+    const m = text.match(re);
+    const when = m ? m[0].trim() : '';
+    let day = 'Today', time = '';
+    if (m) {
+      const d = (m[1] || m[4] || 'today').toLowerCase().replace(/^(on|this|next) /, '');
+      day = d === 'tonight' ? 'Today' : cap(d);
+      const t = (m[2] || m[3] || (d === 'tonight' ? '8 pm' : '')).toLowerCase().trim();
+      const n = t.match(/(\d+)(?::(\d+))?\s*(am|pm)?/);
+      if (n) {
+        let h = +n[1], ap = n[3];
+        if (!ap) ap = h > 11 || h < 7 || d === 'tonight' ? 'pm' : 'am';
+        if (h > 12) h -= 12;
+        time = h + ':' + (n[2] || '00') + ' ' + ap;
+      }
+    }
+    const title = (when ? text.replace(when, ' ') : text).replace(/\s+/g, ' ').trim()
+      .replace(/^(please |can you |hey )+/i, '')
+      .replace(/^(remind me (to |about )?|set a reminder (to |for )?|add (this |a )?(to (my )?(reminders?|tasks?)[:,]? *|(reminder|task) (to |for )?)?)/i, '')
+      .replace(/\s*(to|in|on) (my |the )?(tasks?|reminders?|list|to-?dos?)( list)?$/i, '').trim();
+    const reminder = /remind/i.test(text) || !!time;
+    if (reminder && !time) { time = clock(this.state.set.time); if (!m) day = 'Tomorrow'; }
+    return { title, when, day, time, reminder };
+  }
+  // "Read 10 pages every night" and the like. Returns null when nothing repeats.
+  habit(raw) {
+    const text = raw.trim().replace(/[.!]+$/, '');
+    const day = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';
+    const m = text.match(new RegExp('\\b(?:every (day|morning|evening|night|weekday|weekend|' + day + '(?:(?:, | and |, and )' + day + ')*)|(daily))\\b(?:\\s+at\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?)?', 'i'));
+    if (!m) return null;
+    const word = (m[1] || 'day').toLowerCase(), named = WEEK.map((d, i) => word.includes(d.toLowerCase()) ? i : -1).filter((i) => i >= 0);
+    const days = named.length ? named : word === 'weekday' ? [0, 1, 2, 3, 4] : word === 'weekend' ? [5, 6] : ALL;
+    let time = word === 'morning' ? '8:00 am' : word === 'evening' ? '7:00 pm' : word === 'night' ? '9:00 pm' : '';
+    if (m[3]) { const h = +m[3], ap = m[5] ? m[5].toLowerCase() : h > 11 || h < 7 || /night|evening/.test(word) ? 'pm' : 'am'; time = (h > 12 ? h - 12 : h) + ':' + (m[4] || '00') + ' ' + ap; }
+    const title = text.replace(m[0], ' ').replace(/\s+/g, ' ').trim().replace(/^(please |can you )+/i, '').replace(/^(remind me (to |about )?|add (a |this )?((habit|reminder|task) (to |for )?)?)/i, '').replace(/\s*(to|in) my (habits?|list|tasks?|reminders?)$/i, '').trim();
+    const c = title.match(/(\d[\d,]*)\s+(glasses|pages|minutes|steps)(?: of)?/i);
+    const goal = c ? +c[1].replace(/,/g, '') : 0;
+    const name = cap((goal ? title.replace(c[0], ' ') : title).replace(/\s+/g, ' ').replace(/ for$/, '').trim());
+    return { title, when: m[0], entry: { name: name || cap(title), days, time, past: '', ...(goal ? { type: 'count', goal, unit: c[2].toLowerCase(), now: 0 } : { type: 'check', now: 0 }) } };
+  }
+  // "Spent 450 on lunch", "got paid 5,000". Returns null when it is not about money that moved.
+  spend(raw) {
+    const text = raw.trim().replace(/[.!]+$/, ''), got = /\b(got paid|received|earned)\b/i.test(text);
+    if (/\?$|^(remind|add)|\b(every|daily)\b/i.test(text) || !(got || /\b(spent|paid|bought)\b/i.test(text))) return null;
+    const m = text.match(/(?:rs\.?|npr|[$€£])?\s*(\d[\d,]*(?:\.\d+)?)/i);
+    if (!m) return null;
+    const title = text.replace(m[0], ' ').replace(/\b(i|just|have|got paid|received|earned|spent|paid|bought|rupees|today)\b/gi, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:(?:on|for|from) )?(?:(?:a|an|the|my) )?/i, '').replace(/ (on|for|from)$/i, '').replace(/^(on|for|from|the)$/i, '');
+    const what = cap(title) || (got ? 'Money in' : 'Spending');
+    return { title, when: m[0].trim(), entry: { what, amt: +m[1].replace(/,/g, ''), way: got ? 'in' : 'out', cat: got ? undefined : this.catOf(what), day: 'Today' } };
+  }
+  // The built-in groups plus the ones the person made.
+  cats() { return { ...CATS, ...Object.fromEntries(this.state.extra.map((x) => [x.id, [x.name, 500, null]])) }; }
+  catOf(what) { const low = what.toLowerCase(), own = this.state.extra.find((x) => low.includes(x.name.toLowerCase())); return own ? own.id : Object.keys(CATS).find((k) => CATS[k][2] && CATS[k][2].test(what)) || 'fun'; }
+  cash(n) { const c = this.state.set.cur, t = Math.round(Math.abs(n)).toLocaleString('en-US'); return (n < 0 ? '-' : '') + (c === 'Rs' ? 'Rs ' : c) + t; }
+  limit() { return Object.keys(this.cats()).reduce((a, k) => a + this.state.set[k], 0); }
+  spentOn(k) { return (this.state.earlier[k] || 0) + this.state.spends.reduce((a, x) => a + (x.way === 'out' && x.cat === k ? x.amt : 0), 0); }
+  spentAll() { return Object.keys(this.cats()).reduce((a, k) => a + this.spentOn(k), 0); }
+  segs(raw) {
+    const plain = (t) => ({ t, bg: 'transparent', ink: 'var(--onpill)', pad: '0' });
+    if (/\?$|\b(had|ate)\b/i.test(raw)) return [plain(raw)];
+    const { title, when } = this.spend(raw) || this.habit(raw) || this.parse(raw);
+    const marks = [[title, 'var(--blue)'], [when, 'var(--peach)']]
+      .map(([w, bg]) => ({ at: w ? raw.indexOf(w) : -1, w, bg })).filter((x) => x.at >= 0).sort((a, b) => a.at - b.at);
+    const out = []; let i = 0;
+    marks.forEach((k) => { if (k.at < i) return; if (k.at > i) out.push(plain(raw.slice(i, k.at))); out.push({ t: k.w, bg: k.bg, ink: 'var(--ink)', pad: '2px 5px' }); i = k.at + k.w.length; });
+    if (i < raw.length) out.push(plain(raw.slice(i)));
+    return out;
+  }
+  say(raw) {
+    const text = (raw || '').trim();
+    if (!text || this.state.thinking) return;
+    this.setState((s) => ({ draft: '', listening: false, thinking: true, msgs: [...s.msgs, { who: 'me', text }] }));
+    this.later('answer', 700, () => this.answer(text));
+  }
+  answer(text) {
+    this.setState((s) => {
+      const base = { thinking: false, next: s.next + 1 };
+      const reply = (t) => ({ ...base, msgs: [...s.msgs, { who: 'text', text: t }] });
+      const file = (kind, entry, card) => {
+        const msg = { who: 'card', kind, ref: s.next, ...card };
+        if (s.set.ask) return { ...base, msgs: [...s.msgs, { ...msg, label: 'Should I add this?', okLabel: card.label, pending: true, entry }] };
+        return { ...base, [kind + 's']: [...s[kind + 's'], entry], msgs: [...s.msgs, msg] };
+      };
+      const paid = this.spend(text);
+      if (paid) return file('spend', { id: s.next, ...paid.entry }, { label: paid.entry.way === 'in' ? 'Income added' : 'Expense added', title: paid.entry.what, when: '' });
+      if (/\?$/.test(text) && /spend|spent|money|budget|afford/i.test(text)) {
+        const left = this.limit() - this.spentAll();
+        return reply(left > 0 ? 'You have ' + this.cash(left) + ' left this month, about ' + this.cash(left / DAYS_LEFT) + ' a day.' : 'You are ' + this.cash(-left) + ' over your budget this month.');
+      }
+      if (/\b(had|ate)\b/i.test(text)) {
+        const low = text.toLowerCase(), hit = [];
+        FOODS.forEach(([n, k, p, c, f]) => {
+          const m = low.match(new RegExp('(?:(\\d+|a|an|one|two|three|four)\\s+)?\\b' + n + 's?\\b'));
+          if (m) { const q = +m[1] || NUM[m[1]] || 1; hit.push({ t: (q > 1 ? q + ' ' + n + 's' : n), kcal: k * q, p: p * q, c: c * q, f: f * q }); }
+        });
+        if (!hit.length) return reply("I don't know that one yet. Tap the camera and show me the plate, and I'll count it.");
+        const sum = (x) => hit.reduce((a, h) => a + h[x], 0), what = cap(hit.map((h) => h.t).join(', '));
+        return file('meal', { id: s.next, name: 'Snack', what, kcal: sum('kcal'), p: sum('p'), c: sum('c'), f: sum('f') }, { label: 'Added to food', title: what, when: sum('kcal') + ' kcal' });
+      }
+      if (/what'?s next|calendar|schedule|my day/i.test(text) && /\?$|^what|^show/i.test(text)) {
+        const [a, b] = this.ahead(), say = (x) => x.title + (x.day === 'Today' ? '' : ' ' + (x.day === 'Tomorrow' ? 'tomorrow' : 'on ' + x.day)) + ' at ' + clock(x.at);
+        return reply(a ? 'Next is ' + say(a) + '.' + (b ? ' After that, ' + say(b) + '.' : '') : 'Nothing with a time is coming up.');
+      }
+      if (/\?$/.test(text) || /^what/i.test(text)) {
+        const left = s.items.filter((i) => i.day === 'Today' && !i.done).map((i) => i.title + (i.time ? ' at ' + i.time : ''));
+        return reply(left.length ? 'Still to do today: ' + left.join(', ') + '.' : 'Nothing left today. You are clear.');
+      }
+      const hab = this.habit(text);
+      if (hab && hab.title) return file('habit', { id: s.next, ...hab.entry }, { label: 'Habit added', title: hab.entry.name, when: '' });
+      const p = this.parse(text);
+      if (!p.title) return reply('What should I add?');
+      const title = cap(p.title);
+      return file('item', { id: s.next, title, day: p.day, time: p.time }, { label: p.reminder ? 'Reminder set' : 'Task added', title, when: p.day + (p.time ? ', ' + p.time : '') });
+    });
+  }
+
+  renderVals() {
+    const s = this.state, st = s.set, at = this.now(), { screen, sheet, pane, stage } = at;
+    const put = (x) => this.setState(x);
+    const setting = (x) => () => this.setState((p) => ({ set: { ...p.set, ...(typeof x === 'function' ? x(p.set) : x) } }));
+    const go = (to) => () => { clearTimeout(this.timers.speak); clearTimeout(this.timers.read); const a = TABS.indexOf(screen), b = TABS.indexOf(to); put({ screen: to, sheet: null, pane: null, listening: false, toast: null, dir: a < 0 || b < 0 || a === b ? 0 : Math.sign(b - a) }); };
+    const open = (type, id) => () => put({ sheet: { type, id }, planOff: {}, typed: '', toast: null });
+    const fmt = (n) => Math.round(n).toLocaleString('en-US');
+    const edit = (key, id, x) => this.setState((p) => ({ [key]: p[key].map((i) => i.id === id ? { ...i, ...x } : i) }));
+    const total = (k) => s.meals.reduce((a, m) => a + m[k] * (m.qty ?? 1), 0);
+    const eaten = total('kcal'), GOAL = st.kcal;
+
+    // Money
+    const cash = (n) => this.cash(n), budget = this.limit(), spent = this.spentAll(), left = budget - spent;
+    const spendSub = (x) => x.way === 'in' ? (((n) => !n || n.toLowerCase() === x.what.toLowerCase() || x.src === 'other' ? 'Income' : n)((s.inc.find((y) => y.id === x.src) || {}).name)) : this.cats()[x.cat][0];
+    const payBill = (b) => () => this.act(b.what + ' bill paid, ' + cash(b.amt), (p) => ({ next: p.next + 1, bills: p.bills.filter((x) => x.id !== b.id), items: p.items.map((x) => x.id === b.item ? { ...x, done: true } : x),
+      spends: [...p.spends, { id: p.next, what: b.what + ' bill', amt: b.amt, cat: 'bills', way: 'out', day: 'Today' }] }));
+    const d = s.sp ?? (VIEWS[this.props.screen] || {}).sp ?? BLANK_SPEND, setSp = (x) => put({ sp: { ...d, ...x } }), amount = +String(d.amt).replace(/,/g, '') || 0;
+    const openSpend = (id) => () => { const x = s.spends.find((y) => y.id === id); if (x) put({ sheet: { type: 'spend' }, sp: { ...BLANK_SPEND, ...x, cat: x.cat || 'groceries', src: x.src || 'other', amt: String(x.amt) }, toast: null }); };
+    const saveSpend = (e) => {
+      e.preventDefault();
+      if (!amount) return;
+      const x = { id: d.id ?? s.next, what: d.what.trim() || (d.way === 'in' ? (s.inc.find((y) => y.id === d.src) || { name: 'Income' }).name : this.cats()[d.cat][0]), amt: amount, way: d.way, cat: d.way === 'in' ? undefined : d.cat, src: d.way === 'in' ? d.src : undefined, day: d.day || 'Today' };
+      this.act(x.what + (d.id ? ' saved' : ' added') + ', ' + cash(amount), (p) => ({ sp: null, next: p.next + 1, spends: d.id ? p.spends.map((y) => y.id === d.id ? x : y) : [...p.spends, x] }));
+    };
+    // Typed words can become a category in one tap; a category the person made is picked when its name is typed again.
+    const keepName = cap(d.what.trim().slice(0, 20).trim()), coming = d.way === 'in', names = coming ? s.inc.map((x) => x.name) : Object.values(this.cats()).map((x) => x[0]), known = names.some((x) => x.toLowerCase() === keepName.toLowerCase());
+    const addCat = (name, limit) => { const id = 'own' + s.next; this.setState((p) => ({ next: p.next + 1, ct: null, toast: null, sheet: { type: 'spend' }, ...(coming ? { inc: [...p.inc, { id, name }], sp: { ...d, src: id } } : { extra: [...p.extra, { id, name }], set: { ...p.set, [id]: limit }, sp: { ...d, cat: id } }) })); };
+    const sp = { canKeep: !!keepName && !known, keepAria: 'Save ' + keepName + ' as a category', keep: () => addCat(keepName, 2000), head: d.id ? 'Edit' : d.way === 'in' ? 'Add income' : 'Add expense', cur: st.cur, amt: d.amt, what: d.what, hint: d.way === 'in' ? 'Where from?' : 'What for?', isOut: d.way === 'out', old: !!d.id, save: saveSpend,
+      cta: !amount ? 'Type an amount first' : (d.id ? 'Save ' : 'Add ') + cash(amount), onAmt: (e) => setSp({ amt: e.target.value.replace(/[^\d.,]/g, '') }), onWhat: (e) => { const what = e.target.value, own = (coming ? s.inc : s.extra).find((x) => what.toLowerCase().includes(x.name.toLowerCase())); setSp({ what, ...(own ? { [coming ? 'src' : 'cat']: own.id } : {}) }); },
+      newCat: () => newCat('spend')(), ways: [['out', 'Expense'], ['in', 'Income']].map(([id, l]) => ({ t: l, ...pill(d.way === id), pick: () => setSp({ way: id }) })), cats: coming ? s.inc.map((x) => ({ t: x.name, ...pill(d.src === x.id), pick: () => setSp({ src: x.id }) })) : Object.keys(this.cats()).map((k) => ({ t: this.cats()[k][0], ...pill(d.cat === k), pick: () => setSp({ cat: k }) })),
+      remove: () => this.act(d.what + ' deleted', (p) => ({ sp: null, spends: p.spends.filter((y) => y.id !== d.id) })) };
+    // New category: opened from Money settings, or while adding spending (then it goes back there)
+    const c = s.ct ?? (VIEWS[this.props.screen] || {}).ct ?? { name: '', limit: 2000 }, setCt = (x) => put({ ct: { ...c, ...x } }), newCat = (from) => () => put({ sheet: { type: 'cat', from }, ct: { name: '', limit: 2000 }, toast: null, ...(from ? { sp: d } : {}) });
+    const forIncome = sheet?.type === 'cat' && !!sheet.from && coming, catName = c.name.trim(), taken = (forIncome ? names : Object.values(this.cats()).map((x) => x[0])).some((x) => x.toLowerCase() === catName.toLowerCase());
+    const ct = { hasLimit: !forIncome, hint: forIncome ? 'Rent, tutoring, refunds…' : 'Pets, health, gifts…', name: c.name, limit: cash(c.limit), onName: (e) => setCt({ name: e.target.value.slice(0, 20) }), less: () => setCt({ limit: Math.max(500, c.limit - 500) }), more: () => setCt({ limit: c.limit + 500 }),
+      cta: !catName ? 'Give it a name first' : taken ? 'You already have ' + catName : 'Add ' + catName,
+      save: (e) => { e.preventDefault(); if (!catName || taken) return; if (sheet.from) return addCat(catName, c.limit); const id = 'own' + s.next;
+        this.act(catName + ' added', (p) => ({ next: p.next + 1, ct: null, extra: [...p.extra, { id, name: catName }], set: { ...p.set, [id]: c.limit } })); } };
+    const dropCat = (x) => () => { const used = s.spends.some((y) => y.cat === x.id); this.act(x.name + (used ? ' removed, spending moved to Fun' : ' removed'), (p) => ({ extra: p.extra.filter((y) => y.id !== x.id), spends: p.spends.map((y) => y.cat === x.id ? { ...y, cat: 'fun' } : y) })); };
+    const rc = { reading: s.scan === 'reading', found: s.scan === 'found', head: s.scan === 'found' ? 'Corner shop, ' + cash(710) : 'Reading the receipt…', sub: s.scan === 'found' ? '4 things, today' : 'Hold on a second', cta: 'Add ' + cash(710),
+      cats: Object.keys(this.cats()).map((k) => ({ t: this.cats()[k][0], ...pill(s.scanCat === k), pick: () => put({ scanCat: k }) })),
+      add: () => this.act('Corner shop added, ' + cash(710), (p) => ({ next: p.next + 1, spends: [...p.spends, { id: p.next, what: 'Corner shop', amt: 710, cat: p.scanCat, way: 'out', day: 'Today' }] })) };
+    const tight = Object.keys(this.cats()).map((k) => ({ k, room: st[k] - this.spentOn(k) })).filter((x) => x.room < st[x.k] * 0.15).sort((a, b) => a.room - b.room)[0];
+
+    const deco = (it) => { const b = box(!!it.done); return { ...it, done: !!it.done, dayTime: it.day + (it.time ? ', ' + it.time : ''), boxFill: b.fill, boxStroke: b.edge, tick: b.tick, repeats: !!it.repeat,
+      ink: it.done ? 'var(--mute2)' : 'var(--ink)', strike: it.done ? 'line-through' : 'none', checkLabel: (it.done ? 'Mark as not done: ' : 'Mark as done: ') + it.title,
+      toggle: () => { const b = !it.done && s.bills.find((x) => x.item === it.id); b ? payBill(b)() : edit('items', it.id, { done: !it.done }); }, open: open('task', it.id) }; };
+    const gym = (day, time, g) => () => this.setState((p) => ({ gym: g, items: p.items.map((x) => x.id === 4 ? { ...x, day, time } : x) }));
+    const today = s.items.filter((i) => i.day === 'Today'), later = s.items.filter((i) => i.day !== 'Today');
+
+    // Habits
+    const plan = (h) => (h.type === 'count' ? fmt(h.goal) + ' ' + h.unit + ', ' + daysText(h.days).toLowerCase() : daysText(h.days)) + (h.time ? ', ' + h.time : '');
+    const isAuto = (h) => h.type === 'count' && h.unit === 'steps';
+    const cell = (h, i) => { // i counts days from the first Monday shown; today is 22
+      const planned = h.days.includes(i % 7), done = i === 21 + TODAY ? share(h) >= 1 : h.past[h.past.length - (22 - i)] === '1';
+      return { bg: done ? GREEN : 'transparent', ink: done ? '#fff' : i > 22 || !planned ? 'var(--mute3)' : 'var(--ink)', ring: done || !planned ? 'none' : i === 22 ? 'inset 0 0 0 2px var(--ink)' : i < 22 ? 'inset 0 0 0 1.5px var(--line)' : 'none' };
+    };
+    const showHabit = (h) => {
+      const f = share(h), full = f >= 1, n = streak(h), by = h.type === 'count' ? UNITS[h.unit][0] : 1, sheetFirst = h.type === 'steps' || isAuto(h);
+      const value = h.type === 'count' ? fmt(h.now) + ' / ' + fmt(h.goal) + (isAuto(h) ? ' steps' : ' ' + h.unit) : h.type === 'steps' ? h.did.filter(Boolean).length + ' of ' + h.steps.length + ' done' : full ? 'Done' : h.time || 'Not yet';
+      return { ...h, value, full, short: full ? 'Done' : h.type === 'count' ? (isAuto(h) ? fmt(h.now) : h.now + ' / ' + h.goal) : h.type === 'steps' ? h.did.filter(Boolean).length + ' / ' + h.steps.length : h.time || 'Tap',
+        when: plan(h), pct: f * 100 + '%', fillH: f * 100 + '%', fill: full ? GREEN : PALE, ink: full ? '#fff' : 'var(--ink)',
+        streakText: n > 1 ? n + ' in a row' : n === 1 ? '1 day so far' : 'Start today', week: ALL.map((i) => ({ t: 'MTWTFSS'[i], ...cell(h, 21 + i) })), grid: Array.from({ length: 28 }, (_, i) => cell(h, i)), letters: [...'MTWTFSS'],
+        btn: full ? GREEN : 'var(--soft)', btnInk: full ? '#fff' : 'var(--ink)', icon: full ? 'M5 11.500l4 4 8-9' : sheetFirst ? 'M8.500 5l6 6-6 6' : h.type === 'count' ? 'M11 4.500v13M4.500 11h13' : 'M5 11.500l4 4 8-9',
+        aria: h.name + ', ' + value + (sheetFirst ? '. Open' : h.type === 'count' ? '. Add ' + by : '. Mark'),
+        isCount: h.type === 'count' && !isAuto(h), isAuto: isAuto(h), isSteps: h.type === 'steps', isCheck: h.type === 'check', checkText: full ? 'Mark as not done' : 'Mark as done',
+        open: open('habit', h.id), tap: sheetFirst || (h.type === 'count' && full) ? open('habit', h.id) : () => edit('habits', h.id, { now: h.type === 'count' ? h.now + by : h.now ? 0 : 1 }),
+        less: () => edit('habits', h.id, { now: Math.max(0, h.now - by) }), more: () => edit('habits', h.id, { now: h.now + by }),
+        steps: (h.steps || []).map((x, i) => ({ t: x, done: h.did[i], ...box(h.did[i]), ...(h.did[i] ? { fill: GREEN, edge: GREEN } : {}), toggle: () => edit('habits', h.id, { did: h.did.map((d, j) => j === i ? !d : d) }) })),
+        // Amounts typed in by the person, kept apart so they can be taken back out.
+        canType: h.type === 'count', typed: s.typed, onTyped: (e) => put({ typed: e.target.value.replace(/\D/g, '').slice(0, 6) }),
+        addTyped: (e) => { e.preventDefault(); const n = +s.typed; if (!n) return; edit('habits', h.id, { now: h.now + n, byHand: (h.byHand || 0) + n }); put({ typed: '' }); },
+        hasByHand: !!h.byHand, byHandText: fmt(h.byHand || 0) + ' ' + h.unit + ' added by you', dropByHand: () => edit('habits', h.id, { now: Math.max(0, h.now - h.byHand), byHand: 0 }),
+        edit: () => put({ sheet: { type: 'form' }, form: { ...BLANK, ...h, steps: h.steps || BLANK.steps } }),
+        remove: () => this.act(h.name + ' deleted', (p) => ({ habits: p.habits.filter((x) => x.id !== h.id) })) };
+    };
+    const hSel = sheet?.type === 'habit' && s.habits.find((x) => x.id === sheet.id), hb = hSel ? showHabit(hSel) : {};
+    const f = s.form ?? { ...BLANK, ...(VIEWS[this.props.screen] || {}).form }, setForm = (x) => put({ form: { ...f, ...x } });
+    const saveForm = () => {
+      const steps = f.steps.map((x) => x.trim()).filter(Boolean), type = f.type === 'steps' && !steps.length ? 'check' : f.type, name = f.name.trim();
+      if (!name || !f.days.length) return;
+      this.act(f.id ? name + ' saved' : name + ' added', (p) => {
+        const old = p.habits.find((x) => x.id === f.id) || {}, same = old.type === type;
+        const h = { id: f.id ?? p.next, name, type, days: f.days, time: f.time, past: old.past || '', now: same ? old.now ?? 0 : 0, ...(type === 'count' ? { goal: f.goal, unit: f.unit } : {}), ...(type === 'steps' ? { steps, did: steps.map((x) => !!(same && old.did[old.steps.indexOf(x)])) } : {}) };
+        return { form: null, next: p.next + 1, habits: f.id ? p.habits.map((x) => x.id === f.id ? h : x) : [...p.habits, h] };
+      });
+    };
+    const fm = { head: f.id ? 'Edit habit' : 'New habit', name: f.name, onName: (e) => setForm({ name: e.target.value }), cta: !f.name.trim() ? 'Give it a name first' : !f.days.length ? 'Pick at least one day' : f.id ? 'Save habit' : 'Add habit', save: saveForm,
+      types: [['check', 'Check off'], ['count', 'Count'], ['steps', 'Routine']].map(([id, l]) => ({ t: l, ...pill(f.type === id), pick: () => setForm({ type: id }) })), isCount: f.type === 'count', isSteps: f.type === 'steps',
+      goal: fmt(f.goal), less: () => setForm({ goal: Math.max(UNITS[f.unit][0], f.goal - UNITS[f.unit][0]) }), more: () => setForm({ goal: f.goal + UNITS[f.unit][0] }),
+      units: Object.keys(UNITS).map((u) => ({ t: cap(u), ...pill(f.unit === u), pick: () => setForm({ unit: u, goal: UNITS[u][1] }) })),
+      steps: f.steps.map((x, i) => ({ n: i + 1, t: x, aria: 'Step ' + (i + 1), canDrop: f.steps.length > 1, dropAria: 'Remove step ' + (i + 1), drop: () => setForm({ steps: f.steps.filter((y, j) => j !== i) }), on: (e) => setForm({ steps: f.steps.map((y, j) => j === i ? e.target.value : y) }) })), addStep: () => setForm({ steps: [...f.steps, ''] }),
+      days: ALL.map((i) => ({ t: 'MTWTFSS'[i], aria: WEEK[i], ...pill(f.days.includes(i)), pick: () => setForm({ days: f.days.includes(i) ? f.days.filter((d) => d !== i) : [...f.days, i].sort() }) })),
+      timed: !!f.time, untimed: !f.time, time: f.time, addTime: () => setForm({ time: '8:00 am' }), earlier: () => setForm({ time: clock(mins(f.time) - 15) }), later: () => setForm({ time: clock(mins(f.time) + 15) }) };
+    const dueToday = s.habits.filter((h) => h.days.includes(TODAY));
+
+    // How early to remind: the usual choices, or a time of the person's own. at: when the thing starts, if known.
+    const early = (key, now, save, at) => {
+      const mine = s.cu && s.cu.key === key ? s.cu : LEADS.some(([m]) => m === now) ? null : { n: String(now / spanOf(now)), unit: spanOf(now) };
+      const set = (n, unit) => { put({ cu: { key, n, unit } }); if (+n) save(+n * unit); }, rings = at - now, back = Math.floor(rings / 1440);
+      const opts = [...LEADS.map(([m, l]) => ({ t: l, ...pill(!mine && m === now), pick: () => { put({ cu: null }); save(m); } })), { t: 'Custom', ...pill(!!mine), pick: () => { if (!mine) set('45', 1); } }];
+      return { opts, leads: opts, cu: { on: !!mine, n: mine ? mine.n : '', onN: (e) => set(e.target.value.replace(/\D/g, '').slice(0, 3), mine.unit),
+        units: SPANS.map(([u, l]) => ({ t: l, ...pill(!!mine && mine.unit === u), pick: () => set(mine.n, u) })),
+        says: mine && !+mine.n ? 'Type how long before.' : typeof at !== 'number' ? '' : 'Rings at ' + clock(((rings % 1440) + 1440) % 1440) + (back === 0 ? '' : back === -1 ? ' the day before' : ', ' + -back + ' days before') } };
+    };
+
+    // Task sheet
+    const it = sheet?.type === 'task' && s.items.find((x) => x.id === sheet.id);
+    const lead = it ? it.lead ?? st.lead : 0;
+    const t = it ? { title: it.title, time: it.time, timed: !!it.time, untimed: !it.time,
+      onTitle: (e) => edit('items', it.id, { title: e.target.value }),
+      days: DAYS.map((d) => ({ t: d, ...pill(d === it.day), pick: () => edit('items', it.id, { day: d }) })),
+      earlier: () => edit('items', it.id, { time: clock(mins(it.time) - 15) }), later: () => edit('items', it.id, { time: clock(mins(it.time) + 15) }),
+      addTime: () => edit('items', it.id, { time: clock(st.time) }),
+      ...early('task' + it.id, lead, (m) => edit('items', it.id, { lead: m }), it.time && mins(it.time)),
+      repeats: REPEATS.map(([id, l]) => ({ t: l, ...pill((it.repeat || '') === id), pick: () => edit('items', it.id, { repeat: id }) })),
+      finishText: it.done ? 'Mark as not done' : 'Mark as done',
+      finish: !it.done && s.bills.some((x) => x.item === it.id) ? payBill(s.bills.find((x) => x.item === it.id)) : () => this.act(it.done ? it.title + ' is back on your list' : it.title + ' is done', (p) => ({ items: p.items.map((x) => x.id === it.id ? { ...x, done: !it.done } : x) })),
+      remove: () => this.act(it.title + ' deleted', (p) => ({ items: p.items.filter((x) => x.id !== it.id) })) } : {};
+
+    // Meal sheet
+    const ml = sheet?.type === 'meal' && s.meals.find((x) => x.id === sheet.id), q = ml ? ml.qty ?? 1 : 1;
+    const e = ml ? { what: ml.what, qty: q, kcal: fmt(ml.kcal * q), p: fmt(ml.p * q), c: fmt(ml.c * q), f: fmt(ml.f * q),
+      less: () => edit('meals', ml.id, { qty: Math.max(0.5, q - 0.5) }), more: () => edit('meals', ml.id, { qty: q + 0.5 }),
+      kinds: ['Breakfast', 'Lunch', 'Dinner', 'Snack'].map((k) => ({ t: k, ...pill(k === ml.name), pick: () => edit('meals', ml.id, { name: k }) })),
+      remove: () => this.act(ml.what + ' deleted', (p) => ({ meals: p.meals.filter((x) => x.id !== ml.id) })) } : {};
+
+    // Suggestion sheets
+    const am = sheet?.type === 'am', we = sheet?.type === 'we';
+    const loose = s.items.filter((i) => i.day === 'Today' && !i.done && !i.time);
+    const offer = am ? loose.map((i, n) => ({ id: i.id, title: i.title, time: clock(540 + n * 45), sub: clock(540 + n * 45) })) : we ? WEEKEND.map((m) => ({ ...m, sub: m.day + ', ' + m.kcal + ' kcal' })) : [];
+    const chosen = offer.filter((o) => !s.planOff[o.id]);
+    const planGo = () => {
+      if (!chosen.length) return put({ sheet: null });
+      if (am) this.act(chosen.length === 1 ? '1 task moved to tomorrow morning' : chosen.length + ' tasks moved to tomorrow morning', (p) => ({ tipsOn: { ...p.tipsOn, am: true }, items: p.items.map((x) => { const c = chosen.find((o) => o.id === x.id); return c ? { ...x, day: 'Tomorrow', time: c.time } : x; }) }));
+      else this.act('Added to your weekend', (p) => ({ tipsOn: { ...p.tipsOn, we: true }, next: p.next + 2, items: [...p.items, ...chosen.map((o, n) => ({ id: p.next + n, title: 'Cook ' + o.title.toLowerCase(), day: o.day, time: '6:00 pm' }))] }));
+    };
+
+    // Reminder banner
+    const ring = at.alert !== null, ra = s.items.find((x) => x.id === at.alert), rl = ra ? ra.lead ?? st.lead : 0;
+
+    // Photo
+    const bowl = (k) => PARTS.reduce((a, p, i) => a + p[k] * s.amounts[i], 0);
+    const parts = PARTS.map((p, i) => {
+      const bump = (d) => () => this.setState((x) => ({ amounts: x.amounts.map((v, j) => j === i ? Math.max(0, v + d) : v) }));
+      return { name: p.name, kcal: fmt(p.k * s.amounts[i]), amount: s.amounts[i] + p.unit, less: bump(-p.step), more: bump(p.step), lessLabel: 'Less ' + p.name.toLowerCase(), moreLabel: 'More ' + p.name.toLowerCase() };
+    });
+
+    // Insights
+    const metricAt = ['tasks', 'habits', 'kcal', 'money'].indexOf(s.metric);
+    const stretch = (dir) => dir > 0 ? 'right .2s cubic-bezier(.3,.7,.3,1), left .48s cubic-bezier(.3,.9,.2,1)' : 'left .2s cubic-bezier(.3,.7,.3,1), right .48s cubic-bezier(.3,.9,.2,1)';
+    const tasks = s.metric === 'tasks', habitView = s.metric === 'habits', moneyView = s.metric === 'money';
+    const perDay = ALL.map((i) => { const on = s.habits.filter((h) => h.days.includes(i) && h.past.length >= 22); return [on.filter((h) => h.past[14 + i] === '1').length, on.length]; });
+    const doneAll = perDay.reduce((a, d) => a + d[0], 0), planAll = perDay.reduce((a, d) => a + d[1], 0);
+    const data = tasks ? [4, 6, 5, 9, 7, 3, 2] : habitView ? perDay.map((d) => d[0]) : moneyView ? [850, 1200, 2450, 600, 1750, 3100, 900] : [1980, 2240, 2050, 1890, 2310, 2620, 2400];
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const full = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const max = tasks ? 9 : habitView ? Math.max(1, ...perDay.map((d) => d[1])) : moneyView ? 3100 : Math.max(2620, GOAL), sel = s.day ?? (tasks ? 3 : habitView ? data.indexOf(Math.max(...data)) : 5), v = data[sel], diff = v - GOAL, over = 2510 - GOAL;
+    const bars = data.map((n, i) => ({ day: days[i], on: i === sel, val: i === sel ? fmt(n) : '', h: Math.round(n / max * 136) + 'px', fill: i === sel ? (tasks ? '#1F6BFF' : habitView ? GREEN : moneyView ? LIME : '#F08A24') : 'var(--rest)',
+      weight: i === sel ? 700 : 400, ink: i === sel ? 'var(--ink)' : 'var(--mute)', label: full[i] + ', ' + fmt(n) + (tasks ? ' tasks done' : habitView ? ' of ' + perDay[i][1] + ' habits' : moneyView ? ' ' + st.cur + ' spent' : ' kcal'), pick: () => put({ day: i }) }));
+    const tip = (id, head, body, cta, done) => ({ head, body, on: !!s.tipsOn[id], cta: s.tipsOn[id] ? done : cta, bg: s.tipsOn[id] ? 'var(--blue)' : 'var(--pill)', ink: s.tipsOn[id] ? 'var(--ink)' : 'var(--onpill)', act: s.tipsOn[id] ? go('today') : open(id) });
+    const tips = !st.sInsights ? [] : [tip('am', 'Do the hard tasks before noon', "You finished 24 of last week's 36 tasks in the morning.", 'Plan my mornings', 'Planned. See it on Today')]
+      .concat(over > 0 ? [tip('we', 'Go lighter at the weekend', 'Saturday and Sunday averaged ' + fmt(over) + ' kcal over your goal.', 'Suggest weekend meals', 'Planned. See it on Today')] : []);
+
+    // Settings
+    const row = { wrap: 'nowrap', cu: { on: false }, sub: '', canDrop: false, isToggle: false, isStep: false, isPick: false, isAct: false, on: false };
+    const toggle = (k, label, sub) => ({ ...row, isToggle: true, label, sub, on: st[k], flip: setting((x) => ({ [k]: !x[k] })), track: st[k] ? '#1F6BFF' : '#8A919B', knob: st[k] ? 'translateX(22px)' : 'translateX(0px)' });
+    const step = (k, label, sub, by, show, wrap) => ({ ...row, isStep: true, label, sub, value: show(st[k]), less: setting((x) => ({ [k]: wrap ? (x[k] - by + 1440) % 1440 : Math.max(by, x[k] - by) })), more: setting((x) => ({ [k]: wrap ? (x[k] + by) % 1440 : x[k] + by })) });
+    const pick = (k, label, sub, opts) => ({ ...row, isPick: true, label, sub, opts: opts.map(([val, name]) => ({ t: name, ...pill(st[k] === val), pick: setting({ [k]: val }) })) });
+    const act = (label, sub, cta, fn, bad) => ({ ...row, isAct: true, label, sub, cta, act: fn, bg: bad ? 'var(--redsoft)' : 'var(--soft)', ink: bad ? 'var(--redink)' : 'var(--ink)' });
+    const g = (n) => n + ' g';
+    const test = () => { const n = today.find((i) => i.time && !i.done) || today.find((i) => !i.done); put({ alert: n ? n.id : 'none', toast: null }); };
+    const count = [st.sToday, st.sFood, st.sInsights, st.sMoney].filter(Boolean).length;
+    const theme = s.theme ?? (VIEWS[this.props.screen] || {}).theme ?? 'light';
+    // Updates from GitHub: check, get, install
+    const upd = s.upd ?? (VIEWS[this.props.screen] || {}).upd ?? 'idle', newest = s.ver === NEWEST;
+    const check = () => { put({ upd: 'checking' }); this.later('upd', 1300, () => this.setState((p) => ({ upd: p.ver === NEWEST ? 'none' : 'found', checked: 'just now' }))); };
+    const load = () => { const tick = () => this.later('upd', 160, () => { const n = Math.min(100, this.state.pct + 7); this.setState({ pct: n, upd: n === 100 ? 'ready' : 'loading' }); if (n < 100) tick(); }); put({ upd: 'loading', pct: 0 }); tick(); };
+    const install = () => { put({ upd: 'installing' }); this.later('upd', 1800, () => this.setState({ upd: 'done', ver: NEWEST })); };
+    const upTo = (x) => () => { clearTimeout(this.timers.upd); put({ upd: x, pct: 0 }); };
+    const U = {
+      idle: { head: 'Version ' + s.ver, sub: 'Last checked ' + s.checked, cta: 'Check for updates', go: check },
+      checking: { head: 'Checking GitHub…', sub: 'You have version ' + s.ver, stop: upTo('idle'), stopText: 'Cancel' },
+      found: { head: 'Version ' + NEWEST + ' is out', sub: 'You have ' + s.ver + '. The download is ' + SIZE + ' MB.', hasNew: true, cta: 'Download', go: load },
+      loading: { head: 'Downloading ' + NEWEST, sub: Math.round(SIZE * s.pct / 100) + ' of ' + SIZE + ' MB', busy: true, stop: upTo('found'), stopText: 'Cancel' },
+      ready: { head: NEWEST + ' is ready to install', sub: 'Your phone will ask you to confirm. Your tasks and data stay.', hasNew: true, cta: 'Install', go: s.mayInstall ? install : upTo('allow'), stop: go('today'), stopText: 'Not now' },
+      allow: { head: 'Allow Aurora to install updates', sub: 'Your phone needs this once. Turn on "Allow from this source", then come back here.', cta: 'Open settings', go: () => put({ mayInstall: true, upd: 'ready' }), stop: go('today'), stopText: 'Not now' },
+      bad: { head: "This download didn't pass the safety check", sub: 'It was deleted and nothing was installed. Version ' + s.ver + ' keeps working.', cta: 'Download again', go: load, stop: upTo('idle'), stopText: 'Not now' },
+      installing: { head: 'Installing ' + NEWEST + '…', sub: "Aurora will close. Open it again when your phone says it's done." },
+      done: { head: 'Updated to ' + s.ver, sub: 'Everything is where you left it.', hasNew: true, cta: 'Done', go: upTo('idle') },
+      none: { head: "You're up to date", sub: 'Version ' + s.ver + ' is the newest one', cta: 'Check again', go: check },
+      fail: { head: "Can't reach GitHub", sub: 'Check your internet and try again. Version ' + s.ver + ' keeps working.', cta: 'Try again', go: check }
+    }[upd];
+    const up = { busy: false, hasNew: false, cta: '', stopText: '', ...U, news: NEWS.map((t) => ({ t })), pct: s.pct, w: s.pct + '%', hasMain: !!U.go, hasStop: !!U.stop };
+    // Analytics
+    const logToday = s.log.filter((x) => x.day === 'Today'), logDays = [...EARLIER.map(([d, n]) => [d, n * s.logBase]), ['Tue', logToday.length]], logTotal = logDays.reduce((a, d) => a + d[1], 0), logMax = Math.max(1, ...logDays.map((d) => d[1]));
+    const kinds = Object.keys(KINDS).map((k) => ({ k, n: KINDS[k][2] * s.logBase + logToday.filter((x) => x.kind === k).length })), kindMax = Math.max(1, ...kinds.map((x) => x.n)), logShown = s.log.filter((x) => s.logKind === 'all' || x.kind === s.logKind), byHer = 14 * s.logBase + logToday.filter((x) => x.by === 'Aurora').length;
+    const lg = { head: logTotal + (logTotal === 1 ? ' change' : ' changes') + ' in 7 days', sub: logTotal ? byHer + ' made by Aurora, ' + (logTotal - byHer) + ' by you' : 'New changes will show up here',
+      aria: 'Changes a day: ' + logDays.map((d) => d.join(' ')).join(', '), days: logDays.map(([day, n], i) => ({ day, n, h: Math.round(n / logMax * 78) + 'px', fill: i === 6 ? 'var(--ink)' : 'var(--rest)', weight: i === 6 ? 700 : 400, ink: i === 6 ? 'var(--ink)' : 'var(--mute)' })),
+      kinds: kinds.map((x) => ({ name: KINDS[x.k][0], n: x.n, w: x.n / kindMax * 100 + '%', fill: KINDS[x.k][1] })),
+      filters: [['all', 'All'], ...Object.keys(KINDS).map((k) => [k, KINDS[k][0]])].map(([k, l]) => ({ t: l, ...pill(s.logKind === k), pick: () => put({ logKind: k }) })),
+      groups: ['Today', 'Yesterday'].map((day) => ({ day, rows: logShown.filter((x) => x.day === day).reverse().map((x) => ({ text: x.text, sub: x.by + ', ' + (x.time === 'Just now' ? 'just now' : x.time), dot: KINDS[x.kind][1] })) })).filter((g) => g.rows.length),
+      empty: !logShown.length, emptyText: s.log.length ? 'No changes here yet.' : 'Nothing written down yet.' };
+    // Your own keys
+    const { keys, ai, voice } = at, hasOwn = !!(KEYS[ai] || KEYS[voice]);
+    const openKey = (id, slot) => () => put({ sheet: { type: 'key', id, slot }, key: { text: '', error: '', checking: false }, toast: null });
+    const service = (slot, now, label, sub, opts) => ({ ...row, isPick: true, label, sub, opts: opts.map(([id, name]) => ({ t: name, ...pill(now === id), pick: !KEYS[id] || keys[id] ? () => put({ [slot]: id, toast: null }) : openKey(id, slot) })) });
+    const saved = (id, slot) => act(KEYS[id].name + ' key', 'Ends in ' + keys[id] + (slot === 'voice' && ai === id ? ', same as your agent' : ''), 'Change', openKey(id, slot));
+    const ks = sheet?.type === 'key' ? KEYS[sheet.id] : null, kd = s.key;
+    const saveKey = () => {
+      const text = kd.text.trim(), { id, slot } = sheet, bad = (error) => put({ key: { ...kd, error, checking: false } });
+      if (kd.checking) return;
+      if (!text) return bad('Paste your key first.');
+      if (id !== 'claude' && text.startsWith('sk-ant-')) return bad('That is a Claude key. Paste your ' + ks.name + ' key instead.');
+      if (ks.start && !text.startsWith(ks.start)) return bad(ks.name + ' keys start with ' + ks.start + '. Copy the whole key and try again.');
+      if (text.length < 20) return bad('That key looks cut off. Copy the whole key and try again.');
+      put({ key: { ...kd, error: '', checking: true } });
+      this.later('key', 1100, () => this.act(ks.name + ' key works. Using it now', () => ({ keys: { ...keys, [id]: text.slice(-4) }, [slot]: id, key: { text: '', error: '', checking: false } })));
+    };
+    const removeKey = () => { const { id } = sheet, { [id]: gone, ...rest } = keys; clearTimeout(this.timers.key); this.act(ks.name + ' key removed', () => ({ keys: rest, ai: ai === id ? 'builtin' : ai, voice: voice === id ? 'phone' : voice })); };
+    // Calendars
+    const { cals } = at, both = st.calWay === 'both', inStep = cals.length > 1 && both && st.calStep, home = cals.includes(st.calHome) ? st.calHome : cals[0];
+    const listed = (ids) => ids.map((k) => CALS[k][0]).join(ids.length > 2 ? ', ' : ' and ');
+    const span = (x) => { const a = clock(x.at), b = clock(x.end); return (a.slice(-2) === b.slice(-2) ? a.slice(0, -3) : a) + ' to ' + b; };
+    const from = (x) => x.event ? (inStep ? listed(cals) : CALS[x.cal][0]) : both && home ? 'Task, also in ' + CALS[home][0] : 'Task';
+    const plans = this.ahead(), n0 = plans[0], n1 = plans[1], openPlan = (x) => open(x.event ? 'event' : 'task', x.id);
+    const wait = n0 && n0.at - NOW, nx = n0 ? { some: true, title: n0.title, open: openPlan(n0), sub: (n0.event ? span(n0) : clock(n0.at)) + ', ' + (n0.event ? CALS[n0.cal][0] : 'task'),
+      ahead: n0.day !== 'Today' ? n0.day : wait < 60 ? 'In ' + wait + ' min' : 'In ' + Math.round(wait / 60) + (wait < 90 ? ' hour' : ' hours'), hasThen: !!n1 && n1.day === n0.day, then: n1 ? 'Then ' + n1.title + ' at ' + clock(n1.at) : '' } : { none: true, emptyText: 'Nothing with a time is coming up.' };
+    const syncNow = () => { put({ synced: 'now' }); this.later('sync', 1000, () => put({ synced: 'just now' })); }, syncing = s.synced === 'now';
+    const unlink = (id) => () => this.act(CALS[id][0] + ' disconnected', () => ({ cals: cals.filter((k) => k !== id) }));
+    const wayNote = both ? 'Tasks with a time go to your calendar, and changes on either side show up on the other.' : 'I show your events here and never change your calendar.';
+    const evs = sheet?.type === 'event' && s.events.find((x) => x.id === sheet.id), el = evs ? evs.lead ?? st.lead : 0;
+    const ev = evs ? { title: evs.title, when: evs.day + ', ' + span(evs), ...early('event' + evs.id, el, (m) => edit('events', evs.id, { lead: m }), evs.at),
+      canMove: both && !inStep && cals.length > 1, homes: cals.map((k) => ({ t: CALS[k][0], ...pill(k === evs.cal), pick: () => edit('events', evs.id, { cal: k }) })),
+      note: !both ? 'From ' + CALS[evs.cal][0] + '. Change it there, because I only read your calendar.' : inStep ? 'Copied in ' + listed(cals) + '.' : cals.length > 1 ? 'Picking another calendar moves the event there.' : 'From ' + CALS[evs.cal][0] + '.' } : {};
+    const lid = sheet?.type === 'link' ? sheet.id : null, lk = lid ? { head: 'Connect ' + CALS[lid][0], sub: CALS[lid][2], note: wayNote, ways: [['both', 'Both ways'], ['read', 'Only show my events']].map(([k, l]) => ({ t: l, ...pill(st.calWay === k), pick: setting({ calWay: k }) })),
+      cta: s.linking ? 'Connecting…' : lid === 'phone' ? 'Allow access' : 'Continue to ' + (lid === 'google' ? 'Google' : 'Microsoft'),
+      go: () => { if (s.linking) return; put({ linking: true }); this.later('link', 1200, () => this.act(CALS[lid][0] + ' connected', () => ({ cals: Object.keys(CALS).filter((k) => k === lid || cals.includes(k)), linking: false, synced: 'just now' }))); } } : {};
+    const PANES = {
+      cal: { title: 'Calendar', now: cals.length ? listed(cals) : 'Not connected', note: cals.length ? wayNote : 'Connect one to see your events next to your tasks.', rows: () => Object.keys(CALS).map((k) => cals.includes(k) ? act(CALS[k][0], 'Connected', 'Disconnect', unlink(k)) : act(CALS[k][0], 'Not connected', 'Connect', open('link', k)))
+        .concat(!cals.length ? [] : [pick('calWay', 'Sync', '', [['both', 'Both ways'], ['read', 'Only show my events']])])
+        .concat(cals.length > 1 && both ? [toggle('calStep', 'Sync between calendars', 'Copy events so ' + listed(cals) + ' match')] : [])
+        .concat(cals.length > 1 && both && !inStep ? [{ ...row, isPick: true, label: 'Put my tasks in', opts: cals.map((k) => ({ t: CALS[k][0], ...pill(k === home), pick: setting({ calHome: k }) })) }] : [])
+        .concat([toggle('calNext', "Show what's next on Today", '')]).concat(cals.length ? [act('Last synced', syncing ? 'Syncing…' : cap(s.synced), 'Sync now', syncNow)] : []) },
+      keys: { title: 'Your own keys', now: hasOwn ? [KEYS[ai] && KEYS[ai].name + ' agent', KEYS[voice] && KEYS[voice].name + ' voice'].filter(Boolean).join(', ') : 'Not using any',
+        note: hasOwn ? 'Keys stay locked on this phone. The service bills you for what you use.' : 'Have an account with one of these? Pick it and paste your key.', rows: () => [service('ai', ai, 'AI agent', 'Understands you and reads food photos', AGENTS)]
+          .concat(KEYS[ai] ? [saved(ai, 'ai'), pick('level', 'Answers', 'Smarter costs more per message', [['high', 'Smarter'], ['mid', 'Balanced'], ['low', 'Faster']])] : [])
+          .concat([service('voice', voice, 'Voice', 'Hears you and reads answers aloud', VOICES)]).concat(KEYS[voice] ? [saved(voice, 'voice')] : [])
+          .concat(hasOwn ? [toggle('fallback', 'If a key stops working', 'Switch to built in and tell me')] : []) },
+      goals: { title: 'Daily goals', now: fmt(st.kcal) + ' kcal, ' + st.p + ' g protein', note: 'Food and Insights use these numbers straight away.', rows: () => [step('kcal', 'Calories', '', 50, fmt), step('p', 'Protein', '', 5, g), step('c', 'Carbs', '', 5, g), step('f', 'Fat', '', 5, g)] },
+      money: { title: 'Money', now: cash(budget) + ' a month', note: 'Your monthly budget is these limits added up: ' + cash(budget) + '.', rows: () => [pick('cur', 'Currency', '', [['Rs', 'Rs'], ['$', '$'], ['€', '€'], ['£', '£']])].concat(Object.keys(this.cats()).map((k) => ({ ...step(k, this.cats()[k][0], '', this.cats()[k][1], fmt), canDrop: s.extra.some((x) => x.id === k), dropAria: 'Remove ' + this.cats()[k][0], drop: () => dropCat(s.extra.find((x) => x.id === k))() }))).concat(s.inc.filter((x) => x.id.startsWith('own')).map((x) => act(x.name, 'Income category', 'Remove', () => this.act(x.name + ' removed', (p) => ({ inc: p.inc.filter((y) => y.id !== x.id) }))))).concat([act('New category', 'With its own monthly limit', 'Add', newCat(null))]) },
+      reminders: { title: 'Reminders', now: st.quiet ? 'Quiet from ' + clock(st.quietFrom) : 'No quiet hours', note: 'You can change the timing of a single reminder by tapping it on Today.', rows: () => [
+        step('time', 'If you give no time', '', 30, clock, true), { ...pick('lead', 'Remind me this early', '', []), wrap: 'wrap', ...early('all', st.lead, (m) => setting({ lead: m })()) }, pick('snooze', 'Snooze for', '', [[5, '5 min'], [10, '10 min'], [30, '30 min'], [60, '1 hour']]),
+        toggle('quiet', 'Quiet hours', 'Hold reminders overnight')].concat(st.quiet ? [step('quietFrom', 'From', '', 30, clock, true), step('quietTo', 'Until', '', 30, clock, true)] : []).concat([act('Test it', 'See how a reminder looks', 'Send one', test)]) },
+      today: { title: 'Appearance', now: THEMES.find((x) => x[0] === theme)[1] + ', ' + (st.habitView === 'stack' ? 'stacked habits' : 'habits side by side'), note: st.habitView === 'stack' ? 'Swipe left for the next habit, right for the one before.' : 'Tap a habit to add to it. Drag sideways to see the others.', rows: () => [{ ...row, isPick: true, label: 'Theme', opts: THEMES.map(([id, l]) => ({ t: l, ...pill(theme === id), pick: () => put({ theme: id }) })) }, pick('habitView', 'Show habits as', '', [['stack', 'Stacked cards'], ['row', 'Side by side']])] },
+      suggestions: { title: 'Suggestions', now: count === 4 ? 'All on' : count ? count + ' of 4 on' : 'All off', note: 'I only suggest. Nothing moves until you say yes.', rows: () => [toggle('sToday', 'Schedule changes', 'On Today, when a plan keeps slipping'), toggle('sFood', 'Food tips', 'In Food, based on your goals'), toggle('sMoney', 'Money tips', 'In Money, when a limit gets close'), toggle('sInsights', 'Weekly changes', 'In Insights, from last week')] },
+      talk: { title: 'Talk and camera', now: st.ask ? 'Asks before adding' : 'Adds straight away', note: 'With asking off, every card in Talk still has Edit and Undo.', rows: () => [toggle('ask', 'Ask before adding', 'You see the task or meal first'), toggle('speak', 'Read answers aloud', 'After you speak to me'), toggle('keepPhotos', 'Keep food photos', 'Show them next to the meal')] },
+      log: { title: 'Analytics', now: logTotal + ' changes in the last 7 days', note: st.track ? 'What you type into key boxes is never written down.' : 'Tracking is off, so new changes are not written down.', rows: () => [toggle('track', 'Track changes', 'Tasks, habits, food, money and settings')].concat(s.log.length ? [act('Clear history', 'Your tasks and data stay', 'Clear', () => this.act('History cleared', () => ({ log: [], logBase: 0 }), true, true))] : []) },
+      upd: { title: 'Updates', now: { found: NEWEST + ' is out', loading: 'Downloading ' + NEWEST, ready: NEWEST + ' is ready to install', allow: NEWEST + ' is ready to install' }[upd] ?? 'Version ' + s.ver, note: 'Updates come from the Aurora releases page on GitHub.', rows: () => [toggle('upAuto', 'Check automatically', 'Once a day'), toggle('upWifi', 'Download on Wi-Fi only', '')] },
+      data: { title: 'Your data', now: s.items.length + ' tasks, ' + s.habits.length + ' habits', note: 'Deleting asks you first.', rows: () => [act('Get a copy', 'Everything except your keys', 'Export', () => this.act('Export started', () => ({}), false)), act('Delete everything', 'Tasks, habits, meals, money and more', 'Delete', open('erase'), true)] }
+    };
+    const cur = PANES[pane];
+
+    // The habit stack on Today. The card on top follows the finger; a long enough swipe sends it to the back.
+    const size = dueToday.length, topAt = Math.max(0, dueToday.findIndex((h) => h.id === s.top)), way = s.fly || Math.sign(s.drag);
+    const gone = s.fly ? 1 : Math.min(1, Math.abs(s.drag) / 180), tapOnly = (fn) => () => { if (!this.swiped) fn(); };
+    const deck = dueToday.map(showHabit).map((h, i) => {
+      const back = way > 0 ? (topAt - i + size) % size : (i - topAt + size) % size, isTop = back === 0, deep = isTop ? 0 : Math.min(2, back - gone);
+      const x = s.fly ? s.fly * 400 : size > 1 ? s.drag : s.drag / 4;
+      return { ...h, isTop, behind: !isTop, tab: isTop ? 0 : -1, hit: isTop ? 'auto' : 'none', z: size - back, seen: back - gone > 2 ? 0 : 1, mark: h.full ? 'var(--gtext)' : 'var(--ink)',
+        move: isTop ? 'translateX(' + x + 'px) rotate(' + x / 40 + 'deg)' : 'translateY(' + deep * 9 + 'px) scale(' + (1 - deep * 0.06) + ')',
+        ease: s.drag && !s.fly ? 'none' : 'transform .3s cubic-bezier(.2,.8,.2,1), opacity .3s', dot: isTop ? 'var(--ink)' : h.full ? GREEN : 'var(--line)', dotW: isTop ? '22px' : '8px',
+        openCard: tapOnly(h.open), tapCard: tapOnly(h.tap), openAria: h.name + ', ' + h.value + '. Details', show: () => put({ top: h.id, drag: 0, fly: 0 }), showAria: 'Show ' + h.name };
+    });
+    // Side by side: a finger scrolls the row by itself, so this only adds dragging with a mouse
+    const rowDown = (e) => { this.pull = e.pointerType === 'mouse' && e.button === 0 ? { x: e.clientX, from: e.currentTarget.scrollLeft, on: false } : null; };
+    const rowMove = (e) => {
+      const g = this.pull; if (!g) return;
+      const dx = e.clientX - g.x;
+      if (!g.on) { if (!e.buttons) { this.pull = null; return; } if (Math.abs(dx) < 6) return; g.on = true; e.currentTarget.setPointerCapture(e.pointerId); }
+      e.currentTarget.scrollLeft = g.from - dx;
+    };
+    const rowUp = () => { this.pull = null; };
+    const deckDown = (e) => { if (s.fly) return; this.swiped = false; this.grab = { x: e.clientX, y: e.clientY, id: e.pointerId, dx: 0 }; };
+    const deckMove = (e) => {
+      const from = this.grab; if (!from || from.id !== e.pointerId) return;
+      const box = e.currentTarget, zoom = box.getBoundingClientRect().width / box.offsetWidth || 1, dx = (e.clientX - from.x) / zoom;
+      if (!this.swiped) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - from.y) / zoom) return; this.swiped = true; box.setPointerCapture(e.pointerId); }
+      from.dx = dx; put({ drag: dx });
+    };
+    const deckUp = (e) => {
+      const from = this.grab; this.grab = null; if (!from || !this.swiped) return;
+      const to = Math.sign(from.dx); if (e.type === 'pointercancel' || size < 2 || Math.abs(from.dx) < 60) return put({ drag: 0 });
+      put({ fly: to }); this.later('deck', 220, () => this.setState({ top: dueToday[(topAt - to + size) % size].id, drag: 0, fly: 0 }));
+    };
+
+    const aim = () => { clearTimeout(this.timers.read); put({ from: screen === 'photo' ? 'today' : screen, screen: 'photo', stage: 'aim', sheet: null, listening: false, toast: null, amounts: PARTS.map((p) => p.start) }); };
+    const short = Math.round(st.p - total('p'));
+    const msgSet = (i, x) => (p) => p.msgs.map((m, j) => j === i ? { ...m, ...x } : m);
+
+    return {
+      look: theme === 'dark' || (theme === 'auto' && s.night) ? 'dk' : 'lt',
+      isToday: screen === 'today', isTalk: screen === 'talk', isPhoto: screen === 'photo', isFood: screen === 'food', isInsights: screen === 'insights', isSettings: screen === 'settings', isWelcome: screen === 'welcome',
+      isHabits: screen === 'habits', goHabits: go('habits'), habits: s.habits.map(showHabit), tiles: dueToday.map(showHabit), deck, deckDown, deckMove, deckUp, rowDown, rowMove, rowUp, hasDots: size > 1, isDeck: size > 0 && st.habitView === 'stack', isRow: st.habitView === 'row', noHabits: !dueToday.length, noneAtAll: !s.habits.length, newHabit: () => put({ sheet: { type: 'form' }, form: BLANK, toast: null }),
+      showNext: st.calNext, nx: { some: false, none: false, hasThen: false, ...nx }, noCals: !cals.length, goAgenda: go('agenda'), goCals: () => put({ screen: 'settings', pane: 'cal', sheet: null, toast: null }), isAgenda: screen === 'agenda', agendaEmpty: !plans.length,
+      agenda: DAYS.filter((d) => plans.some((x) => x.day === d)).map((d) => ({ day: d, rows: plans.filter((x) => x.day === d).map((x) => ({ title: x.title, time: clock(x.at), from: from(x), open: openPlan(x) })) })),
+      syncText: !cals.length ? 'No calendar connected' : syncing ? 'Syncing…' : 'Synced ' + s.synced, agendaCta: cals.length ? 'Sync now' : 'Connect', agendaAct: cals.length ? syncNow : () => put({ screen: 'settings', pane: 'cal', toast: null }),
+      sheetEvent: !!evs, ev, sheetLink: !!lid, lk,
+      sheetHabit: !!hSel, hb, sheetForm: sheet?.type === 'form', fm,
+      hasDock: TABS.includes(screen), goMoney: go('money'), isMoney: screen === 'money',
+      kcalLeftText: fmt(Math.max(0, GOAL - eaten)) + ' kcal', moneyLeft: cash(Math.max(0, left)), moneySpent: cash(spent), moneyIn: cash(s.spends.reduce((a, x) => a + (x.way === 'in' ? x.amt : 0), 0)), spentPct: Math.min(100, budget ? spent / budget * 100 : 0) + '%', spentFill: left < 0 ? RED : LIME,
+      moneyHead: left < 0 ? cash(-left) + ' over budget' : cash(left) + ' left', moneySub: left > 0 ? 'About ' + cash(left / DAYS_LEFT) + ' a day until 31 December' : 'Your budget is ' + cash(budget) + ' a month',
+      addSpend: () => put({ sheet: { type: 'spend' }, sp: BLANK_SPEND, toast: null }), scanReceipt: () => { put({ sheet: { type: 'receipt' }, scan: 'reading', scanCat: 'groceries', toast: null }); this.later('scan', 1500, () => put({ scan: 'found' })); }, goLimits: () => put({ screen: 'settings', pane: 'money', toast: null }),
+      hasMoneyTip: st.sMoney && !!tight, moneyTip: tight ? (tight.room < 0 ? this.cats()[tight.k][0] + ' is ' + cash(-tight.room) + ' over its limit this month.' : this.cats()[tight.k][0] + ' has ' + cash(tight.room) + ' left until 31 December.') : '',
+      bills: s.bills.map((b) => ({ ...b, sub: cash(b.amt) + ', due ' + b.day, aria: 'Mark paid: ' + b.what, pay: payBill(b) })), hasBills: !!s.bills.length,
+      cats: Object.keys(this.cats()).map((k) => { const n = this.spentOn(k), over = n > st[k]; return { name: this.cats()[k][0], text: fmt(n) + ' of ' + fmt(st[k]), w: Math.min(100, n / st[k] * 100) + '%', fill: over ? RED : LIME, ink: over ? RED : 'var(--mute)' }; }),
+      spends: [...s.spends].reverse().map((x) => ({ ...x, sub: spendSub(x) + ', ' + x.day.replace(/^[TY]/, (c) => c.toLowerCase()), text: (x.way === 'in' ? '+' : '') + cash(x.amt), ink: x.way === 'in' ? 'var(--gtext)' : 'var(--ink)', open: openSpend(x.id) })), noSpends: !s.spends.length,
+      sheetSpend: sheet?.type === 'spend', sp, sheetCat: sheet?.type === 'cat', ct, sheetReceipt: sheet?.type === 'receipt', rc,
+      goToday: go('today'), goTalk: go('talk'), goFood: go('food'), goSettings: go('settings'), goCamera: aim,
+      tabs: [['today', 'Today'], ['food', 'Food'], ['money', 'Money'], ['insights', 'Insights']].map(([id, name]) => ({ name, go: go(id), cur: id === screen ? 'page' : undefined, ink: id === screen ? 'var(--ink)' : 'var(--mid)' })),
+      // The white pill stretches: the edge in front moves fast, the edge behind catches up.
+      blobL: 'calc(4px + (100% - 8px) * ' + Math.max(0, TABS.indexOf(screen)) + ' / 4)', blobR: 'calc(4px + (100% - 8px) * ' + (3 - Math.max(0, TABS.indexOf(screen))) + ' / 4)',
+      blobMove: stretch(s.dir),
+      slide: s.dir > 0 ? 'slideR' : s.dir < 0 ? 'slideL' : '',
+
+      name: s.name, onName: (x) => put({ name: x.target.value }), greeting: s.name.trim() ? 'Morning, ' + s.name.trim() : 'Good morning',
+      leftCount: today.filter((i) => !i.done).length, todayItems: today.map(deco), laterItems: later.map(deco), todayEmpty: !today.length, hasLater: !!later.length,
+      showGym: st.sToday && s.items.some((i) => i.id === 4 && !i.done), gymAsk: s.gym === 'ask', gymAnswered: s.gym !== 'ask', gymResult: s.gym === 'moved' ? 'Gym moved to tomorrow, 7:30 am' : 'Gym stays at 5:30 pm',
+      moveGym: gym('Tomorrow', '7:30 am', 'moved'), keepGym: gym('Today', '5:30 pm', 'kept'), undoGym: gym('Today', '5:30 pm', 'ask'),
+      kcalLeft: fmt(Math.max(0, GOAL - eaten)), kcalEaten: fmt(eaten), goalText: fmt(GOAL), eatenPct: Math.min(100, eaten / GOAL * 100) + '%',
+
+      logRef: this.logRef, thinking: s.thinking,
+      msgs: s.msgs.map((m, i) => {
+        const key = m.kind + 's', src = m.kind && s[key].find((x) => x.id === m.ref), gone = m.who === 'card' && !m.pending && !src;
+        const when = src ? (m.kind === 'item' ? src.day + (src.time ? ', ' + src.time : '') : m.kind === 'habit' ? plan(src) : m.kind === 'spend' ? cash(src.amt) + (src.way === 'in' ? '' : ', ' + spendSub(src).toLowerCase()) : fmt(src.kcal * (src.qty ?? 1)) + ' kcal') : m.kind === 'habit' && m.entry ? plan(m.entry) : m.kind === 'spend' && m.entry ? cash(m.entry.amt) + (m.entry.way === 'in' ? '' : ', ' + spendSub(m.entry).toLowerCase()) : m.when;
+        return { ...m, isUser: m.who === 'me', isCard: m.who === 'card', isText: m.who === 'text', segs: m.who === 'me' ? this.segs(m.text) : [],
+          title: src ? (m.kind === 'meal' || m.kind === 'spend' ? src.what : m.kind === 'habit' ? src.name : src.title) : m.title, when, whenBg: m.kind === 'meal' ? 'transparent' : 'var(--peach)', whenPad: m.kind === 'meal' ? '0' : '2px 6px',
+          fade: gone ? 0.6 : 1, label: gone ? (m.rejected ? 'Not added' : 'Removed') : m.label, live: !!src, pending: !!m.pending,
+          edit: m.kind === 'spend' ? openSpend(m.ref) : open(m.kind === 'item' ? 'task' : m.kind, m.ref), undo: () => this.setState((p) => ({ [key]: p[key].filter((x) => x.id !== m.ref) })),
+          confirm: () => this.setState((p) => ({ [key]: [...p[key], m.entry], msgs: msgSet(i, { pending: false, label: m.okLabel })(p) })), reject: () => this.setState((p) => ({ msgs: msgSet(i, { pending: false, rejected: true })(p) })) };
+      }),
+      chips: ["What's next?", 'Spent 450 on lunch', 'Read 10 pages every night', 'I had 2 eggs and toast', 'Add buy a gift for Maya to my tasks', "What's left today?"].map((x) => ({ t: x, say: () => this.say(x) })),
+      draft: s.draft, hasDraft: !!s.draft.trim(), noDraft: !s.draft.trim(), onDraft: (x) => put({ draft: x.target.value }), submit: (x) => { x.preventDefault(); this.say(s.draft); },
+      listening: s.listening, notListening: !s.listening,
+      waves: [14, 22, 30, 18, 26, 32, 20, 28, 16, 24, 30, 18, 26, 14].map((h, i) => ({ h: h + 'px', d: (-i * 0.13) + 's' })),
+      listen: () => { put({ listening: true }); this.later('speak', 1800, () => this.say('Remind me to water the plants tonight at 8')); },
+      stopListening: () => { clearTimeout(this.timers.speak); put({ listening: false }); },
+
+      aiming: stage === 'aim', reading: stage === 'reading', found: stage === 'found', photoH: stage === 'found' ? '420px' : '640px', bowlTop: stage === 'found' ? '62px' : '170px',
+      shoot: () => { put({ stage: 'reading' }); this.read(); }, closePhoto: go(s.from), parts,
+      bowlKcal: fmt(bowl('k')), bowlP: fmt(bowl('p')), bowlC: fmt(bowl('c')), bowlF: fmt(bowl('f')),
+      addLunch: () => this.act('Lunch added, ' + fmt(bowl('k')) + ' kcal', (p) => ({ screen: 'food', next: p.next + 1, meals: [...p.meals, { id: p.next, name: 'Lunch', what: 'Chicken rice bowl', photo: true, kcal: Math.round(bowl('k')), p: bowl('p'), c: bowl('c'), f: bowl('f') }] })),
+
+      meals: s.meals.map((m) => { const k = m.kcal * (m.qty ?? 1), pic = !!m.photo && st.keepPhotos; return { ...m, photo: pic, noPhoto: !pic, kcalText: fmt(k), w: k / Math.max(GOAL, eaten) * 100 + '%', open: open('meal', m.id) }; }),
+      macros: [['Protein', 'p'], ['Carbs', 'c'], ['Fat', 'f']].map(([name, k]) => ({ name, goal: st[k], now: fmt(total(k)), w: Math.min(100, total(k) / st[k] * 100) + '%' })),
+      noLunch: !s.meals.some((m) => m.name === 'Lunch'), showFoodTip: st.sFood,
+      foodTip: short > 0 ? 'You need ' + short + ' g more protein today. Chicken, eggs or lentils at your next meal would cover a good part of it.' : 'You have reached your protein goal for today.',
+
+      metrics: [['tasks', 'Tasks'], ['habits', 'Habits'], ['kcal', 'Calories'], ['money', 'Money']].map(([id, l], i) => { const on = s.metric === id; return { t: l, on, tabInk: on ? 'var(--onpill)' : 'var(--mid)', pick: () => put({ metric: id, day: null, pickDir: i - metricAt }) }; }), pickL: 'calc(2px + (100% - 4px) * ' + metricAt + ' / 4)', pickR: 'calc(2px + (100% - 4px) * ' + (3 - metricAt) + ' / 4)', pickMove: stretch(s.pickDir), onKcal: s.metric === 'kcal',
+      chartHead: tasks ? full[sel] + ': ' + v + ' tasks done' : habitView ? full[sel] + ': ' + v + ' of ' + perDay[sel][1] + ' habits' : moneyView ? full[sel] + ': ' + cash(v) + ' spent' : diff === 0 ? full[sel] + ': right on your goal' : full[sel] + ': ' + fmt(Math.abs(diff)) + ' kcal ' + (diff > 0 ? 'over' : 'under'),
+      chartSub: tasks ? '36 done across the week' : habitView ? doneAll + ' of ' + planAll + ' done across the week' : moneyView ? cash(data.reduce((a, n) => a + n, 0)) + ' spent across the week' : 'Dashed line is your ' + fmt(GOAL) + ' goal', bars, goalTop: Math.round(155 - GOAL / max * 136) + 'px', tips, hasTips: !!tips.length,
+
+      isRoot: !cur, isPane: !!cur, isLog: pane === 'log', lg, isUpd: pane === 'upd', up, paneTitle: cur ? cur.title : 'Settings', paneRows: cur ? cur.rows() : [], paneNote: cur ? cur.note : '',
+      panes: Object.entries(PANES).map(([id, x]) => ({ title: x.title, now: x.now, open: () => put({ pane: id, screen: 'settings', toast: null }) })),
+      settingsBack: cur ? () => put({ pane: null, screen: 'settings', toast: null }) : go('today'),
+
+      w0: at.step === 0, w1: at.step === 1, w2: at.step === 2, welcomeCta: ['Get started', 'Continue', 'Start my day'][at.step],
+      welcomeNext: () => at.step < 2 ? put({ step: at.step + 1 }) : go('today')(),
+      goalKcal: fmt(GOAL) + ' kcal', kcalLess: setting((x) => ({ kcal: Math.max(1000, x.kcal - 50) })), kcalMore: setting((x) => ({ kcal: x.kcal + 50 })),
+
+      hasSheet: !!(evs || lid || ['spend', 'receipt', 'cat'].includes(sheet?.type) || ks || it || ml || hSel || sheet?.type === 'form' || am || we || sheet?.type === 'erase'), closeSheet: () => { clearTimeout(this.timers.key); clearTimeout(this.timers.scan); clearTimeout(this.timers.link); put({ sheet: null, linking: false }); }, sheetTask: !!it, sheetMeal: !!ml, sheetPlan: am || we, sheetErase: sheet?.type === 'erase', sheetKey: !!ks,
+      k: ks ? { head: (keys[sheet.id] ? 'Change ' : 'Add ') + ks.name + ' key', from: ks.from, text: kd.text, error: kd.error, hasError: !!kd.error, edge: kd.error ? 'var(--red)' : 'transparent', cta: kd.checking ? 'Checking the key…' : 'Save key', has: !!keys[sheet.id], empty: !kd.text,
+        on: (x) => put({ key: { text: x.target.value, error: '', checking: false } }), paste: () => put({ key: { text: (ks.start || '') + 'sample-key-for-the-design-' + '4f2a', error: '', checking: false } }), save: (x) => { x.preventDefault(); saveKey(); }, remove: removeKey } : {}, t, e,
+      planHead: am ? 'Tomorrow morning' : 'Lighter weekend meals', planSub: am ? (offer.length ? 'These have no time yet. I can put them before noon.' : 'Every task already has a time, so there is nothing to move.') : 'I can add these as reminders at 6:00 pm.',
+      planRows: offer.map((o) => { const on = !s.planOff[o.id]; return { ...o, wait: 160 + offer.indexOf(o) * 80 + 'ms', on, ...box(on), toggle: () => this.setState((p) => ({ planOff: { ...p.planOff, [o.id]: on } })) }; }),
+      planCta: !chosen.length ? 'Close' : am ? (chosen.length === 1 ? 'Move 1 task' : 'Move ' + chosen.length + ' tasks') : (chosen.length === 1 ? 'Add 1 meal' : 'Add ' + chosen.length + ' meals'), planGo,
+      erase: () => this.act('Everything deleted', () => ({ screen: 'today', pane: null, items: [], habits: [], meals: [], spends: [], bills: [], earlier: {}, msgs: [], tipsOn: {}, log: [], logBase: 0, keys: {}, cals: [], ai: 'builtin', voice: 'phone' }), true, true),
+
+      hasAlert: ring, alertTitle: ra ? ra.title : 'Test reminder', alertSub: ra ? (ra.time ? (rl ? 'In ' + ago(rl) + ', at ' : 'Now, ') + ra.time : 'Today') : 'This is how a reminder looks',
+      snoozeText: 'Snooze ' + (st.snooze === 60 ? '1 hour' : st.snooze + ' min'),
+      alertDone: () => { put({ alert: null }); if (ra) this.act(ra.title + ' is done', (p) => ({ items: p.items.map((x) => x.id === ra.id ? { ...x, done: true } : x) })); },
+      alertSnooze: () => { put({ alert: null }); this.act("I'll remind you again in " + (st.snooze === 60 ? '1 hour' : st.snooze + ' minutes'), () => ({}), false); },
+
+      hasToast: !!s.toast && !sheet, toastText: s.toast?.text ?? '', canUndo: !!s.toast?.back, toastUndo: () => { this.undoing = true; this.setState((p) => ({ ...(p.toast?.back || {}), toast: null })); this.later('undo', 300, () => { this.undoing = false; }); },
+      toastBottom: TABS.includes(screen) || screen === 'habits' ? '98px' : screen === 'talk' ? '152px' : '28px'
+    };
+  }
+}
+</script>
+</body>
+</html>

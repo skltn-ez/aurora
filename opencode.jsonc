@@ -1,0 +1,33 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Last matching rule wins. Nothing uses "ask", because unattended runs would wait forever.
+  "permissions": [
+    { "action": "*", "resource": "*", "effect": "deny" },
+    { "action": "read", "resource": "*", "effect": "allow" },
+    { "action": "glob", "resource": "*", "effect": "allow" },
+    { "action": "grep", "resource": "*", "effect": "allow" },
+    { "action": "external_directory", "resource": "*", "effect": "deny" },
+    { "action": "external_directory", "resource": "X:/dev/flutter-3.50.4/*", "effect": "allow" },
+    { "action": "external_directory", "resource": "X:/dev/pub-cache/*", "effect": "allow" },
+    { "action": "edit", "resource": "*", "effect": "allow" },
+    { "action": "edit", "resource": "X:/dev/*", "effect": "deny" },
+    { "action": "edit", "resource": "design/*", "effect": "deny" },
+    { "action": "edit", "resource": "docs/*", "effect": "deny" },
+    { "action": "edit", "resource": "tools/*", "effect": "deny" },
+    { "action": "edit", "resource": "AGENTS.md", "effect": "deny" },
+    { "action": "edit", "resource": "opencode.jsonc", "effect": "deny" },
+    { "action": "edit", "resource": ".devin/*", "effect": "deny" },
+    { "action": "edit", "resource": ".git/*", "effect": "deny" },
+    { "action": "shell", "resource": "flutter create *", "effect": "allow" },
+    { "action": "shell", "resource": "flutter build apk *", "effect": "allow" },
+    { "action": "shell", "resource": "flutter pub add *", "effect": "allow" },
+    { "action": "shell", "resource": "flutter analyze *", "effect": "allow" },
+    { "action": "shell", "resource": "flutter test *", "effect": "allow" },
+    { "action": "shell", "resource": "flutter pub get *", "effect": "allow" },
+    { "action": "shell", "resource": "dart format *", "effect": "allow" },
+    { "action": "shell", "resource": "dart analyze *", "effect": "allow" },
+    { "action": "shell", "resource": "dart run build_runner *", "effect": "allow" },
+    { "action": "shell", "resource": "git status *", "effect": "allow" },
+    { "action": "shell", "resource": "git diff *", "effect": "allow" }
+  ]
+}
