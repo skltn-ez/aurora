@@ -1,0 +1,116 @@
+/// The native pieces voice needs, behind small interfaces so tests can fake
+/// them: microphone permission, recording, on-device speech recognition,
+/// on-device text-to-speech, audio playback and temp files.
+library;
+
+import 'dart:typed_data';
+
+/// Coarse microphone-permission state.
+enum MicAccess {
+  /// Not determined yet, or the platform cannot say.
+  unknown,
+
+  /// The user can be asked and may say yes.
+  denied,
+
+  granted,
+
+  /// Denied for good; the user must change it in system settings.
+  permanentlyDenied,
+
+  /// Blocked by the system or a policy (for example Screen Time). The user
+  /// cannot fix it from the app.
+  restricted,
+}
+
+/// Microphone permission, read and requested on demand.
+abstract interface class MicPermission {
+  Future<MicAccess> status();
+
+  /// Shows the system prompt when the platform allows asking.
+  Future<MicAccess> request();
+}
+
+/// Records the microphone to a WAV file: 16 kHz, mono, PCM.
+///
+/// Implementations fix the encoding; callers only pick a path.
+abstract interface class VoiceRecorder {
+  /// Starts recording to [path]. Throws when the microphone is unavailable.
+  Future<void> start(String path);
+
+  /// Stops and returns the file that was written, or null when nothing was
+  /// captured.
+  Future<String?> stop();
+
+  /// Stops and throws the partial recording away.
+  Future<void> cancel();
+
+  /// Loudness while recording, 0 to 1. May be empty on platforms that cannot
+  /// report it; silence timing still applies.
+  Stream<double> get levels;
+
+  bool get isRecording;
+}
+
+/// On-device speech recognition (the phone's own, no key, no network).
+abstract interface class SpeechRecognizer {
+  /// Prepares recognition. False when the phone has none.
+  Future<bool> initialize();
+
+  /// Locale ids the recognizer supports, like `en_US` or `fr`.
+  Future<List<String>> languages();
+
+  /// Starts one recognition pass. [onResult] gets the words heard so far and
+  /// whether they are final. [onLevel] gets loudness 0 to 1 while listening,
+  /// when the platform can report it.
+  Future<void> listen({
+    required String localeId,
+    required void Function(String text, bool isFinal) onResult,
+    void Function(double level)? onLevel,
+    Duration? listenFor,
+  });
+
+  /// Ends recognition and returns the final words, or null.
+  Future<String?> stop();
+
+  /// Drops the current recognition without a result.
+  Future<void> cancel();
+}
+
+/// The phone's own text-to-speech voice.
+abstract interface class PhoneSpeaker {
+  /// Reads [text] aloud. Returns when the utterance has been queued or
+  /// finished, depending on the platform.
+  Future<void> speak(String text);
+
+  /// Stops any utterance in progress.
+  Future<void> stop();
+}
+
+/// Plays a fetched audio file (keyed voice answers).
+abstract interface class ClipPlayer {
+  /// Plays the file at [path]. The returned future completes when playback
+  /// ends; [stop] also ends it.
+  Future<void> playFile(String path);
+
+  /// Stops playback and releases [playFile].
+  Future<void> stop();
+}
+
+/// Temporary files for recordings and fetched answers. Every file is deleted
+/// after use; [sweep] removes leftovers from a crash at next start.
+abstract interface class VoiceFiles {
+  /// A fresh path inside the temp folder for a file with [extension]
+  /// (no dot). The file does not exist yet.
+  Future<String> newPath(String extension);
+
+  Future<Uint8List> read(String path);
+
+  Future<void> write(String path, Uint8List bytes);
+
+  /// Deletes [path]; missing files are fine.
+  Future<void> delete(String path);
+
+  /// Deletes every `aurora_voice_*` file left in the temp folder.
+  Future<void> sweep();
+}

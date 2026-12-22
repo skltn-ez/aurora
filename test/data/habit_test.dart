@@ -135,6 +135,23 @@ void main() {
     expect(steps, isEmpty);
   });
 
+  test('watchSteps emits the ordered routine steps', () async {
+    final habit = await env.habits.createHabit(
+      name: 'Routine',
+      kind: 'steps',
+      steps: ['One', 'Two', 'Three'],
+    );
+    final first = await env.habits.watchSteps(habit.id).first;
+    expect(first.map((s) => s.body), ['One', 'Two', 'Three']);
+    expect(first.map((s) => s.position), [0, 1, 2]);
+
+    final updated = await nextEmission(
+      env.habits.watchSteps(habit.id),
+      () => env.habits.updateHabit(habit, steps: ['Only']),
+    );
+    expect(updated.map((s) => s.body), ['Only']);
+  });
+
   test('watchDueOn filters by weekday', () async {
     await env.habits.createHabit(name: 'Everyday', kind: 'check');
     await env.habits.createHabit(

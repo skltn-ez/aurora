@@ -373,6 +373,17 @@ class HabitRepository {
     db.habitEntries,
   ], () => (db.select(db.habitEntries)..where((e) => e.day.equals(day))).get());
 
+  /// The ordered routine steps of one habit. Live.
+  Stream<List<HabitStep>> watchSteps(String habitId) => watchTables(
+    db,
+    [db.habitSteps],
+    () =>
+        (db.select(db.habitSteps)
+              ..where((s) => s.habitId.equals(habitId))
+              ..orderBy([(s) => OrderingTerm.asc(s.position)]))
+            .get(),
+  );
+
   Stream<HabitProgress> watchProgress(String habitId) => watchTables(db, [
     db.habits,
     db.habitSteps,

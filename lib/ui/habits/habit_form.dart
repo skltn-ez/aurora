@@ -1,0 +1,312 @@
+/// The new/edit habit sheet: name, tracking kind, daily goal and unit,
+/// ordered routine steps, repeat days and reminder time.
+library;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app_providers.dart';
+import '../../data/data.dart';
+import '../shared/shared.dart';
+import 'habit_actions.dart';
+import 'habit_form_fields.dart';
+import 'habit_providers.dart';
+import 'habit_toast.dart';
+import 'habit_view.dart';
+
+/// Opens the habit form. With [habitId] it edits that habit, otherwise it
+/// creates a new one (the design's "New habit" / "Edit habit" sheet).
+Future<void> showHabitForm(BuildContext context, {String? habitId}) {
+  return showAuroraBottomSheet<void>(
+    context: context,
+    semanticLabel: habitId == null ? 'New habit' : 'Edit habit',
+    builder: (BuildContext sheetContext) => Consumer(
+      builder: (BuildContext context, WidgetRef ref, Widget? _) {
+        if (habitId == null) {
+          return const _HabitForm(editing: null);
+        }
+        final AsyncValue<List<HabitVm>> all = ref.watch(habitViewsProvider);
+        final List<HabitVm>? list = all.value;
+        HabitVm? vm;
+        if (list != null) {
+          for (final HabitVm v in list) {
+            if (v.id == habitId) {
+              vm = v;
+              break;
+            }
+          }
+        }
+        if (list == null) {
+          return const Padding(
+            padding: EdgeInsets.all(40),
+            child: Center(child: CircularProgressIndicator()),
+          );
+        }
+        if (vm == null) {
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('This habit is gone.'),
+          );
+        }
+        return _HabitForm(key: ValueKey<String>('edit-${vm.id}'), editing: vm);
+      },
+    ),
+  );
+}
+
+/// The form's tracking kinds, in the design's order.
+const List<({String id, String label})> _habitKinds =
+    <({String id, String label})>[
+      (id: 'check', label: 'Check off'),
+      (id: 'count', label: 'Count'),
+      (id: 'steps', label: 'Routine'),
+    ];
+
+class _HabitForm extends ConsumerStatefulWidget {
+  const _HabitForm({super.key, required this.editing});
+
+  /// The habit being edited, or null for a new one.
+  final HabitVm? editing;
+
+  @override
+  ConsumerState<_HabitForm> createState() => _HabitFormState();
+}
+
+class _HabitFormState extends ConsumerState<_HabitForm> {
+  late final TextEditingController _name;
+  late final List<TextEditingController> _steps;
+  late String _kind;
+  late int _goal;
+  late String _unit;
+  late Set<int> _days;
+  late int? _remind;
+
+  static const Set<int> _allDays = <int>{0, 1, 2, 3, 4, 5, 6};
+
+  @override
+  void initState() {
+    super.initState();
+    final HabitVm? vm = widget.editing;
+    _name = TextEditingController(text: vm?.name ?? '');
+    _kind = vm?.kind ?? 'check';
+    _goal = vm?.goal ?? habitUnits['glasses']![1];
+    _unit = vm?.unit ?? 'glasses';
+    _days = vm == null ? Set<int>.of(_allDays) : Set<int>.of(vm.weekdays);
+    _remind = vm?.habit.reminderMinutes;
+    final List<String> bodies = vm == null
+        ? const <String>[]
+        : vm.steps.map((HabitStep s) => s.body).toList();
+    _steps = <TextEditingController>[
+      for (final String body in bodies) TextEditingController(text: body),
+      if (bodies.isEmpty && _kind == 'steps') TextEditingController(),
+      if (bodies.isEmpty && _kind == 'steps') TextEditingController(),
+    ];
+    if (_kind != 'steps' && _steps.isEmpty) {
+      _steps.add(TextEditingController());
+      _steps.add(TextEditingController());
+    }
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    for (final TextEditingController c in _steps) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  int get _goalStep => habitUnits[_unit]?.first ?? 1;
+
+  String get _cta {
+    if (_name.text.trim().isEmpty) return 'Give it a name first';
+    if (_days.isEmpty) return 'Pick at least one day';
+    return widget.editing == null ? 'Add habit' : 'Save habit';
+  }
+
+  void _setKind(String kind) {
+    setState(() {
+      _kind = kind;
+      if (kind == 'steps' && _steps.isEmpty) {
+        _steps.add(TextEditingController());
+        _steps.add(TextEditingController());
+      }
+    });
+  }
+
+  void _goalDelta(int delta) {
+    setState(() {
+      _goal = (_goal + delta) < _goalStep ? _goalStep : _goal + delta;
+    });
+  }
+
+  void _unitPicked(String unit) {
+    setState(() {
+      _unit = unit;
+      _goal = habitUnits[unit]![1];
+    });
+  }
+
+  void _addStep() {
+    setState(() => _steps.add(TextEditingController()));
+  }
+
+  void _dropStep(int index) {
+    setState(() {
+      _steps.removeAt(index).dispose();
+    });
+  }
+
+  void _toggleDay(int day) {
+    setState(() {
+      if (!_days.remove(day)) _days.add(day);
+    });
+  }
+
+  void _stepReminder(int delta) {
+    setState(() {
+      _remind = ((_remind ?? 0) + delta + 1440) % 1440;
+    });
+  }
+
+  Future<void> _save() async {
+    final String name = _name.text.trim();
+    if (name.isEmpty || _days.isEmpty) return;
+    final List<String> steps = _kind == 'steps'
+        ? _steps
+              .map((TextEditingController c) => c.text.trim())
+              .where((String s) => s.isNotEmpty)
+              .toList()
+        : const <String>[];
+    // A routine with no steps left is a plain check-off, as the design does.
+    final String kind = _kind == 'steps' && steps.isEmpty ? 'check' : _kind;
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final HistoryRepository history = ref.read(historyRepositoryProvider);
+    final HabitActions actions = ref.read(habitActionsProvider);
+    final String zone = ref.read(appClockProvider).zoneName;
+    await trackedHabitWrite(
+      messenger: messenger,
+      history: history,
+      write: () async {
+        if (widget.editing == null) {
+          await actions.create(
+            name: name,
+            kind: kind,
+            weekdays: _days,
+            goal: kind == 'count' ? _goal : null,
+            unit: kind == 'count' ? _unit : null,
+            reminderMinutes: _remind,
+            steps: steps,
+          );
+        } else {
+          final Habit updated = habitWithChanges(
+            widget.editing!.habit,
+            name: name,
+            kind: kind,
+            weekdays: _days,
+            goal: kind == 'count' ? _goal : null,
+            unit: kind == 'count' ? _unit : null,
+            reminderMinutes: _remind,
+            zone: zone,
+          );
+          await actions.update(updated, steps: steps);
+        }
+      },
+      message: widget.editing == null ? '$name added' : '$name saved',
+      failureMessage: "Couldn't save the habit. Try again.",
+      after: () => Navigator.of(context).maybePop(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 16,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Expanded(
+              child: AuroraTextField(
+                controller: _name,
+                hintText: 'Name your habit',
+                semanticLabel: 'Habit name',
+                onChanged: (_) => setState(() {}),
+                style: theme.text.input24Semi,
+                filled: false,
+                borderRadius: 8,
+                minHeight: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+              ),
+            ),
+            const SizedBox(width: 12),
+            AuroraIconButton(
+              icon: Icon(Icons.close, size: 18, color: c.ink),
+              semanticLabel: 'Close',
+              onPressed: () => Navigator.of(context).maybePop(),
+              backgroundColor: c.soft,
+              foregroundColor: c.ink,
+              iconSize: 18,
+              visualSize: 44,
+            ),
+          ],
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: <Widget>[
+            Text(
+              'How you track it',
+              style: theme.text.body15.copyWith(color: c.mute),
+            ),
+            AuroraSegmentedOptions<String>(
+              options: _habitKinds
+                  .map(
+                    (({String id, String label}) k) =>
+                        AuroraSegmentedOption<String>(
+                          value: k.id,
+                          label: k.label,
+                        ),
+                  )
+                  .toList(),
+              selected: _kind,
+              onSelected: _setKind,
+              // All three kinds must show without sideways scrolling, so
+              // "Routine" is never cut off at 360 px.
+              wrap: true,
+            ),
+          ],
+        ),
+        if (_kind == 'count')
+          HabitGoalBlock(
+            goal: _goal,
+            unit: _unit,
+            step: _goalStep,
+            onGoalDelta: _goalDelta,
+            onUnit: _unitPicked,
+          ),
+        if (_kind == 'steps')
+          HabitStepsEditor(
+            steps: _steps,
+            onAddStep: _addStep,
+            onDropStep: _dropStep,
+          ),
+        HabitDaysPicker(selected: _days, onToggle: _toggleDay),
+        HabitReminderRow(
+          reminder: _remind,
+          onAddTime: () => setState(() => _remind = 8 * 60),
+          onStep: _stepReminder,
+        ),
+        AuroraPillButton(
+          label: _cta,
+          expanded: true,
+          minHeight: 56,
+          onPressed: _save,
+        ),
+      ],
+    );
+  }
+}
