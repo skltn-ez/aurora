@@ -231,6 +231,7 @@ ShellEnv buildShellEnv(
   void Function(String where, Object error)? onError,
   Duration calendarEvery = const Duration(minutes: 5),
   DeviceZone? deviceZone,
+  OwnServiceStore? ownServices,
 }) {
   final AppClock clock = data.ctx;
   final StreamController<void> zoneChanges = StreamController<void>.broadcast();
@@ -273,6 +274,7 @@ ShellEnv buildShellEnv(
     clock: clock,
     services: services,
     keys: store,
+    ownServices: ownServices,
     voice: SilentVoice(),
     assistant: assistant ?? QuietAssistant(),
     updates: port,

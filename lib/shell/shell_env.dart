@@ -19,6 +19,7 @@ import 'package:aurora/shell/ports/reminders_port.dart';
 import 'package:aurora/shell/ports/updates_port.dart';
 import 'package:aurora/shell/ports/voice_switch.dart';
 import 'package:aurora/shell/services.dart';
+import 'package:aurora/ui/photo/photo_reader_provider.dart';
 import 'package:aurora/ui/settings/keys_pane.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:aurora/ui/today/calendar_names.dart';
@@ -42,12 +43,14 @@ final class ShellEnv {
     StreamController<void>? zoneChanges,
     this.clients = const <http.Client>[],
     this.switchingVoice,
+    this.ownServices,
   }) : _zoneChanges = zoneChanges ?? StreamController<void>.broadcast();
 
   final AuroraDatabase db;
   final AppClock clock;
   final AuroraServices services;
   final KeyStore keys;
+  final OwnServiceStore? ownServices;
   final Voice voice;
   final Assistant assistant;
   final AuroraUpdatesPort updates;
@@ -155,6 +158,7 @@ final class ShellEnv {
       zoneChanges: zoneChanges,
       clients: <http.Client>[aiClient],
       switchingVoice: voice,
+      ownServices: vault.ownServices,
     );
   }
 }
@@ -242,6 +246,10 @@ Widget shellScope({required ShellEnv env, required Widget child}) =>
         assistantProvider.overrideWithValue(env.assistant),
         voiceProvider.overrideWithValue(env.voice),
         keyStoreProvider.overrideWithValue(env.keys),
+        if (env.ownServices != null)
+          savedOwnServicesProvider.overrideWithValue(
+            () async => env.ownServices!.list(),
+          ),
         updatesPortProvider.overrideWithValue(env.updates),
         remindersPortProvider.overrideWithValue(env.reminders),
         calendarsPortProvider.overrideWithValue(env.calendars),

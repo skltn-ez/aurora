@@ -19,11 +19,15 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support.dart';
 
-Future<ShellEnv> _mountTabs(WidgetTester tester, Env data) async {
+Future<ShellEnv> _mountTabs(
+  WidgetTester tester,
+  Env data, {
+  MemoryKeys? keys,
+}) async {
   await tester.runAsync(
     () => data.settings.setBool(ShellKeys.welcomeDone, true),
   );
-  final ShellEnv env = buildShellEnv(data);
+  final ShellEnv env = buildShellEnv(data, keys: keys);
   await tester.pumpWidget(
     AuroraBoot(opener: () async => env, router: buildAuroraRouter()),
   );
@@ -69,7 +73,13 @@ void main() {
     useTallPhone(tester);
     final Env data = shellEnvData();
     _teardown(tester, data);
-    await _mountTabs(tester, data);
+    // The camera opens the photo screen only when a saved service can read
+    // photos.
+    final MemoryKeys keys = MemoryKeys()..saved['claude'] = 'k3y4';
+    await tester.runAsync(
+      () => data.settings.setString('preferredAgent', 'claude'),
+    );
+    await _mountTabs(tester, data, keys: keys);
 
     final TodayPage page = tester.widget<TodayPage>(find.byType(TodayPage));
     await settle(tester);
@@ -89,7 +99,7 @@ void main() {
     await settle(tester);
 
     page.onOpenCamera!();
-    await settle(tester);
+    await flush(tester);
     expect(tester.takeException(), isNull, reason: "camera");
     expect(find.byType(PhotoPage), findsOneWidget);
     await tester.binding.handlePopRoute();

@@ -47,52 +47,57 @@ extension _ServiceAnswers on AssistantEngine {
             await _planner(currency).plan(result, fromService: true),
           );
         }
-        if (steps.isEmpty) steps.add(_offline(parsed));
+        if (steps.isEmpty) steps.add(await _offline(parsed));
         return steps;
       case RemoteCancelled():
         return null;
       case RemoteRefused():
-        return [_failedAnswer('The AI service would not answer that.', parsed)];
+        return [
+          await _failedAnswer('The AI service would not answer that.', parsed),
+        ];
       case RemoteUnavailable(:final reason, :final message):
         if (reason == RemoteUnavailableReason.noKey) {
+          if (_unknownFood(parsed)) return [await _offline(parsed)];
           return [
-            _unknownFood(parsed)
-                ? _offline(parsed)
-                : const SayStep(
-                    "I didn't understand that. $suggestionText Add an AI key "
-                    'in Settings to ask in your own words.',
-                    action: TextAction.openKeys,
-                  ),
+            const SayStep(
+              "I didn't understand that. $suggestionText Add an AI key "
+              'in Settings to ask in your own words.',
+              action: TextAction.openKeys,
+            ),
           ];
         }
-        return [_failedAnswer(message, parsed)];
+        return [await _failedAnswer(message, parsed)];
     }
   }
 
   /// A service failed: say so once, then give the built-in answer.
-  SayStep _failedAnswer(String message, LocalAgentResult parsed) {
+  Future<SayStep> _failedAnswer(String message, LocalAgentResult parsed) async {
     if (_unknownFood(parsed)) {
-      return SayStep(
-        '$message ${_offline(parsed).text}',
-        action: TextAction.openCamera,
-      );
+      final SayStep offline = await _offline(parsed);
+      return SayStep('$message ${offline.text}', action: TextAction.openCamera);
     }
     return SayStep('$message I used the built-in answers. $suggestionText');
   }
 
-  SayStep _offline(LocalAgentResult parsed) {
+  Future<SayStep> _offline(LocalAgentResult parsed) async {
     if (parsed is AddMeal && parsed.hasUnknownItems) {
-      final names = [
-        for (final i in parsed.items)
-          if (!i.isKnown) i.name,
-      ];
       return SayStep(
-        "I don't know the calories for ${names.join(', ')}. "
-        'Take a photo of it, or type the calories.',
+        await _canReadPhotos()
+            ? unknownFoodWithReader
+            : unknownFoodWithoutReader,
         action: TextAction.openCamera,
       );
     }
     return const SayStep(suggestionText);
+  }
+
+  /// Whether the service and settings chosen now can read a photo.
+  Future<bool> _canReadPhotos() async {
+    try {
+      return (await remote.order(null, true)).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
   }
 
   bool _unknownFood(LocalAgentResult r) => switch (r) {
@@ -110,6 +115,7 @@ extension _ServiceAnswers on AssistantEngine {
     calendar: calendar,
     answers: _answers,
     currency: currency,
+    hasPhotoReader: _canReadPhotos,
   );
 
   Future<LocalAgentContext> _localContext() async {

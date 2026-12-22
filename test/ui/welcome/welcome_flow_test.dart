@@ -55,8 +55,17 @@ void main() {
     await tester.pumpWidget(_app(env, WelcomeFlow(onDone: () async => done++)));
     await tester.pumpAndSettle();
 
-    // Step 0: the greeting.
+    // Step 0: the greeting and the design's words, without promising photo
+    // counting before a service can read photos.
     expect(find.text("Hi, I'm Aurora"), findsOneWidget);
+    expect(
+      find.text(
+        'Just tell me things. I keep your tasks, habits and spending, '
+        'count your calories, and point out what to change.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.textContaining('photo'), findsNothing);
     expect(find.text('Get started'), findsOneWidget);
 
     await tester.tap(find.text('Get started'));

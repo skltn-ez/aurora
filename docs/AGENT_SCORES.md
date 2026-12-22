@@ -38,6 +38,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 21 own AI and voice services | Antigravity, gemini-4-hydrogen-medium | logic | not finished | its usage ran out halfway | - |
 | 22 Dec | 21b own AI services, finished | OpenCode, tokenharbour deepseek-v4.1-flash | logic | mostly | all tests passed at once, one rule added in review | 19 min |
 | 22 Dec | 21c own voice services | Haiku | logic | mostly | a key could go to a changed address, fixed in review | 8 min |
+| 22 Dec | 27 photo reading in every screen | OpenCode, tokenharbour deepseek-v4.1-flash | integration | yes | nothing in review, all tests passed at once | - |
+| 22 Dec | 28 picking the right heard word | OpenCode, tokenharbour deepseek-v4.1-flash | logic | no | word list far too broad, it changed correct sentences ("mail the doctor"); fixed in review. Its free usage ran out near the end | - |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

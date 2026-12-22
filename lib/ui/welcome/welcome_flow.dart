@@ -252,7 +252,7 @@ class _WelcomeFlowState extends ConsumerState<WelcomeFlow> {
         const SizedBox(height: 12),
         Text(
           'Just tell me things. I keep your tasks, habits and spending, '
-          'count calories from a photo, and point out what to change.',
+          'count your calories, and point out what to change.',
           textAlign: TextAlign.center,
           style: auroraSans(fontSize: 18, height: 1.35, color: c.mid),
         ),

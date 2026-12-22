@@ -51,6 +51,18 @@ const String suggestionText =
     'Try "remind me to ...", "I had ...", "spent ... on ...", '
     '"every day ..." or "remember that ...".';
 
+/// The answer for a food Aurora has no calories for when a service can read
+/// photos.
+const String unknownFoodWithReader =
+    "I don't know that one yet. Tap the camera and show me the plate, and "
+    "I'll count it.";
+
+/// The answer for a food Aurora has no calories for when nobody can read
+/// photos yet.
+const String unknownFoodWithoutReader =
+    "I don't know that one yet. With an AI key, added in Settings, I can "
+    'work it out.';
+
 class Planner {
   Planner({
     required this.db,
@@ -61,6 +73,7 @@ class Planner {
     required this.calendar,
     required this.answers,
     required this.currency,
+    this.hasPhotoReader,
   });
 
   final AuroraDatabase db;
@@ -71,6 +84,9 @@ class Planner {
   final CalendarRepository calendar;
   final Answers answers;
   final String currency;
+
+  /// Whether a photo can be read right now. Null means no photo reader.
+  final Future<bool> Function()? hasPhotoReader;
 
   String get _today => ctx.today();
 
@@ -179,7 +195,7 @@ class Planner {
           ),
         );
       case AddMeal():
-        out.add(_meal(r, fromService));
+        out.add(await _meal(r, fromService));
       case AddSpending():
         out.add(await _money(r, fromService));
       case AddIncome():
@@ -227,15 +243,23 @@ class Planner {
     }
   }
 
-  Step _meal(AddMeal r, bool fromService) {
+  Future<Step> _meal(AddMeal r, bool fromService) async {
     final unknown = [
       for (final i in r.items)
         if (!i.isKnown) i.name,
     ];
     if (unknown.isNotEmpty) {
+      bool reader = false;
+      final Future<bool> Function()? lookup = hasPhotoReader;
+      if (lookup != null) {
+        try {
+          reader = await lookup();
+        } catch (_) {
+          reader = false;
+        }
+      }
       return SayStep(
-        "I don't know the calories for ${unknown.join(', ')}. "
-        'Take a photo of it, or type the calories.',
+        reader ? unknownFoodWithReader : unknownFoodWithoutReader,
         action: TextAction.openCamera,
       );
     }

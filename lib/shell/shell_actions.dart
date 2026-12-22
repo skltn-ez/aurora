@@ -10,9 +10,12 @@ import 'package:aurora/data/data.dart';
 import 'package:aurora/shell/shell_tab.dart';
 import 'package:aurora/ui/food/meal_sheet.dart';
 import 'package:aurora/ui/habits/habit_sheet.dart';
+import 'package:aurora/ui/money/add_money_sheet.dart';
 import 'package:aurora/ui/money/transaction_sheet.dart';
-import 'package:aurora/ui/settings/settings_services.dart';
+import 'package:aurora/ui/photo/no_photo_reader_sheet.dart';
+import 'package:aurora/ui/photo/photo_reader_provider.dart';
 import 'package:aurora/ui/photo/receipt_sheet.dart';
+import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:aurora/ui/today/task_sheet.dart';
 import 'package:aurora/ui/today/today_toast.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,7 +39,18 @@ class ShellActions {
   void openTalk({bool listen = false}) =>
       context.push(listen ? '/talk?listen=1' : '/talk');
 
-  void openPhoto() => context.push('/photo');
+  Future<void> openPhoto() => openPhotoEntry(
+    context,
+    ref,
+    from: NoPhotoReaderFrom.food,
+    proceed: () => context.push('/photo'),
+    onAddKey: () => openSettings(pane: 'keys'),
+    onOther: () {
+      // From Talk, "Say what you ate" just closes the sheet: the composer is
+      // already there. From a tab it opens Talk.
+      if (GoRouterState.of(context).uri.path != '/talk') openTalk();
+    },
+  );
 
   void openAgenda() => context.push('/agenda');
 
@@ -77,8 +91,15 @@ class ShellActions {
   }
 
   /// The receipt scanner, with its key shortcut to Settings.
-  Future<void> scanReceipt() =>
-      showReceiptSheet(context, onOpenKeys: () => openSettings(pane: 'keys'));
+  Future<void> scanReceipt() => openPhotoEntry(
+    context,
+    ref,
+    from: NoPhotoReaderFrom.money,
+    proceed: () =>
+        showReceiptSheet(context, onOpenKeys: () => openSettings(pane: 'keys')),
+    onAddKey: () => openSettings(pane: 'keys'),
+    onOther: () => showAddMoneySheet(context),
+  );
 
   /// "Yes" on a suggestion: applies it through the check-in rules, with Undo.
   Future<void> acceptSuggestion(Suggestion suggestion) async {
