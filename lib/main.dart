@@ -1,8 +1,10 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
+import 'shell/boot.dart';
 
+/// Starts Aurora. The first frame is a blank themed screen; the database,
+/// the clock and every port are set up behind it, then the app appears.
 void main() {
-  runApp(const ProviderScope(child: AuroraApp()));
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const AuroraBoot());
 }

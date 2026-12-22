@@ -1,38 +1,30 @@
-import 'package:aurora/app.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:aurora/router.dart';
+import 'package:aurora/shell/boot.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'shell/support.dart';
+
 void main() {
-  Future<void> pumpApp(WidgetTester tester, Brightness brightness) async {
-    tester.platformDispatcher.platformBrightnessTestValue = brightness;
-    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
-
-    await tester.pumpWidget(const ProviderScope(child: AuroraApp()));
-    await tester.pumpAndSettle();
-  }
-
-  testWidgets('starts in light mode without errors', (
+  testWidgets('the app starts on the Welcome flow without errors', (
     WidgetTester tester,
   ) async {
-    await pumpApp(tester, Brightness.light);
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(() => data.close());
+    });
+
+    await tester.pumpWidget(
+      AuroraBoot(
+        opener: () async => buildShellEnv(data),
+        router: buildAuroraRouter(),
+      ),
+    );
+    await settle(tester);
 
     expect(tester.takeException(), isNull);
-    expect(find.text('Aurora'), findsOneWidget);
-
-    final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, AuroraApp.lightGround);
-  });
-
-  testWidgets('starts in dark mode without errors', (
-    WidgetTester tester,
-  ) async {
-    await pumpApp(tester, Brightness.dark);
-
-    expect(tester.takeException(), isNull);
-    expect(find.text('Aurora'), findsOneWidget);
-
-    final Scaffold scaffold = tester.widget<Scaffold>(find.byType(Scaffold));
-    expect(scaffold.backgroundColor, AuroraApp.darkGround);
+    expect(find.text('Get started'), findsOneWidget);
   });
 }

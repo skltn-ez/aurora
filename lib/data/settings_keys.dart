@@ -53,6 +53,9 @@ abstract final class SettingKeys {
   static const updateAutoCheck = 'updateAutoCheck';
   static const updateWifiOnly = 'updateWifiOnly';
 
+  /// What the user asked Aurora to call them (Welcome and Settings share it).
+  static const userName = 'userName';
+
   /// The device's IANA zone, kept so wall times resolve after travel.
   static const timeZone = 'timeZone';
 }

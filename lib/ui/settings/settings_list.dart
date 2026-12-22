@@ -12,7 +12,7 @@ import '../shared/shared.dart';
 import 'settings_values.dart';
 
 /// The settings key holding the name the user asked to be called.
-const String kUserNameSetting = 'userName';
+const String kUserNameSetting = SettingKeys.userName;
 
 /// One row of the settings list: title, "now" subtitle, chevron.
 class SettingsPaneRow extends StatelessWidget {

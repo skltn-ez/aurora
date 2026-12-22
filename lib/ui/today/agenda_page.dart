@@ -106,9 +106,11 @@ class AgendaPage extends ConsumerWidget {
             onPressed: onBack ?? () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(width: 12),
-          Text(
-            "What's next",
-            style: theme.text.script34.copyWith(color: c.ink),
+          Expanded(
+            child: Text(
+              "What's next",
+              style: theme.text.script34.copyWith(color: c.ink),
+            ),
           ),
         ],
       ),

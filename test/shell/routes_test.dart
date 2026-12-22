@@ -1,0 +1,153 @@
+import 'package:aurora/ui/insights/insights_page.dart';
+import 'package:aurora/router.dart';
+import 'package:aurora/shell/boot.dart';
+import 'package:aurora/shell/shell_env.dart';
+import 'package:aurora/shell/shell_keys.dart';
+import 'package:aurora/shell/shell_screen.dart';
+import 'package:aurora/shell/shell_tab.dart';
+import 'package:aurora/ui/insights/analytics_pane.dart';
+import 'package:aurora/ui/habits/habits_page.dart';
+import 'package:aurora/ui/photo/photo_page.dart';
+import 'package:aurora/ui/settings/settings_page.dart';
+import 'package:aurora/ui/talk/talk_page.dart';
+import 'package:aurora/ui/today/agenda_page.dart';
+import 'package:aurora/ui/today/today_page.dart';
+import 'package:aurora/ui/shared/shared.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'support.dart';
+
+Future<ShellEnv> _mountTabs(WidgetTester tester, Env data) async {
+  await tester.runAsync(
+    () => data.settings.setBool(ShellKeys.welcomeDone, true),
+  );
+  final ShellEnv env = buildShellEnv(data);
+  await tester.pumpWidget(
+    AuroraBoot(opener: () async => env, router: buildAuroraRouter()),
+  );
+  await settle(tester);
+  return env;
+}
+
+void _teardown(WidgetTester tester, Env data) {
+  addTearDown(() async {
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => data.close());
+  });
+}
+
+int _tab(WidgetTester tester) =>
+    ProviderScope.containerOf(tester.element(find.byType(ShellScreen)))
+        .read(shellTabProvider);
+
+void main() {
+  testWidgets('Talk opens over the tabs, without the dock, and back returns', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+
+    tester.widget<TodayPage>(find.byType(TodayPage)).onOpenTalk!();
+    await settle(tester);
+    expect(find.byType(TalkPage), findsOneWidget);
+    expect(find.byType(AuroraDock), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(TalkPage), findsNothing);
+    expect(find.byType(AuroraDock), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('every callback of the Today page leads somewhere real', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+
+    final TodayPage page = tester.widget<TodayPage>(find.byType(TodayPage));
+    await settle(tester);
+
+    page.onOpenHabits!();
+    await settle(tester);
+    expect(tester.takeException(), isNull, reason: "habits");
+    expect(find.byType(HabitsPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    page.onOpenSettings!();
+    await settle(tester);
+    expect(tester.takeException(), isNull, reason: "settings");
+    expect(find.byType(SettingsPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    page.onOpenCamera!();
+    await settle(tester);
+    expect(tester.takeException(), isNull, reason: "camera");
+    expect(find.byType(PhotoPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+
+    page.onOpenFood!();
+    await settle(tester);
+    expect(tester.takeException(), isNull, reason: "food");
+    expect(_tab(tester), ShellTabIndex.food);
+
+    page.onOpenMoney!();
+    await settle(tester);
+    expect(_tab(tester), ShellTabIndex.money);
+    expect(tester.takeException(), isNull, reason: "money");
+    page.onOpenAgenda!();
+    await settle(tester);
+    expect(tester.takeException(), isNull, reason: "agenda");
+    expect(find.byType(AgendaPage), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Calendars opens Settings at the Calendar pane', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+
+    tester.widget<TodayPage>(find.byType(TodayPage)).onOpenCalendars!();
+    await settle(tester);
+    expect(find.byType(SettingsPage), findsOneWidget);
+    expect(find.text('Calendar'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Insights opens Analytics and Analytics goes back', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+
+    await tester.tap(find.text('Insights').first);
+    await settle(tester);
+    expect(_tab(tester), ShellTabIndex.insights);
+
+    tester.widget<InsightsPage>(find.byType(InsightsPage)).onOpenAnalytics!();
+    await settle(tester);
+    expect(find.byType(AnalyticsPane), findsOneWidget);
+    expect(find.byType(AuroraDock), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(AnalyticsPane), findsNothing);
+    expect(_tab(tester), ShellTabIndex.insights);
+    expect(tester.takeException(), isNull);
+  });
+}
