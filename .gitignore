@@ -12,3 +12,6 @@ android/key.properties
 .env*
 .agent-runs/
 .devin/config.local.json
+
+# Test APKs built on this PC
+/test-builds/
