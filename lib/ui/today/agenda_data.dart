@@ -9,8 +9,6 @@ import 'package:aurora/data/data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'calendar_names.dart';
-
 /// The current `yyyy-MM-dd` day. Emits right away, again at each local
 /// midnight, and whenever the app returns to the foreground, so providers
 /// and pages that read `today()` once do not go stale while the app stays
@@ -125,6 +123,11 @@ final openSuggestionsProvider = StreamProvider.autoDispose<List<Suggestion>>(
 /// Unsettled bills, for the pay-instead-of-done task rule.
 final openBillsProvider = StreamProvider.autoDispose<List<Bill>>(
   (ref) => ref.watch(moneyRepositoryProvider).watchBills(unsettledOnly: true),
+);
+
+/// Every bill, paid ones included, so a paid bill still reads as a bill.
+final allBillsProvider = StreamProvider.autoDispose<List<Bill>>(
+  (ref) => ref.watch(moneyRepositoryProvider).watchBills(),
 );
 
 /// Today's nutrition totals.
@@ -444,32 +447,6 @@ String sourceLabel(String? source) {
   if (s.contains('outlook') || s.contains('microsoft')) return 'Outlook';
   if (s.contains('phone') || s.contains('device')) return 'Phone calendar';
   return source[0].toUpperCase() + source.substring(1);
-}
-
-/// The `from` line under an agenda row. An event names the calendars it came
-/// from. A task says "also in" its calendar only while writing is on, the
-/// sync is "both ways" and a home calendar is set.
-String agendaFrom(
-  AgendaItem item, {
-  required Map<String, Setting> settings,
-  Map<String, String> names = const <String, String>{},
-  bool writesOn = false,
-}) {
-  if (item.isEvent) {
-    final ids = item.sourceCalendarIds.isNotEmpty
-        ? item.sourceCalendarIds
-        : <String>[item.sourceAccount ?? ''];
-    return calendarNamesText(ids, names);
-  }
-  final sync = SettingsRepository.stringOf(
-    settings,
-    SettingKeys.calendarSyncWay,
-  );
-  final home = SettingsRepository.stringOf(settings, SettingKeys.calendarHome);
-  if (writesOn && sync == 'both' && home != null && home.isNotEmpty) {
-    return 'Task, also in ${calendarNameOf(home, names)}';
-  }
-  return 'Task';
 }
 
 /// Does this suggestion's category toggle allow it on Today?

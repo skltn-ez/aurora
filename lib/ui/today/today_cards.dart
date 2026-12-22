@@ -2,10 +2,13 @@
 /// (Today and Coming up share it) and the habits slot.
 library;
 
+import 'package:aurora/app_providers.dart';
 import 'package:aurora/data/data.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
+import 'plan_rows.dart';
 import 'agenda_data.dart';
 import 'event_sheet.dart';
 import 'task_rows.dart';
@@ -193,7 +196,7 @@ void openDefault(BuildContext context, AgendaItem item) {
 
 /// The Today or Coming up card: a titled list of task occurrences. With
 /// [showDay] the trailing label leads with the day; otherwise just the time.
-class TaskListCard extends StatelessWidget {
+class TaskListCard extends ConsumerWidget {
   const TaskListCard({
     super.key,
     required this.title,
@@ -219,9 +222,25 @@ class TaskListCard extends StatelessWidget {
   final VoidCallback? onAdd;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final AppClock clock = ref.watch(appClockProvider);
+    final Map<String, Setting> settings =
+        ref.watch(settingsProvider).value ?? const <String, Setting>{};
+    final String zone = defaultZone(settings, clock);
+    final String todayKey = today ?? clock.today();
+    final List<Bill> bills =
+        ref.watch(allBillsProvider).value ?? const <Bill>[];
+    final String currency = ref.watch(currencyProvider);
+    // A task turns late while the page is open.
+    ref.watch(nowTickProvider);
+    final List<TaskOccurrence> sorted = lateFirst(
+      items,
+      clock: clock,
+      zone: zone,
+      today: todayKey,
+    );
     return AuroraCard(
       padding: const EdgeInsets.fromLTRB(20, 10, 12, 10),
       child: Column(
@@ -234,19 +253,9 @@ class TaskListCard extends StatelessWidget {
               style: theme.text.title18.copyWith(color: c.ink),
             ),
           ),
-          if (items.isNotEmpty)
-            for (final TaskOccurrence o in items)
-              TaskRow(
-                title: o.task.title,
-                done: o.done,
-                repeats: o.repeats,
-                trailing: _trailing(o),
-                checkLabel:
-                    '${o.done ? 'Mark as not done' : 'Mark as done'}: ${o.task.title}',
-                onToggle: () => onToggle(o),
-                onOpen: () =>
-                    showTaskSheet(context, taskId: o.task.id, day: o.day),
-              )
+          if (sorted.isNotEmpty)
+            for (final TaskOccurrence o in sorted)
+              _row(context, o, todayKey, zone, clock, bills, currency)
           else if (emptyText != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -275,12 +284,49 @@ class TaskListCard extends StatelessWidget {
     );
   }
 
-  String _trailing(TaskOccurrence o) {
+  Widget _row(
+    BuildContext context,
+    TaskOccurrence o,
+    String todayKey,
+    String zone,
+    AppClock clock,
+    List<Bill> bills,
+    String currency,
+  ) {
+    final Bill? bill = billForTask(bills, o.task.id);
+    final bool isBill = bill != null;
+    final bool late = taskIsLate(o, clock: clock, zone: zone, today: todayKey);
+    final String? sub = isBill
+        ? billSub(bill, done: o.done, currency: currency)
+        : null;
+    final String label = o.done
+        ? 'Mark as not done: ${o.task.title}'
+        : isBill
+        ? 'Mark as paid: ${o.task.title}'
+        : 'Mark as done: ${o.task.title}';
+    return TaskRow(
+      title: o.task.title,
+      done: o.done,
+      repeats: o.repeats,
+      trailing: _trailing(o, todayKey),
+      checkLabel: label,
+      onToggle: () => onToggle(o),
+      onOpen: () => showTaskSheet(context, taskId: o.task.id, day: o.day),
+      isBill: isBill,
+      late: late,
+      sub: sub,
+    );
+  }
+
+  String _trailing(TaskOccurrence o, String todayKey) {
     final String time = o.timeMinutes == null ? '' : clockText(o.timeMinutes!);
     final bool withDay = showDay || (showDayFor?.call(o) ?? false);
-    if (!withDay || today == null) return time;
-    final String day = dayLabel(o.day, today: today!);
-    return time.isEmpty ? day : '$day, $time';
+    if (withDay) {
+      final String day = dayLabel(o.day, today: todayKey);
+      return time.isEmpty ? day : '$day, $time';
+    }
+    if (time.isEmpty && o.day == todayKey) return 'Any time';
+    return time;
   }
 }
 

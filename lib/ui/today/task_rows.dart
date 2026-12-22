@@ -4,6 +4,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
+import 'kind_mark.dart';
 
 /// The 26 px checkbox from the design, with the tick drawing itself in.
 class TaskCheckbox extends StatelessWidget {
@@ -20,98 +21,11 @@ class TaskCheckbox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AuroraTheme theme = AuroraTheme.of(context);
-    final AuroraColors c = theme.colors;
-    return AuroraPressable(
-      onTap: onTap,
-      semanticLabel: semanticLabel,
-      toggled: onTap == null ? null : done,
-      child: SizedBox(
-        width: 48,
-        height: 48,
-        child: Center(
-          child: TweenAnimationBuilder<double>(
-            tween: Tween<double>(begin: 18, end: done ? 0 : 18),
-            duration: AuroraMotion.maybe(context, AuroraMotion.tick),
-            builder: (context, offset, _) => CustomPaint(
-              size: const Size(26, 26),
-              painter: _CheckPainter(
-                done: done,
-                tickOffset: offset,
-                fill: c.actionBlue,
-                edge: done ? c.actionBlue : c.boxEdge,
-                tick: c.white,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+    return TaskKindMark(done: done, semanticLabel: semanticLabel, onTap: onTap);
   }
 }
 
-class _CheckPainter extends CustomPainter {
-  const _CheckPainter({
-    required this.done,
-    required this.tickOffset,
-    required this.fill,
-    required this.edge,
-    required this.tick,
-  });
-
-  final bool done;
-  final double tickOffset;
-  final Color fill;
-  final Color edge;
-  final Color tick;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final Rect box = Rect.fromLTWH(1.5, 1.5, 23, 23);
-    final RRect rrect = RRect.fromRectAndRadius(box, const Radius.circular(8));
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = done ? fill : Colors.transparent
-        ..style = PaintingStyle.fill,
-    );
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..color = edge
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2,
-    );
-    if (!done || tickOffset >= 18) return;
-    final Path path = Path()
-      ..moveTo(7.5, 13.5)
-      ..lineTo(11.5, 17.5)
-      ..lineTo(19, 9);
-    final metric = path.computeMetrics().first;
-    final double length = metric.length;
-    final Path partial = metric.extractPath(0, length * (1 - tickOffset / 18));
-    canvas.drawPath(
-      partial,
-      Paint()
-        ..color = tick
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.6
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _CheckPainter old) =>
-      old.done != done ||
-      old.tickOffset != tickOffset ||
-      old.fill != fill ||
-      old.edge != edge ||
-      old.tick != tick;
-}
-
-/// One Today / Coming up row: checkbox, title with optional repeat glyph,
-/// and the time or day label on the right.
+/// One Today / Coming up row: kind mark, title, and trailing time/day label.
 class TaskRow extends StatelessWidget {
   const TaskRow({
     super.key,
@@ -122,6 +36,9 @@ class TaskRow extends StatelessWidget {
     required this.checkLabel,
     required this.onToggle,
     required this.onOpen,
+    this.isBill = false,
+    this.late = false,
+    this.sub,
   });
 
   final String title;
@@ -131,22 +48,34 @@ class TaskRow extends StatelessWidget {
   final String checkLabel;
   final VoidCallback onToggle;
   final VoidCallback onOpen;
+  final bool isBill;
+  final bool late;
+  final String? sub;
 
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final String subText = sub ?? '';
+    final bool showSub = late || subText.isNotEmpty || repeats;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 50),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Transform.translate(
             offset: const Offset(-9, 0),
-            child: TaskCheckbox(
-              done: done,
-              semanticLabel: checkLabel,
-              onTap: onToggle,
-            ),
+            child: isBill
+                ? BillKindMark(
+                    done: done,
+                    semanticLabel: checkLabel,
+                    onTap: onToggle,
+                  )
+                : TaskKindMark(
+                    done: done,
+                    semanticLabel: checkLabel,
+                    onTap: onToggle,
+                  ),
           ),
           Expanded(
             child: AuroraPressable(
@@ -154,47 +83,92 @@ class TaskRow extends StatelessWidget {
               semanticLabel: title,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    // The title gets the room; the day and time take only
-                    // what they need, wrapping onto a second line past half
-                    // the row instead of squeezing the title.
-                    final double trailingCap = constraints.maxWidth * 0.5;
-                    return Row(
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: theme.text.body16.copyWith(
-                              color: done ? c.mute2 : c.ink,
-                              decoration: done
-                                  ? TextDecoration.lineThrough
-                                  : TextDecoration.none,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final double trailingCap = constraints.maxWidth * 0.5;
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  title,
+                                  style: theme.text.body16.copyWith(
+                                    color: done ? c.mute2 : c.ink,
+                                    decoration: done
+                                        ? TextDecoration.lineThrough
+                                        : TextDecoration.none,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                if (showSub)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Wrap(
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 6,
+                                      runSpacing: 2,
+                                      children: <Widget>[
+                                        if (late && !done)
+                                          Text(
+                                            'Late',
+                                            style: theme.text.body15.copyWith(
+                                              color: c.red,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        if (subText.isNotEmpty)
+                                          Text(
+                                            subText,
+                                            style: theme.text.body15.copyWith(
+                                              color: c.mute,
+                                            ),
+                                          ),
+                                        if (repeats)
+                                          Semantics(
+                                            label: 'Repeats',
+                                            child: Icon(
+                                              Icons.sync,
+                                              size: 16,
+                                              color: c.mute2,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                        ),
-                        if (repeats) ...<Widget>[
-                          const SizedBox(width: 12),
-                          Semantics(
-                            label: 'Repeats',
-                            child: Icon(Icons.sync, size: 17, color: c.mute2),
-                          ),
+                          if (trailing.isNotEmpty) ...<Widget>[
+                            const SizedBox(width: 12),
+                            ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: trailingCap,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.only(
+                                  right: 8,
+                                  top: 1,
+                                ),
+                                child: Text(
+                                  trailing,
+                                  textAlign: TextAlign.right,
+                                  style: theme.text.body15.copyWith(
+                                    color: c.mute2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
-                        const SizedBox(width: 12),
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: trailingCap),
-                          child: Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: Text(
-                              trailing,
-                              textAlign: TextAlign.right,
-                              style: theme.text.body15.copyWith(color: c.mute2),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

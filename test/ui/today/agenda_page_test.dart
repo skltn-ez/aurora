@@ -69,61 +69,62 @@ void main() {
     expect(connect, 1);
   });
 
-  testWidgets('groups timed tasks and events by day, skips untimed', (
-    WidgetTester tester,
-  ) async {
-    final Env env = await _pump(tester, AgendaPage(onSyncNow: () {}));
-    await env.tasks.createTask(
-      title: 'Call mum',
-      day: '2025-12-22',
-      timeMinutes: 10 * 60,
-      who: 'user',
-    );
-    await env.tasks.createTask(
-      title: 'Water plants',
-      day: '2025-12-22',
-      who: 'user',
-    );
-    await env.tasks.createTask(
-      title: 'Early bird',
-      day: '2025-12-22',
-      timeMinutes: 7 * 60,
-      who: 'user',
-    );
-    await env.calendar.upsertEvent(
-      title: 'Dentist',
-      day: '2025-12-23',
-      startMinutes: 9 * 60,
-      endMinutes: 9 * 60 + 30,
-      source: 'google',
-      who: 'user',
-    );
-    await env.calendar.upsertEvent(
-      title: 'Holiday',
-      day: '2025-12-24',
-      allDay: true,
-      source: 'google',
-      who: 'user',
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'groups by day, shows a task of today without a time as Any time',
+    (WidgetTester tester) async {
+      final Env env = await _pump(tester, AgendaPage(onSyncNow: () {}));
+      await env.tasks.createTask(
+        title: 'Call mum',
+        day: '2025-12-22',
+        timeMinutes: 10 * 60,
+        who: 'user',
+      );
+      await env.tasks.createTask(
+        title: 'Water plants',
+        day: '2025-12-22',
+        who: 'user',
+      );
+      await env.tasks.createTask(
+        title: 'Early bird',
+        day: '2025-12-22',
+        timeMinutes: 7 * 60,
+        who: 'user',
+      );
+      await env.calendar.upsertEvent(
+        title: 'Dentist',
+        day: '2025-12-23',
+        startMinutes: 9 * 60,
+        endMinutes: 9 * 60 + 30,
+        source: 'google',
+        who: 'user',
+      );
+      await env.calendar.upsertEvent(
+        title: 'Holiday',
+        day: '2025-12-24',
+        allDay: true,
+        source: 'google',
+        who: 'user',
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Today'), findsOneWidget);
-    expect(find.text('Tomorrow'), findsOneWidget);
-    expect(find.text('Early bird'), findsOneWidget);
-    expect(find.text('Call mum'), findsOneWidget);
-    expect(find.text('Dentist'), findsOneWidget);
-    // Untimed tasks and all-day events stay off the timed agenda.
-    expect(find.text('Water plants'), findsNothing);
-    expect(find.text('Holiday'), findsNothing);
-    expect(find.text('7:00 am'), findsOneWidget);
-    expect(find.text('10:00 am'), findsOneWidget);
-    expect(find.text('9:00 am'), findsOneWidget);
-    expect(find.text('Task'), findsWidgets);
-    expect(find.text('Google Calendar'), findsOneWidget);
-    // A connected source flips the bottom bar to the sync state.
-    expect(find.text('Events up to date'), findsOneWidget);
-    expect(find.text('Sync now'), findsOneWidget);
-  });
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Tomorrow'), findsOneWidget);
+      expect(find.text('Early bird'), findsOneWidget);
+      expect(find.text('Call mum'), findsOneWidget);
+      expect(find.text('Dentist'), findsOneWidget);
+      // All-day events stay off the list.
+      expect(find.text('Water plants'), findsOneWidget);
+      expect(find.text('Any time'), findsOneWidget);
+      expect(find.text('Holiday'), findsNothing);
+      expect(find.text('7:00 am'), findsOneWidget);
+      expect(find.text('10:00 am'), findsOneWidget);
+      expect(find.text('9:00 am'), findsOneWidget);
+      expect(find.text('Until 9:30 am, Google Calendar'), findsOneWidget);
+      // A connected source flips the bottom bar to the sync state.
+      expect(find.text('Events up to date'), findsOneWidget);
+      expect(find.text('Sync now'), findsOneWidget);
+    },
+  );
 
   testWidgets('groups overdue one-offs and repeating tasks by day', (
     WidgetTester tester,

@@ -24,10 +24,11 @@ void openAgendaItem(BuildContext context, AgendaItem item) {
   }
 }
 
-/// The first open bill linked to [taskId], if any.
+/// The first open bill linked to [taskId], if any. Reads the list that both
+/// Today and "What's next" keep loaded for their rows.
 Bill? openBillForTask(WidgetRef ref, String taskId) {
-  for (final Bill b in ref.read(openBillsProvider).value ?? const <Bill>[]) {
-    if (b.taskId == taskId) return b;
+  for (final Bill b in ref.read(allBillsProvider).value ?? const <Bill>[]) {
+    if (b.taskId == taskId && !b.settled) return b;
   }
   return null;
 }
