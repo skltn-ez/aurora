@@ -21,11 +21,11 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 08 reminders, 14 updates | Devin, swe-2-flash-medium | Android | no | one short round of fixes for both | 13 min each |
 | 22 Dec | 05 Today and Agenda | Devin, swe-2-flash-medium | UI | no | one round of fixes | 30 min |
 | 22 Dec | 07 Food and Money | Devin, swe-2-flash-medium | UI | no | one round of fixes | 26 min |
-| 22 Dec | 06 Habits, 12 Settings and Insights | Devin, swe-2-flash-medium | UI | no | fixes stopped by the daily limit, finished by Haiku | 20 to 40 min |
+| 22 Dec | 06 Habits, 12 Settings and Insights | Devin, swe-2-flash-medium | UI | no | one round of fixes, finished by Haiku | 20 to 40 min |
 | 22 Dec | 11 calendar sync | Devin, swe-2-flash-medium | Android | no | serious: could delete a whole repeating event | 18 min |
-| 22 Dec | 06c, 10d, 10e, 12e, 12f | OpenCode, four free models | mixed | not finished | free limit reached after 5 minutes, no fair result | 5 min |
+| 22 Dec | 06c, 10d, 10e, 12e, 12f | OpenCode, four free models | mixed | not finished | stopped early, no fair result | 5 min |
 | 22 Dec | 11c calendar safety | Haiku | Android | mostly | one Android rule wrong, fixed in review | 21 min |
-| 22 Dec | 11d calendar choice | Haiku | UI, Android | tests pass | code review still open, not run on a phone | 27 min |
+| 22 Dec | 11d calendar choice | Haiku | UI, Android | yes | nothing in review, not run on a phone yet | 27 min |
 | 22 Dec | 10a assistant engine | Haiku | logic | no | refused password kept in chat, lost a reminder time | 29 + 14 min |
 | 22 Dec | 10d Talk and Photo | Haiku | UI | mostly | three small display flaws | 19 min |
 | 22 Dec | 04e everyday and Nepali sentences | Haiku | logic | no | about 15 of 50 new sentences wrong, good after round three | 13 + 7 + 4 min |
