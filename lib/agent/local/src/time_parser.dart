@@ -43,8 +43,10 @@ class _ClockMatch {
 }
 
 final RegExp _relativePattern = RegExp(
-  r'\bin\s+(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+'
-  r'(minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\b',
+  r'\bin\s+(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s*'
+  r'(minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\b'
+  // "in 3 days time", but not "in 3 days time to ...".
+  r"(?:'?\s+time(?=\s*(?:[.!,]|at\b|$)))?",
   caseSensitive: false,
 );
 

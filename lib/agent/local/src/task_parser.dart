@@ -500,6 +500,15 @@ LocalAgentResult? parseTask(
     if (leadBefore != null) leadBefore.span,
   ];
 
+  // "assignment in today", "assignment by today": the small word belongs to
+  // the time, so it leaves the title too.
+  if (when != null) {
+    for (final AgentSpan span in when.covered) {
+      final AgentSpan? word = _wordBeforeWhen(trimmed, span);
+      if (word != null) ranges.add(word);
+    }
+  }
+
   // Clock-shaped text that is not a real time ("at 25:00") must not end up
   // in the title either.
   for (final RegExpMatch match in RegExp(
@@ -617,6 +626,28 @@ LocalAgentResult? parseTask(
     repeat: repeat?.repeat ?? const TaskRepeat.never(),
     spans: AgentSpans(title: titleSpan, time: when?.spans ?? repeat?.span),
   );
+}
+
+final RegExp _smallWordPattern = RegExp(
+  r'\s(in|by|until|till|before)\s+$',
+  caseSensitive: false,
+);
+
+/// Verbs that need their "in" or "by": "hand it in today", "drop by at 5".
+final RegExp _needsSmallWordPattern = RegExp(
+  r'\b(?:hand|turn|check|log|sign|clock|fill|drop|plug|bring|move|tuck|let|'
+  r'break|come|go|get|put|stop|swing|pop|pass|dial|join|jump|send|call|'
+  r'phone|tune|chip|settle|stay|sleep|eat|dine)(?:ing)?\b',
+  caseSensitive: false,
+);
+
+/// The "in" or "by" left hanging right before the time words at [when], or
+/// null when it is part of the task.
+AgentSpan? _wordBeforeWhen(String text, AgentSpan when) {
+  final String head = text.substring(0, when.start);
+  final RegExpMatch? word = _smallWordPattern.firstMatch('$head ');
+  if (word == null || _needsSmallWordPattern.hasMatch(head)) return null;
+  return AgentSpan(word.start, when.start);
 }
 
 /// A reminder command after a title: "exam remind me a day before".
