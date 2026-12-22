@@ -1,4 +1,4 @@
-/// Aurora's drift database: schema version 1, foreign keys on, repositories
+/// Aurora's drift database: schema version 2, foreign keys on, repositories
 /// in `lib/data/repositories/` on top.
 library;
 
@@ -13,6 +13,7 @@ part 'aurora_database.g.dart';
 
 @DriftDatabase(
   tables: [
+    TaskGroups,
     Tasks,
     TaskCompletions,
     Habits,
@@ -53,7 +54,7 @@ class AuroraDatabase extends _$AuroraDatabase {
   );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -65,8 +66,11 @@ class AuroraDatabase extends _$AuroraDatabase {
       await seedCategories();
     },
     onUpgrade: (m, from, to) async {
-      // Schema version 1: nothing to migrate yet. Later versions add
-      // steps here; `from` is the old schema version.
+      // `from` is the old schema version. Steps only add, so saved data stays.
+      if (from < 2) {
+        await m.createTable(taskGroups);
+        await m.addColumn(tasks, tasks.groupId);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
@@ -129,6 +133,7 @@ class AuroraDatabase extends _$AuroraDatabase {
     await delete(changeTargets).go();
     await delete(changeLogs).go();
     await delete(tasks).go();
+    await delete(taskGroups).go();
     await delete(categories).go();
     await delete(settings).go();
     await ensureDefaults();

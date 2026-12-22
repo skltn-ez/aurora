@@ -1,0 +1,49 @@
+// A phone already holds a version 1 database: opening it with the new app
+// must keep every row and add the task groups.
+import 'dart:io';
+
+import 'package:aurora/data/data.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('version 1 data survives the step to version 2', () async {
+    final Directory dir = Directory.systemTemp.createTempSync('aurora_mig');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final File file = File('${dir.path}/aurora.sqlite');
+
+    final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await old.customStatement('ALTER TABLE tasks DROP COLUMN group_id');
+    await old.customStatement('DROP TABLE task_groups');
+    await old.customStatement(
+      "INSERT INTO tasks (id, title, day, time_minutes, created_at_utc, "
+      "updated_at_utc) VALUES ('t1', 'Wash scooter', '2026-12-23', 780, "
+      "'2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement(
+      "INSERT INTO task_completions (task_id, day, done, at_utc) "
+      "VALUES ('t1', '2026-12-23', 1, '2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement(
+      "INSERT INTO bills (id, title, amount_minor, due_day, task_id, "
+      "created_at_utc) VALUES ('b1', 'Internet', 100, '2026-12-23', 't1', "
+      "'2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement('PRAGMA user_version = 1');
+    final int settingsBefore = (await old.select(old.settings).get()).length;
+    await old.close();
+
+    final AuroraDatabase db = AuroraDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final Task task = (await db.select(db.tasks).get()).single;
+    expect(task.title, 'Wash scooter');
+    expect(task.timeMinutes, 780);
+    expect(task.groupId, isNull);
+    expect((await db.select(db.taskCompletions).get()).single.done, isTrue);
+    expect((await db.select(db.bills).get()).single.taskId, 't1');
+    expect((await db.select(db.settings).get()).length, settingsBefore);
+    expect(await db.select(db.taskGroups).get(), isEmpty);
+    final row = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(row.data.values.single, 2);
+  });
+}

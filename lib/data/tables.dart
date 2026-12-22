@@ -10,6 +10,22 @@ library;
 
 import 'package:drift/drift.dart';
 
+/// A group a task can be in, like "Study". Added in schema version 2.
+class TaskGroups extends Table {
+  TextColumn get id => text()();
+
+  /// 1 to 20 characters, unique without regard to case.
+  TextColumn get name => text()();
+
+  /// ARGB colour, one of the seven group colours.
+  IntColumn get color => integer()();
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  TextColumn get createdAtUtc => text()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 @DataClassName('Task')
 @TableIndex(name: 'tasks_day_idx', columns: {#day})
 @TableIndex(name: 'tasks_done_idx', columns: {#done})
@@ -34,6 +50,10 @@ class Tasks extends Table {
 
   /// '', 'day', 'weekday' or 'week'.
   TextColumn get repeat => text().withDefault(const Constant(''))();
+
+  /// The [TaskGroups] row this task is in, null for none. Not a foreign key:
+  /// undoing an old change may name a group that is gone, which reads as none.
+  TextColumn get groupId => text().nullable()();
 
   /// Done state for the [day] occurrence of a one-off task. Repeating tasks
   /// track completion per occurrence in [TaskCompletions].

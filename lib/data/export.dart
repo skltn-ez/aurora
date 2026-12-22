@@ -21,6 +21,7 @@ class ExportService {
     final data = <String, Object?>{
       'settings': await db.select(db.settings).get(),
       'categories': await db.select(db.categories).get(),
+      'taskGroups': await db.select(db.taskGroups).get(),
       'tasks': await db.select(db.tasks).get(),
       'taskCompletions': await db.select(db.taskCompletions).get(),
       'habits': await db.select(db.habits).get(),

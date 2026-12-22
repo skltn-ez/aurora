@@ -3,6 +3,371 @@
 part of 'aurora_database.dart';
 
 // ignore_for_file: type=lint
+class $TaskGroupsTable extends TaskGroups
+    with TableInfo<$TaskGroupsTable, TaskGroup> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TaskGroupsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _colorMeta = const VerificationMeta('color');
+  @override
+  late final GeneratedColumn<int> color = GeneratedColumn<int>(
+    'color',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _positionMeta = const VerificationMeta(
+    'position',
+  );
+  @override
+  late final GeneratedColumn<int> position = GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
+    'createdAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> createdAtUtc = GeneratedColumn<String>(
+    'created_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    color,
+    position,
+    createdAtUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'task_groups';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TaskGroup> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('color')) {
+      context.handle(
+        _colorMeta,
+        color.isAcceptableOrUnknown(data['color']!, _colorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_colorMeta);
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    }
+    if (data.containsKey('created_at_utc')) {
+      context.handle(
+        _createdAtUtcMeta,
+        createdAtUtc.isAcceptableOrUnknown(
+          data['created_at_utc']!,
+          _createdAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtUtcMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  TaskGroup map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TaskGroup(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      color: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}color'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      createdAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at_utc'],
+      )!,
+    );
+  }
+
+  @override
+  $TaskGroupsTable createAlias(String alias) {
+    return $TaskGroupsTable(attachedDatabase, alias);
+  }
+}
+
+class TaskGroup extends DataClass implements Insertable<TaskGroup> {
+  final String id;
+
+  /// 1 to 20 characters, unique without regard to case.
+  final String name;
+
+  /// ARGB colour, one of the seven group colours.
+  final int color;
+  final int position;
+  final String createdAtUtc;
+  const TaskGroup({
+    required this.id,
+    required this.name,
+    required this.color,
+    required this.position,
+    required this.createdAtUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['color'] = Variable<int>(color);
+    map['position'] = Variable<int>(position);
+    map['created_at_utc'] = Variable<String>(createdAtUtc);
+    return map;
+  }
+
+  TaskGroupsCompanion toCompanion(bool nullToAbsent) {
+    return TaskGroupsCompanion(
+      id: Value(id),
+      name: Value(name),
+      color: Value(color),
+      position: Value(position),
+      createdAtUtc: Value(createdAtUtc),
+    );
+  }
+
+  factory TaskGroup.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TaskGroup(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      color: serializer.fromJson<int>(json['color']),
+      position: serializer.fromJson<int>(json['position']),
+      createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'color': serializer.toJson<int>(color),
+      'position': serializer.toJson<int>(position),
+      'createdAtUtc': serializer.toJson<String>(createdAtUtc),
+    };
+  }
+
+  TaskGroup copyWith({
+    String? id,
+    String? name,
+    int? color,
+    int? position,
+    String? createdAtUtc,
+  }) => TaskGroup(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    color: color ?? this.color,
+    position: position ?? this.position,
+    createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+  );
+  TaskGroup copyWithCompanion(TaskGroupsCompanion data) {
+    return TaskGroup(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      color: data.color.present ? data.color.value : this.color,
+      position: data.position.present ? data.position.value : this.position,
+      createdAtUtc: data.createdAtUtc.present
+          ? data.createdAtUtc.value
+          : this.createdAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskGroup(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('color: $color, ')
+          ..write('position: $position, ')
+          ..write('createdAtUtc: $createdAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, color, position, createdAtUtc);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TaskGroup &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.color == this.color &&
+          other.position == this.position &&
+          other.createdAtUtc == this.createdAtUtc);
+}
+
+class TaskGroupsCompanion extends UpdateCompanion<TaskGroup> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<int> color;
+  final Value<int> position;
+  final Value<String> createdAtUtc;
+  final Value<int> rowid;
+  const TaskGroupsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.color = const Value.absent(),
+    this.position = const Value.absent(),
+    this.createdAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TaskGroupsCompanion.insert({
+    required String id,
+    required String name,
+    required int color,
+    this.position = const Value.absent(),
+    required String createdAtUtc,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       color = Value(color),
+       createdAtUtc = Value(createdAtUtc);
+  static Insertable<TaskGroup> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? color,
+    Expression<int>? position,
+    Expression<String>? createdAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (color != null) 'color': color,
+      if (position != null) 'position': position,
+      if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TaskGroupsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<int>? color,
+    Value<int>? position,
+    Value<String>? createdAtUtc,
+    Value<int>? rowid,
+  }) {
+    return TaskGroupsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      color: color ?? this.color,
+      position: position ?? this.position,
+      createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (color.present) {
+      map['color'] = Variable<int>(color.value);
+    }
+    if (position.present) {
+      map['position'] = Variable<int>(position.value);
+    }
+    if (createdAtUtc.present) {
+      map['created_at_utc'] = Variable<String>(createdAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TaskGroupsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('color: $color, ')
+          ..write('position: $position, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -78,6 +443,17 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     requiredDuringInsert: false,
     defaultValue: const Constant(''),
   );
+  static const VerificationMeta _groupIdMeta = const VerificationMeta(
+    'groupId',
+  );
+  @override
+  late final GeneratedColumn<String> groupId = GeneratedColumn<String>(
+    'group_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _doneMeta = const VerificationMeta('done');
   @override
   late final GeneratedColumn<bool> done = GeneratedColumn<bool>(
@@ -132,6 +508,7 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
     timeZone,
     reminderLeadMinutes,
     repeat,
+    groupId,
     done,
     source,
     createdAtUtc,
@@ -198,6 +575,12 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
       context.handle(
         _repeatMeta,
         repeat.isAcceptableOrUnknown(data['repeat']!, _repeatMeta),
+      );
+    }
+    if (data.containsKey('group_id')) {
+      context.handle(
+        _groupIdMeta,
+        groupId.isAcceptableOrUnknown(data['group_id']!, _groupIdMeta),
       );
     }
     if (data.containsKey('done')) {
@@ -271,6 +654,10 @@ class $TasksTable extends Tasks with TableInfo<$TasksTable, Task> {
         DriftSqlType.string,
         data['${effectivePrefix}repeat'],
       )!,
+      groupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}group_id'],
+      ),
       done: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}done'],
@@ -317,6 +704,10 @@ class Task extends DataClass implements Insertable<Task> {
   /// '', 'day', 'weekday' or 'week'.
   final String repeat;
 
+  /// The [TaskGroups] row this task is in, null for none. Not a foreign key:
+  /// undoing an old change may name a group that is gone, which reads as none.
+  final String? groupId;
+
   /// Done state for the [day] occurrence of a one-off task. Repeating tasks
   /// track completion per occurrence in [TaskCompletions].
   final bool done;
@@ -333,6 +724,7 @@ class Task extends DataClass implements Insertable<Task> {
     this.timeZone,
     required this.reminderLeadMinutes,
     required this.repeat,
+    this.groupId,
     required this.done,
     required this.source,
     required this.createdAtUtc,
@@ -352,6 +744,9 @@ class Task extends DataClass implements Insertable<Task> {
     }
     map['reminder_lead_minutes'] = Variable<int>(reminderLeadMinutes);
     map['repeat'] = Variable<String>(repeat);
+    if (!nullToAbsent || groupId != null) {
+      map['group_id'] = Variable<String>(groupId);
+    }
     map['done'] = Variable<bool>(done);
     map['source'] = Variable<String>(source);
     map['created_at_utc'] = Variable<String>(createdAtUtc);
@@ -372,6 +767,9 @@ class Task extends DataClass implements Insertable<Task> {
           : Value(timeZone),
       reminderLeadMinutes: Value(reminderLeadMinutes),
       repeat: Value(repeat),
+      groupId: groupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(groupId),
       done: Value(done),
       source: Value(source),
       createdAtUtc: Value(createdAtUtc),
@@ -394,6 +792,7 @@ class Task extends DataClass implements Insertable<Task> {
         json['reminderLeadMinutes'],
       ),
       repeat: serializer.fromJson<String>(json['repeat']),
+      groupId: serializer.fromJson<String?>(json['groupId']),
       done: serializer.fromJson<bool>(json['done']),
       source: serializer.fromJson<String>(json['source']),
       createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
@@ -411,6 +810,7 @@ class Task extends DataClass implements Insertable<Task> {
       'timeZone': serializer.toJson<String?>(timeZone),
       'reminderLeadMinutes': serializer.toJson<int>(reminderLeadMinutes),
       'repeat': serializer.toJson<String>(repeat),
+      'groupId': serializer.toJson<String?>(groupId),
       'done': serializer.toJson<bool>(done),
       'source': serializer.toJson<String>(source),
       'createdAtUtc': serializer.toJson<String>(createdAtUtc),
@@ -426,6 +826,7 @@ class Task extends DataClass implements Insertable<Task> {
     Value<String?> timeZone = const Value.absent(),
     int? reminderLeadMinutes,
     String? repeat,
+    Value<String?> groupId = const Value.absent(),
     bool? done,
     String? source,
     String? createdAtUtc,
@@ -438,6 +839,7 @@ class Task extends DataClass implements Insertable<Task> {
     timeZone: timeZone.present ? timeZone.value : this.timeZone,
     reminderLeadMinutes: reminderLeadMinutes ?? this.reminderLeadMinutes,
     repeat: repeat ?? this.repeat,
+    groupId: groupId.present ? groupId.value : this.groupId,
     done: done ?? this.done,
     source: source ?? this.source,
     createdAtUtc: createdAtUtc ?? this.createdAtUtc,
@@ -456,6 +858,7 @@ class Task extends DataClass implements Insertable<Task> {
           ? data.reminderLeadMinutes.value
           : this.reminderLeadMinutes,
       repeat: data.repeat.present ? data.repeat.value : this.repeat,
+      groupId: data.groupId.present ? data.groupId.value : this.groupId,
       done: data.done.present ? data.done.value : this.done,
       source: data.source.present ? data.source.value : this.source,
       createdAtUtc: data.createdAtUtc.present
@@ -477,6 +880,7 @@ class Task extends DataClass implements Insertable<Task> {
           ..write('timeZone: $timeZone, ')
           ..write('reminderLeadMinutes: $reminderLeadMinutes, ')
           ..write('repeat: $repeat, ')
+          ..write('groupId: $groupId, ')
           ..write('done: $done, ')
           ..write('source: $source, ')
           ..write('createdAtUtc: $createdAtUtc, ')
@@ -494,6 +898,7 @@ class Task extends DataClass implements Insertable<Task> {
     timeZone,
     reminderLeadMinutes,
     repeat,
+    groupId,
     done,
     source,
     createdAtUtc,
@@ -510,6 +915,7 @@ class Task extends DataClass implements Insertable<Task> {
           other.timeZone == this.timeZone &&
           other.reminderLeadMinutes == this.reminderLeadMinutes &&
           other.repeat == this.repeat &&
+          other.groupId == this.groupId &&
           other.done == this.done &&
           other.source == this.source &&
           other.createdAtUtc == this.createdAtUtc &&
@@ -524,6 +930,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
   final Value<String?> timeZone;
   final Value<int> reminderLeadMinutes;
   final Value<String> repeat;
+  final Value<String?> groupId;
   final Value<bool> done;
   final Value<String> source;
   final Value<String> createdAtUtc;
@@ -537,6 +944,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.timeZone = const Value.absent(),
     this.reminderLeadMinutes = const Value.absent(),
     this.repeat = const Value.absent(),
+    this.groupId = const Value.absent(),
     this.done = const Value.absent(),
     this.source = const Value.absent(),
     this.createdAtUtc = const Value.absent(),
@@ -551,6 +959,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     this.timeZone = const Value.absent(),
     this.reminderLeadMinutes = const Value.absent(),
     this.repeat = const Value.absent(),
+    this.groupId = const Value.absent(),
     this.done = const Value.absent(),
     this.source = const Value.absent(),
     required String createdAtUtc,
@@ -569,6 +978,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Expression<String>? timeZone,
     Expression<int>? reminderLeadMinutes,
     Expression<String>? repeat,
+    Expression<String>? groupId,
     Expression<bool>? done,
     Expression<String>? source,
     Expression<String>? createdAtUtc,
@@ -584,6 +994,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       if (reminderLeadMinutes != null)
         'reminder_lead_minutes': reminderLeadMinutes,
       if (repeat != null) 'repeat': repeat,
+      if (groupId != null) 'group_id': groupId,
       if (done != null) 'done': done,
       if (source != null) 'source': source,
       if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
@@ -600,6 +1011,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
     Value<String?>? timeZone,
     Value<int>? reminderLeadMinutes,
     Value<String>? repeat,
+    Value<String?>? groupId,
     Value<bool>? done,
     Value<String>? source,
     Value<String>? createdAtUtc,
@@ -614,6 +1026,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
       timeZone: timeZone ?? this.timeZone,
       reminderLeadMinutes: reminderLeadMinutes ?? this.reminderLeadMinutes,
       repeat: repeat ?? this.repeat,
+      groupId: groupId ?? this.groupId,
       done: done ?? this.done,
       source: source ?? this.source,
       createdAtUtc: createdAtUtc ?? this.createdAtUtc,
@@ -646,6 +1059,9 @@ class TasksCompanion extends UpdateCompanion<Task> {
     if (repeat.present) {
       map['repeat'] = Variable<String>(repeat.value);
     }
+    if (groupId.present) {
+      map['group_id'] = Variable<String>(groupId.value);
+    }
     if (done.present) {
       map['done'] = Variable<bool>(done.value);
     }
@@ -674,6 +1090,7 @@ class TasksCompanion extends UpdateCompanion<Task> {
           ..write('timeZone: $timeZone, ')
           ..write('reminderLeadMinutes: $reminderLeadMinutes, ')
           ..write('repeat: $repeat, ')
+          ..write('groupId: $groupId, ')
           ..write('done: $done, ')
           ..write('source: $source, ')
           ..write('createdAtUtc: $createdAtUtc, ')
@@ -7368,7 +7785,8 @@ class MemoryProposal extends DataClass implements Insertable<MemoryProposal> {
   /// Normalized fact text (see normalizeMemoryText).
   final String key;
 
-  /// 'pending', 'accepted' or 'declined'.
+  /// 'pending', 'accepted', 'declined' or 'reverted' (an undone accept that
+  /// could not go back to pending because another proposal was waiting).
   final String state;
   final String sourceDetail;
   final String? chatMessageId;
@@ -8929,6 +9347,7 @@ class ChangeTargetsCompanion extends UpdateCompanion<ChangeTarget> {
 abstract class _$AuroraDatabase extends GeneratedDatabase {
   _$AuroraDatabase(QueryExecutor e) : super(e);
   $AuroraDatabaseManager get managers => $AuroraDatabaseManager(this);
+  late final $TaskGroupsTable taskGroups = $TaskGroupsTable(this);
   late final $TasksTable tasks = $TasksTable(this);
   late final $TaskCompletionsTable taskCompletions = $TaskCompletionsTable(
     this,
@@ -9032,6 +9451,7 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    taskGroups,
     tasks,
     taskCompletions,
     habits,
@@ -9117,6 +9537,215 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
   ]);
 }
 
+typedef $$TaskGroupsTableCreateCompanionBuilder = TaskGroupsCompanion Function({
+  required String id,
+  required String name,
+  required int color,
+  Value<int> position,
+  required String createdAtUtc,
+  Value<int> rowid,
+});
+typedef $$TaskGroupsTableUpdateCompanionBuilder = TaskGroupsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<int> color,
+  Value<int> position,
+  Value<String> createdAtUtc,
+  Value<int> rowid,
+});
+
+class $$TaskGroupsTableFilterComposer
+    extends Composer<_$AuroraDatabase, $TaskGroupsTable> {
+  $$TaskGroupsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TaskGroupsTableOrderingComposer
+    extends Composer<_$AuroraDatabase, $TaskGroupsTable> {
+  $$TaskGroupsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get color => $composableBuilder(
+    column: $table.color,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TaskGroupsTableAnnotationComposer
+    extends Composer<_$AuroraDatabase, $TaskGroupsTable> {
+  $$TaskGroupsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get color =>
+      $composableBuilder(column: $table.color, builder: (column) => column);
+
+  GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$TaskGroupsTableTableManager
+    extends
+        RootTableManager<
+          _$AuroraDatabase,
+          $TaskGroupsTable,
+          TaskGroup,
+          $$TaskGroupsTableFilterComposer,
+          $$TaskGroupsTableOrderingComposer,
+          $$TaskGroupsTableAnnotationComposer,
+          $$TaskGroupsTableCreateCompanionBuilder,
+          $$TaskGroupsTableUpdateCompanionBuilder,
+          (
+            TaskGroup,
+            BaseReferences<_$AuroraDatabase, $TaskGroupsTable, TaskGroup>,
+          ),
+          TaskGroup,
+          PrefetchHooks Function()
+        > {
+  $$TaskGroupsTableTableManager(_$AuroraDatabase db, $TaskGroupsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TaskGroupsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TaskGroupsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TaskGroupsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> color = const Value.absent(),
+                Value<int> position = const Value.absent(),
+                Value<String> createdAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TaskGroupsCompanion(
+                id: id,
+                name: name,
+                color: color,
+                position: position,
+                createdAtUtc: createdAtUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required int color,
+                Value<int> position = const Value.absent(),
+                required String createdAtUtc,
+                Value<int> rowid = const Value.absent(),
+              }) => TaskGroupsCompanion.insert(
+                id: id,
+                name: name,
+                color: color,
+                position: position,
+                createdAtUtc: createdAtUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TaskGroupsTable, TaskGroup>(table),
+                  BaseReferences<_$AuroraDatabase, $TaskGroupsTable, TaskGroup>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TaskGroupsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AuroraDatabase,
+      $TaskGroupsTable,
+      TaskGroup,
+      $$TaskGroupsTableFilterComposer,
+      $$TaskGroupsTableOrderingComposer,
+      $$TaskGroupsTableAnnotationComposer,
+      $$TaskGroupsTableCreateCompanionBuilder,
+      $$TaskGroupsTableUpdateCompanionBuilder,
+      (
+        TaskGroup,
+        BaseReferences<_$AuroraDatabase, $TaskGroupsTable, TaskGroup>,
+      ),
+      TaskGroup,
+      PrefetchHooks Function()
+    >;
 typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   required String id,
   required String title,
@@ -9125,6 +9754,7 @@ typedef $$TasksTableCreateCompanionBuilder = TasksCompanion Function({
   Value<String?> timeZone,
   Value<int> reminderLeadMinutes,
   Value<String> repeat,
+  Value<String?> groupId,
   Value<bool> done,
   Value<String> source,
   required String createdAtUtc,
@@ -9139,6 +9769,7 @@ typedef $$TasksTableUpdateCompanionBuilder = TasksCompanion Function({
   Value<String?> timeZone,
   Value<int> reminderLeadMinutes,
   Value<String> repeat,
+  Value<String?> groupId,
   Value<bool> done,
   Value<String> source,
   Value<String> createdAtUtc,
@@ -9232,6 +9863,11 @@ class $$TasksTableFilterComposer
 
   ColumnFilters<String> get repeat => $composableBuilder(
     column: $table.repeat,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get groupId => $composableBuilder(
+    column: $table.groupId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9350,6 +9986,11 @@ class $$TasksTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get groupId => $composableBuilder(
+    column: $table.groupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get done => $composableBuilder(
     column: $table.done,
     builder: (column) => ColumnOrderings(column),
@@ -9404,6 +10045,9 @@ class $$TasksTableAnnotationComposer
 
   GeneratedColumn<String> get repeat =>
       $composableBuilder(column: $table.repeat, builder: (column) => column);
+
+  GeneratedColumn<String> get groupId =>
+      $composableBuilder(column: $table.groupId, builder: (column) => column);
 
   GeneratedColumn<bool> get done =>
       $composableBuilder(column: $table.done, builder: (column) => column);
@@ -9507,6 +10151,7 @@ class $$TasksTableTableManager
                 Value<String?> timeZone = const Value.absent(),
                 Value<int> reminderLeadMinutes = const Value.absent(),
                 Value<String> repeat = const Value.absent(),
+                Value<String?> groupId = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<String> createdAtUtc = const Value.absent(),
@@ -9520,6 +10165,7 @@ class $$TasksTableTableManager
                 timeZone: timeZone,
                 reminderLeadMinutes: reminderLeadMinutes,
                 repeat: repeat,
+                groupId: groupId,
                 done: done,
                 source: source,
                 createdAtUtc: createdAtUtc,
@@ -9535,6 +10181,7 @@ class $$TasksTableTableManager
                 Value<String?> timeZone = const Value.absent(),
                 Value<int> reminderLeadMinutes = const Value.absent(),
                 Value<String> repeat = const Value.absent(),
+                Value<String?> groupId = const Value.absent(),
                 Value<bool> done = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 required String createdAtUtc,
@@ -9548,6 +10195,7 @@ class $$TasksTableTableManager
                 timeZone: timeZone,
                 reminderLeadMinutes: reminderLeadMinutes,
                 repeat: repeat,
+                groupId: groupId,
                 done: done,
                 source: source,
                 createdAtUtc: createdAtUtc,
@@ -15222,6 +15870,8 @@ typedef $$ChangeTargetsTableProcessedTableManager =
 class $AuroraDatabaseManager {
   final _$AuroraDatabase _db;
   $AuroraDatabaseManager(this._db);
+  $$TaskGroupsTableTableManager get taskGroups =>
+      $$TaskGroupsTableTableManager(_db, _db.taskGroups);
   $$TasksTableTableManager get tasks =>
       $$TasksTableTableManager(_db, _db.tasks);
   $$TaskCompletionsTableTableManager get taskCompletions =>
