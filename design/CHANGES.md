@@ -3,3 +3,5 @@
 - 2026-12-22T08:53:19.400Z (1797929413-1d47): added EditMemory.dc.html, SettingsMemory.dc.html; changed Main.dc.html, canvas.json
 - 2026-12-22T13:05:17.124Z (1797944672-f1de): added OwnModels.dc.html, OwnNoAnswer.dc.html, OwnNoPhotos.dc.html, OwnNoVoice.dc.html, OwnSaved.dc.html, OwnService.dc.html, OwnVoice.dc.html, OwnWrongKey.dc.html; changed Main.dc.html, canvas.json
 - 2026-12-22T13:09:04.119Z (1797944913-c87f): added NoPhotoReader.dc.html, OwnModelFailed.dc.html; changed Main.dc.html, canvas.json
+- 2026-12-22T14:39:46.407Z (1797948202-a841): added AgendaEarlier.dc.html, AgendaStudy.dc.html, DarkAgenda.dc.html, NewGroup.dc.html, SettingsGroups.dc.html, TodayStudy.dc.html; changed Main.dc.html, canvas.json
+- 2026-12-22T15:03:12.217Z (1797951156-8ef6): added TalkFix.dc.html, TalkHeard.dc.html; changed Main.dc.html, canvas.json
