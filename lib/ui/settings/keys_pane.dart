@@ -6,9 +6,11 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../agent/remote/remote_agent.dart';
 import '../../data/data.dart';
 import '../shared/shared.dart';
 import 'key_sheet.dart';
+import 'own_service_rows.dart';
 import 'settings_panes_a.dart';
 import 'settings_providers.dart';
 import 'settings_rows.dart';
@@ -18,23 +20,10 @@ import 'settings_values.dart';
 
 /// The settings keys for the two provider picks (not in SettingKeys: they
 /// belong to this pane). The agent pick stores an AiService name —
-/// 'claude', 'openai' or 'gemini' — or 'builtin' for the on-device parser.
+/// 'claude', 'openai' or 'gemini' — or 'builtin' for the on-device parser,
+/// or the id of a saved OpenAI-compatible service.
 const String kPreferredAgentSetting = 'preferredAgent';
 const String kVoiceProviderSetting = kVoiceServiceSetting;
-
-const List<(String, String)> _agents = <(String, String)>[
-  ('builtin', 'Built in'),
-  ('claude', 'Claude'),
-  ('openai', 'OpenAI'),
-  ('gemini', 'Gemini'),
-];
-
-const List<(String, String)> _voices = <(String, String)>[
-  ('phone', "Phone's own"),
-  ('openai', 'OpenAI'),
-  ('eleven', 'ElevenLabs'),
-  ('deepgram', 'Deepgram'),
-];
 
 /// Settings > Your own keys.
 class KeysPane extends ConsumerWidget {
@@ -52,7 +41,6 @@ class KeysPane extends ConsumerWidget {
   Future<void> _openKey(
     BuildContext context,
     WidgetRef ref,
-    SettingsValues v,
     String slot,
     String providerId,
     Map<String, String> saved,
@@ -89,40 +77,122 @@ class KeysPane extends ConsumerWidget {
     final Map<String, String> saved =
         ref.watch(savedKeysProvider).value ?? const <String, String>{};
     final KeyStore store = ref.watch(keyStoreProvider);
-    final String ai = v.stringOf(kPreferredAgentSetting, fallback: 'builtin');
-    final String voice = v.stringOf(kVoiceProviderSetting, fallback: 'phone');
+    final AsyncValue<List<OwnServiceView>> servicesAsync = ref.watch(
+      ownServicesListProvider,
+    );
+    final List<OwnServiceView> services =
+        servicesAsync.value ?? const <OwnServiceView>[];
+    final bool loadingServices = !servicesAsync.hasValue;
+
+    final String aiRaw = v.stringOf(
+      kPreferredAgentSetting,
+      fallback: 'builtin',
+    );
+    final String voiceRaw = v.stringOf(
+      kVoiceProviderSetting,
+      fallback: 'phone',
+    );
+
+    final bool aiIsOwn = isOwnServiceId(aiRaw);
+    final bool voiceIsOwn = isOwnServiceId(voiceRaw);
+    final OwnServiceView? aiService = aiIsOwn
+        ? ownServiceById(services, aiRaw)
+        : null;
+    final OwnServiceView? voiceService = voiceIsOwn
+        ? ownServiceById(services, voiceRaw)
+        : null;
+    // Missing own id: show as builtin/phone once we know the list; never overwrite.
+    final String ai = (aiIsOwn && !loadingServices && aiService == null)
+        ? 'builtin'
+        : aiRaw;
+    final String voice =
+        (voiceIsOwn && !loadingServices && voiceService == null)
+        ? 'phone'
+        : voiceRaw;
+
+    // While loading, keep an unknown selected own id selectable (no overwrite).
+    final List<AuroraSegmentedOption<String>> aiOptions = agentOptions(
+      services,
+    );
+    final List<AuroraSegmentedOption<String>> voiceOpts = voiceOptions(
+      services,
+    );
+    if (loadingServices && aiIsOwn && aiService == null) {
+      aiOptions.insert(
+        aiOptions.length - 1,
+        AuroraSegmentedOption<String>(value: aiRaw, label: '…'),
+      );
+    }
+    if (loadingServices && voiceIsOwn && voiceService == null) {
+      voiceOpts.insert(
+        voiceOpts.length - 1,
+        AuroraSegmentedOption<String>(value: voiceRaw, label: '…'),
+      );
+    }
+
     final bool aiHasKey = saved.containsKey(ai);
     final bool voiceHasKey = saved.containsKey(voice);
-    final bool hasOwn = aiHasKey || voiceHasKey;
+    final bool aiOwnChosen = aiIsOwn && (aiService != null || loadingServices);
+    final bool voiceOwnChosen =
+        voiceIsOwn && (voiceService != null || loadingServices);
+    final bool hasOwn =
+        aiHasKey || voiceHasKey || aiOwnChosen || voiceOwnChosen;
+    final String? otherReader = ownOtherReader(
+      keyFallback: v.boolOf(SettingKeys.keyFallback),
+      savedKeys: saved,
+    );
 
-    String? last4(String id) => saved[id];
-
-    void pick(String slot, String id, String slotKey) {
-      // 'builtin' and 'phone' need no key; a saved key can be picked at once.
-      if (id == 'builtin' || id == 'phone' || saved.containsKey(id)) {
-        v.setString(slotKey, id);
-        return;
+    // 'builtin' and 'phone' need no key; a saved key can be picked at once.
+    void pick(String slot, String id) {
+      if (id == '__own_add__' || isOwnServiceId(id)) {
+        pickOwnService(
+          context: context,
+          ref: ref,
+          v: v,
+          slot: slot,
+          id: id,
+          services: services,
+          otherReader: otherReader,
+        );
+      } else if (id == 'builtin' || id == 'phone' || saved.containsKey(id)) {
+        v.setString(
+          slot == 'ai' ? kPreferredAgentSetting : kVoiceProviderSetting,
+          id,
+        );
+      } else {
+        _openKey(context, ref, slot, id, saved);
       }
-      _openKey(context, ref, v, slot, id, saved);
     }
 
     final List<Widget> rows = <Widget>[
       SettingsPickRow<String>(
         label: 'AI agent',
         sub: 'Understands you and reads food photos',
-        options: <AuroraSegmentedOption<String>>[
-          for (final (String id, String name) in _agents)
-            AuroraSegmentedOption<String>(value: id, label: name),
-        ],
-        selected: ai,
-        onSelected: (String id) => pick('ai', id, kPreferredAgentSetting),
+        wrap: true,
+        options: aiOptions,
+        selected: aiOptions.any((o) => o.value == ai) ? ai : 'builtin',
+        onSelected: (String id) => pick('ai', id),
       ),
       if (aiHasKey && _info(store, ai) != null)
         SettingsActionRow(
           label: '${_info(store, ai)!.name} key',
-          sub: 'Ends in ${last4(ai)}',
+          sub: 'Ends in ${saved[ai]}',
           cta: 'Change',
-          onTap: () => _openKey(context, ref, v, 'ai', ai, saved),
+          onTap: () => _openKey(context, ref, 'ai', ai, saved),
+        ),
+      if (aiOwnChosen && aiService != null)
+        SettingsActionRow(
+          label: aiService.name,
+          sub: ownAgentSub(aiService, otherReader),
+          cta: 'Change',
+          onTap: () => openOwnServiceChange(
+            context: context,
+            ref: ref,
+            v: v,
+            slot: 'ai',
+            service: aiService,
+            otherReader: otherReader,
+          ),
         ),
       if (aiHasKey)
         SettingsPickRow<String>(
@@ -139,26 +209,38 @@ class KeysPane extends ConsumerWidget {
       SettingsPickRow<String>(
         label: 'Voice',
         sub: 'Hears you and reads answers aloud',
-        options: <AuroraSegmentedOption<String>>[
-          for (final (String id, String name) in _voices)
-            AuroraSegmentedOption<String>(value: id, label: name),
-        ],
-        selected: voice,
-        onSelected: (String id) => pick('voice', id, kVoiceProviderSetting),
+        wrap: true,
+        options: voiceOpts,
+        selected: voiceOpts.any((o) => o.value == voice) ? voice : 'phone',
+        onSelected: (String id) => pick('voice', id),
       ),
       if (voiceHasKey && _info(store, voice) != null)
         SettingsActionRow(
           label: '${_info(store, voice)!.name} key',
           sub:
-              'Ends in ${last4(voice)}'
+              'Ends in ${saved[voice]}'
               '${voice == ai ? ', same as your agent' : ''}',
           cta: 'Change',
-          onTap: () => _openKey(context, ref, v, 'voice', voice, saved),
+          onTap: () => _openKey(context, ref, 'voice', voice, saved),
+        ),
+      if (voiceOwnChosen && voiceService != null)
+        SettingsActionRow(
+          label: voiceService.name,
+          sub: ownVoiceSub(voiceService),
+          cta: 'Change',
+          onTap: () => openOwnServiceChange(
+            context: context,
+            ref: ref,
+            v: v,
+            slot: 'voice',
+            service: voiceService,
+            otherReader: otherReader,
+          ),
         ),
       if (hasOwn)
         SettingsSwitchRow(
           label: 'If a key stops working',
-          sub: 'Switch to built in and tell me',
+          sub: 'Use another saved key or built in, and tell me',
           value: v.boolOf(SettingKeys.keyFallback),
           onChanged: (bool x) => v.setBool(SettingKeys.keyFallback, x),
         ),
@@ -169,7 +251,8 @@ class KeysPane extends ConsumerWidget {
       hasOwn
           ? 'Keys stay locked on this phone. The service bills you for '
                 'what you use.'
-          : 'Have an account with one of these? Pick it and paste your key.',
+          : 'Have an account with one of these, or with any '
+                'OpenAI-compatible service? Pick it and paste your key.',
     );
   }
 }

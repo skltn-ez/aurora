@@ -60,3 +60,7 @@ Task: which service reads photos, the sheet when none does, and tests for both. 
 | apinex, deepseek-v4.1-flash | 25 min | 18 of 18 | all passed | exact but slow, few requests a minute |
 | tokenharbour, mimo-v2.6-flash | over 45 min | 18 of 18 | some failed | stopped, too slow |
 | crowllm, deepseek-v4-flash | over 25 min | 12 of 18 | some failed | stopped, its answers kept breaking off |
+| 22 Dec | 37 group sheet, chips and Settings page | OpenCode, iceman-free | screen | yes, with fixes | colours too wide at large text, a raw database stream that hung the Settings tests, two wrong test set-ups | - |
+| 22 Dec | 38 groups in the chat | OpenCode, iceman-free | logic | yes, with fixes | never connected to the real app (only its own tests had it), "finish the essay in Study" and "5pm" not handled, "go to study group" misread | - |
+| 22 Dec | 39 own services in "Your own keys" | OpenCode, iceman-free | screen | yes, with fixes | tangled pick rules, Undo needed the page to stay open, five wrong test set-ups. The file split was exact | - |
+| 22 Dec | 40 group filter on Today and What's next | OpenCode, iceman-free | screen | yes, with fixes | the filter could stay on with no way back, a second copy of the groups provider, several wrong test set-ups | - |
