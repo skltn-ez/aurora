@@ -30,16 +30,19 @@ class LocalAgent {
     DateTime now, [
     LocalAgentContext context = const LocalAgentContext(),
   ]) {
-    final String trimmed = text.trim();
-    if (trimmed.isEmpty) {
+    final String original = text.trim();
+    if (original.isEmpty) {
       return const NotUnderstood(suggestion: _suggestion);
     }
+    // "can you remind me ...?" is a request, not a question: the polite
+    // opening is dropped before any question check.
+    final String trimmed = _stripPolite(original);
 
     // A password, PIN, card number or key is never stored or echoed, in any
     // sentence ("mero password 1234 ho" too). The one exception is a
     // reminder to change it ("remind me to change my password").
-    final SecretKind? secret = secretKindIn(trimmed);
-    if (secret != null && !_isReminderToChangeSecret(trimmed)) {
+    final SecretKind? secret = secretKindIn(original);
+    if (secret != null && !_isReminderToChangeSecret(original)) {
       return RefusedSecret(kind: secret);
     }
 
@@ -58,7 +61,7 @@ class LocalAgent {
     }
 
     // "remind me on 32 december", "30 february", "25:00": not real times.
-    if (_hasImpossibleWhen(trimmed)) {
+    if (_hasImpossibleWhen(trimmed, now)) {
       return const NotUnderstood(suggestion: _suggestion);
     }
 
@@ -77,7 +80,9 @@ class LocalAgent {
 
     final LocalAgentResult? result =
         parseMemory(trimmed) ??
-        parseHabitLog(trimmed, now, context) ??
+        (_isMoneyRecord(trimmed)
+            ? null
+            : parseHabitLog(trimmed, now, context)) ??
         _parseMealOrNull(trimmed, now, context) ??
         parseMoney(trimmed, now, context) ??
         parseCompleteTask(trimmed) ??
@@ -86,6 +91,21 @@ class LocalAgent {
         parseTask(trimmed, now, context);
 
     return result ?? const NotUnderstood(suggestion: _suggestion);
+  }
+
+  static final RegExp _politePattern = RegExp(
+    r"^(?:(?:please\s+)?(?:can|could|will|would)\s+you(?:\s+please)?\s+|please\s+)",
+    caseSensitive: false,
+  );
+
+  /// Drops a polite request opening and a trailing "?" from a request, so a
+  /// request is judged as the command it asks for.
+  static String _stripPolite(String text) {
+    final String stripped = text.replaceFirst(_politePattern, '').trim();
+    if (stripped == text.trim()) {
+      return text;
+    }
+    return stripped.replaceAll(RegExp(r'\?+$'), '').trim();
   }
 
   static final RegExp _shiftPattern = RegExp(
@@ -101,6 +121,14 @@ class LocalAgent {
     r"someone|he's|she's|we'll)\b)",
     caseSensitive: false,
   );
+
+  /// A record of money ("log 300 spent on bus"): never a habit log.
+  static bool _isMoneyRecord(String text) =>
+      RegExp(r'\d').hasMatch(text) &&
+      RegExp(
+        r'\b(?:income|received|earned|salary|spent|spend|bought|paid|kharcha)\b',
+        caseSensitive: false,
+      ).hasMatch(text);
 
   /// A sentence that asks something. The offline parser answers only the
   /// questions it knows; any other question is not understood, never a write.
@@ -139,7 +167,7 @@ class LocalAgent {
 
   /// True for a day that does not exist ("32 december", "30 february") or a
   /// clock time that does not exist ("25:00").
-  static bool _hasImpossibleWhen(String text) {
+  static bool _hasImpossibleWhen(String text, DateTime now) {
     final String body = text.replaceAll(RegExp(r'[.!?\s]+$'), '');
     for (final RegExpMatch m in _clockTextPattern.allMatches(text)) {
       // A bad clock at the very end ("remind me to call mum at 25:00") keeps
@@ -152,22 +180,39 @@ class LocalAgent {
       }
     }
     for (final RegExpMatch m in _dayMonthTextPattern.allMatches(text)) {
-      if (_badDay(m.group(1)!, m.group(2)!)) {
+      if (_badDay(m.group(1)!, m.group(2)!, now)) {
         return true;
       }
     }
     for (final RegExpMatch m in _monthDayTextPattern.allMatches(text)) {
-      if (_badDay(m.group(2)!, m.group(1)!)) {
+      if (_badDay(m.group(2)!, m.group(1)!, now)) {
         return true;
       }
     }
     return false;
   }
 
-  static bool _badDay(String day, String month) {
+  static bool _badDay(String day, String month, DateTime now) {
     final int d = int.parse(day);
-    final int? max = _maxDays[month.toLowerCase().substring(0, 3)];
-    return d < 1 || max == null || d > max;
+    final String key = month.toLowerCase().substring(0, 3);
+    final int? max = _maxDays[key];
+    if (d < 1 || max == null || d > max) {
+      return true;
+    }
+    // 29 February only exists in a leap year: the next one on or after today.
+    if (key == 'feb' && d == 29) {
+      int year = now.year;
+      if (DateTime(
+        year,
+        2,
+        29,
+      ).isBefore(DateTime(now.year, now.month, now.day))) {
+        year += 1;
+      }
+      final bool leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+      return !leap;
+    }
+    return false;
   }
 
   /// "remind me to change my password": a task about a secret, with no value

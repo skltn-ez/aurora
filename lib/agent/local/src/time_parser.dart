@@ -44,7 +44,7 @@ class _ClockMatch {
 
 final RegExp _relativePattern = RegExp(
   r'\bin\s+(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s+'
-  r'(minutes?|mins?|hours?|hrs?|days?)\b',
+  r'(minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\b',
   caseSensitive: false,
 );
 
@@ -116,6 +116,7 @@ LocalTime? _clockFromParts({
   required int minute,
   required String? ampm,
   required String? periodHint,
+  bool morningContext = false,
 }) {
   final String? marker = ampm?.toLowerCase().replaceAll('.', '');
   if (marker != null) {
@@ -150,7 +151,11 @@ LocalTime? _clockFromParts({
     }
     return LocalTime(hour, minute);
   }
-  // A bare hour: 1 to 6 means pm, 7 to 11 means am, 12 is noon.
+  // A bare hour: 1 to 6 means pm, 7 to 11 means am, 12 is noon. A routine
+  // or wake-up word makes 4 to 11 morning ("wake up at 5:30 every day").
+  if (morningContext && hour >= 4 && hour <= 11) {
+    return LocalTime(hour, minute);
+  }
   if (hour >= 1 && hour <= 6) {
     return LocalTime(hour + 12, minute);
   }
@@ -164,6 +169,7 @@ LocalTime? _clockFromParts({
 }
 
 _ClockMatch? _parseClock(String text, String? periodHint) {
+  final bool morningContext = _isMorningContext(text);
   for (final RegExpMatch match in _colonClockPattern.allMatches(text)) {
     final int hour = int.parse(match.group(1)!);
     final int minute = int.parse(match.group(2)!);
@@ -173,6 +179,7 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
       minute: minute,
       ampm: ampm,
       periodHint: periodHint,
+      morningContext: morningContext,
     );
     if (time != null) {
       return _ClockMatch(time, AgentSpan(match.start, match.end));
@@ -193,6 +200,7 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
       minute: 0,
       ampm: match.group(3),
       periodHint: periodHint,
+      morningContext: morningContext,
     );
     if (base == null) {
       continue;
@@ -219,6 +227,7 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
       minute: 0,
       ampm: match.group(2),
       periodHint: periodHint,
+      morningContext: morningContext,
     );
     if (time != null) {
       return _ClockMatch(time, AgentSpan(match.start, match.end));
@@ -233,6 +242,7 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
       minute: minute,
       ampm: null,
       periodHint: periodHint,
+      morningContext: morningContext,
     );
     if (time != null) {
       return _ClockMatch(time, AgentSpan(match.start, match.end));
@@ -260,6 +270,7 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
       minute: minute ?? 0,
       ampm: null,
       periodHint: periodHint,
+      morningContext: morningContext,
     );
     if (time != null) {
       return _ClockMatch(time, AgentSpan(match.start, match.end));
@@ -277,6 +288,7 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
       minute: 0,
       ampm: null,
       periodHint: periodHint,
+      morningContext: morningContext,
     );
     if (time != null) {
       return _ClockMatch(time, AgentSpan(match.start, match.end));
@@ -399,12 +411,20 @@ ParsedWhen? parseWhen(
     if (amount != null) {
       final String unit = relative.group(2)!.toLowerCase();
       final AgentSpan span = AgentSpan(relative.start, relative.end);
-      if (unit.startsWith('day')) {
+      if (unit.startsWith('day') ||
+          unit.startsWith('week') ||
+          unit.startsWith('month')) {
         if (!allowDayOnly) {
           return null;
         }
+        // "in a week" is 7 days; "in a month" is the same day next month.
+        final DateTime dayTarget = unit.startsWith('week')
+            ? addDays(today, amount * 7)
+            : unit.startsWith('month')
+            ? DateTime(today.year, today.month + amount, today.day)
+            : addDays(today, amount);
         return ParsedWhen(
-          day: addDays(today, amount),
+          day: dayTarget,
           time: null,
           hasDay: true,
           hasTime: false,
@@ -457,11 +477,16 @@ ParsedWhen? parseWhen(
       final bool bareMorningHour =
           clockMatch != null &&
           hint == null &&
-          dayMatch == null &&
-          !RegExp(
-            r'(?:a\.?m\.?|p\.?m\.?|baje)',
-            caseSensitive: false,
-          ).hasMatch(clockMatch.span.textIn(text));
+          (dayMatch == null ||
+              (dayMatch.date == today && !dayMatch.explicitDate)) &&
+          !_isMorningContext(text) &&
+          ((dayMatch != null &&
+                  dayMatch.date == today &&
+                  !dayMatch.explicitDate) ||
+              !RegExp(
+                r'(?:a\.?m\.?|p\.?m\.?|baje)',
+                caseSensitive: false,
+              ).hasMatch(clockMatch.span.textIn(text)));
       final bool hasEveningReading =
           bareMorningHour && startTime.hour >= 7 && startTime.hour <= 11;
       if (hasEveningReading &&
@@ -509,3 +534,20 @@ ParsedWhen? parseWhen(
     covered: covered,
   );
 }
+
+final RegExp _morningWordPattern = RegExp(
+  r'\b(?:wake|alarm|morning|breakfast|subah|bihana|bihaana|uthau|uthne|'
+  r'uthna)\b',
+  caseSensitive: false,
+);
+
+final RegExp _eveningWordPattern = RegExp(
+  r'\b(?:evening|dinner|night|tonight|sanjha|ratri|raati|raat|beluka|'
+  r'pm|p\.m\.|baje\s+pm)\b',
+  caseSensitive: false,
+);
+
+/// A wake-up or routine sentence with no evening word: a bare 4 to 11 is
+/// morning.
+bool _isMorningContext(String text) =>
+    _morningWordPattern.hasMatch(text) && !_eveningWordPattern.hasMatch(text);

@@ -439,7 +439,7 @@ AddSpending? _parseKoSpend(
   LocalAgentContext context,
 ) {
   final RegExpMatch? match = RegExp(
-    r'\b(\d[\d,]*(?:\.\d{1,2})?)\s+ko\s+([a-z]+(?:\s+[a-z]+)?)',
+    r'\b(\d[\d,]*(?:\.\d{1,2})?)\s+ko\s+([a-z]+(?:\s+[a-z]+){0,4})',
     caseSensitive: false,
   ).firstMatch(text);
   if (match == null) {
@@ -474,7 +474,23 @@ LocalAgentResult? parseMoney(
   DateTime now,
   LocalAgentContext context,
 ) {
-  final String trimmed = text.trim();
+  // "add 500 income from freelancing": a record of money, with the verb "add"
+  // in front. Only when a money word is present, so "add 500 to savings" stays
+  // a task.
+  final String trimmed =
+      RegExp(
+            r'^(?:add|log|record)\s+(?=(?:rs\.?\s*)?\d)',
+            caseSensitive: false,
+          ).hasMatch(text.trim()) &&
+          RegExp(
+            r'\b(?:income|received|earned|salary|spent|spend|bought|paid|kharcha)\b',
+            caseSensitive: false,
+          ).hasMatch(text)
+      ? text.trim().replaceFirst(
+          RegExp(r'^(?:add|log|record)\s+', caseSensitive: false),
+          '',
+        )
+      : text.trim();
   final String lower = trimmed.toLowerCase();
   if (RegExp(
     r'^(?:please\s+|hey\s+)?(?:remind|add|remember|forget|mark|complete|'
@@ -491,7 +507,7 @@ LocalAgentResult? parseMoney(
 
   final bool strongIncome =
       RegExp(
-        r'\b(?:got\s+paid|got\s+(?:my\s+)?salary|received|earned)\b',
+        r'\b(?:got\s+paid|got\s+(?:my\s+)?salary|received|earned|got\s+(?:rs\.?\s*)?\d[\d,.]*\s+from)\b',
         caseSensitive: false,
       ).hasMatch(lower) ||
       RegExp(r'\bincome\b', caseSensitive: false).hasMatch(lower);

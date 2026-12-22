@@ -1,4 +1,4 @@
-// 174 everyday sentences the way students type them: English and romanised
+// 210 everyday sentences the way students type them: English and romanised
 // Nepali (bholi, parsi, aaja, beluka, bihana, 5 baje, sanjha, kharcha, khaye,
 // samjhau), with typos and no punctuation. Each row is what a sensible
 // person would expect. A row that expects NotUnderstood must never become a
@@ -338,11 +338,69 @@ const List<(String, String)> _rows = <(String, String)>[
   ('paid 800 for phone top-up', 'AddSpending|80000|Bills|2026-12-22'),
   ('bought shoes for 1500', 'AddSpending|150000|Other|2026-12-22'),
   ('paid 3000 rent', 'AddSpending|300000|Bills|2026-12-22'),
+  // R1. Polite requests are requests; real questions still never write.
+  ('can you remind me to stretch at 5', 'AddTask|stretch|2026-12-22|17:00'),
+  ('could you add eggs to my list', 'AddTask|eggs|2026-12-22|-'),
+  ('will you add bread to my list', 'AddTask|bread|2026-12-22|-'),
+  ('can i spend 500 today', 'Question|budgetLeft'),
+  ('could i buy a shirt for 900?', 'NotUnderstood'),
+  // R2. Wake-up and routine words mean morning for a bare 4 to 11.
+  ('wake up at 5:30 every day', 'AddHabit|Wake up|check|1|daily|05:30'),
+  ('wake up at 6:15 every day', 'AddHabit|Wake up|check|1|daily|06:15'),
+  ('breakfast at 8 every day', 'AddHabit|Breakfast|check|1|daily|08:00'),
+  ('gym at 6 every day tonight', 'AddHabit|Gym tonight|check|1|daily|18:00'),
+  // R3. "in a week", "in 2 weeks", "in a month" are days ahead at the default time.
+  (
+    'remind me in a week to check results',
+    'AddTask|check results|2026-12-29|09:00',
+  ),
+  ('remind me in 2 weeks to renew', 'AddTask|renew|2027-01-05|09:00'),
+  ('remind me in a month to review', 'AddTask|review|2027-01-22|09:00'),
+  ('remind me in 4 days to pay rent', 'AddTask|pay rent|2026-12-26|09:00'),
+  // R4. 29 February only in a leap year.
+  ('remind me on 29 february to pay', 'NotUnderstood'),
+  ('remind me on 29 feb to pay', 'NotUnderstood'),
+  ('remind me on 28 february to pay', 'AddTask|pay|2027-02-28|09:00'),
+  // R5. Money coming in is income, with or without "add".
+  ('add 500 income from freelancing', 'AddIncome|50000|Income|2026-12-22'),
+  ('got 2000 from dad', 'AddIncome|200000|Income|2026-12-22'),
+  ('add 300 income from tuition', 'AddIncome|30000|Income|2026-12-22'),
+  ('received 1500 from uncle', 'AddIncome|150000|Income|2026-12-22'),
+  // R6. A due mark before a time is not part of the title.
+  ('buy ticket before 5pm', 'AddTask|buy ticket|2026-12-22|17:00'),
+  ('buy milk before 6pm', 'AddTask|buy milk|2026-12-22|18:00'),
+  ('pick up parcel by 6pm', 'AddTask|pick up parcel|2026-12-22|18:00'),
+  // R7. "N ko" notes can be several words.
+  ('150 ko chiya ra samosa', 'AddSpending|15000|Eating out|2026-12-22'),
+  ('200 ko taxi ra bus', 'AddSpending|20000|Transport|2026-12-22'),
+  ('aaja 250 ko momo khaye', 'AddSpending|25000|Eating out|2026-12-22'),
+  // R8. "yaad dilau" is a command, not part of the title.
+  (
+    'bhai lai call garna yaad dilau bholi 6 baje',
+    'AddTask|bhai lai call garna|2026-12-23|18:00',
+  ),
+  (
+    'mama lai phone garna yaad dilau bholi 7 baje',
+    'AddTask|mama lai phone garna|2026-12-23|07:00',
+  ),
+  (
+    'didi lai message garna yaad dilau aaja 8 baje',
+    'AddTask|didi lai message garna|2026-12-22|20:00',
+  ),
+  // R9. Everyday single words are tasks.
+  ('haircut', 'AddTask|haircut|2026-12-22|-'),
+  ('dentist', 'AddTask|dentist|2026-12-22|-'),
+  ('haircut tomorrow', 'AddTask|haircut|2026-12-23|-'),
+  ('medicine', 'AddTask|medicine|2026-12-22|-'),
+  // R10. "from 6 to 8" is a start time, not a title.
+  ('study from 6 to 8', 'AddTask|study|2026-12-22|18:00'),
+  ('revise from 6 to 8', 'AddTask|revise|2026-12-22|18:00'),
+  ('study from 6pm to 8pm', 'AddTask|study|2026-12-22|18:00'),
 ];
 
 void main() {
-  test('the table holds 174 sentences', () {
-    expect(_rows.length, 174);
+  test('the table holds 210 sentences', () {
+    expect(_rows.length, 210);
   });
 
   for (final (String text, String expected) in _rows) {

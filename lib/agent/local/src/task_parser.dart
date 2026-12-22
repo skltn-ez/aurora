@@ -438,8 +438,20 @@ LocalAgentResult? parseTask(
       RegExp(r'\bwake\b|\bwakeup\b', caseSensitive: false).hasMatch(trimmed)
       ? 'am'
       : null;
+  // "study from 6 to 8": the start is the time, so the span is read as "at 6"
+  // (same length, so spans still line up with [trimmed]).
+  final RegExpMatch? fromTo = _fromToPattern.firstMatch(trimmed);
+  final String whenText = fromTo == null
+      ? trimmed
+      : trimmed.replaceRange(
+          fromTo.start,
+          fromTo.end,
+          'at ${fromTo.group(1)}${fromTo.group(2) ?? ''}'.padRight(
+            fromTo.end - fromTo.start,
+          ),
+        );
   final ParsedWhen? when = parseWhen(
-    trimmed,
+    whenText,
     now,
     periodHint: repeat?.periodHint ?? wakeHint,
   );
@@ -475,6 +487,13 @@ LocalAgentResult? parseTask(
   }
 
   final List<AgentSpan> ranges = <AgentSpan>[
+    if (fromTo != null) AgentSpan(fromTo.start, fromTo.end),
+    // "buy ticket before 5pm": the word is a due mark, not part of the title.
+    for (final RegExpMatch m in _dueMarkPattern.allMatches(trimmed))
+      AgentSpan(m.start, m.end),
+    // "bhai lai call garna yaad dilau": the command word belongs to the ask.
+    for (final RegExpMatch m in _yaadPattern.allMatches(trimmed))
+      AgentSpan(m.start, m.end),
     if (hasPrefix) AgentSpan(prefix.start, prefix.end),
     if (repeat != null) repeat.span,
     if (when != null) ...when.covered,
@@ -618,4 +637,25 @@ const Set<String> _bareNouns = <String>{
   'medicine',
   'vegetables',
   'shopping',
+  'haircut',
+  'dentist',
 };
+
+/// "from 6 to 8", "from 6pm till 8pm": the start is the time.
+final RegExp _fromToPattern = RegExp(
+  r'\bfrom\s+(\d{1,2}(?::\d{2})?)(\s*(?:am|pm|a\.m\.|p\.m\.))?\s+(?:to|till|until)\s+'
+  r'\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\b',
+  caseSensitive: false,
+);
+
+/// "before 5pm", "by 6": a due mark before a time, never part of the title.
+final RegExp _dueMarkPattern = RegExp(
+  r'\b(?:before|by|till|until)\s+(?=\d)',
+  caseSensitive: false,
+);
+
+/// "yaad dilau" / "yaad dilaunu": a command word inside the sentence.
+final RegExp _yaadPattern = RegExp(
+  r'\s*\byaad\s+dila\w*\b',
+  caseSensitive: false,
+);
