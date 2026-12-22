@@ -79,6 +79,19 @@ class SuggestionRepository {
     )..orderBy([(s) => OrderingTerm.desc(s.createdAtUtc)])).get(),
   );
 
+  /// Close an open suggestion whose reason no longer holds. Writes no
+  /// change-log row, so it is not history, and it is not a decline: the same
+  /// suggestion may come back when its reason does. A no-op unless open.
+  Future<void> expire(String id) =>
+      (db.update(
+        db.suggestions,
+      )..where((s) => s.id.equals(id) & s.state.equals('open'))).write(
+        SuggestionsCompanion(
+          state: const Value('expired'),
+          decidedAtUtc: Value(ctx.clock().toUtc().toIso8601String()),
+        ),
+      );
+
   /// Accept or dismiss a suggestion.
   Future<void> decide(String id, String state, {String who = 'user'}) =>
       db.transaction(() async {
