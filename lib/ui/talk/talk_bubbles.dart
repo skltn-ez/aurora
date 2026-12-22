@@ -6,13 +6,28 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../assistant/assistant.dart';
 import '../shared/shared.dart';
+import 'talk_fix.dart';
 
 /// A user bubble: dark pill, right aligned, with the understood parts
 /// highlighted — titles blue, times and amounts peach.
 class TalkUserBubble extends StatelessWidget {
-  const TalkUserBubble({super.key, required this.entry});
+  const TalkUserBubble({
+    super.key,
+    required this.entry,
+    this.showFix = false,
+    this.fixing = false,
+    this.onFix,
+  });
 
   final UserEntry entry;
+
+  /// Shows the "Fix what I heard" button under the bubble.
+  final bool showFix;
+
+  /// Whether this message is the one being corrected now.
+  final bool fixing;
+
+  final VoidCallback? onFix;
 
   static const double _maxWidth = 300;
 
@@ -61,29 +76,38 @@ class TalkUserBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
-    return Align(
-      alignment: Alignment.centerRight,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: _maxWidth),
-        child: Container(
-          margin: const EdgeInsets.only(top: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
-          decoration: BoxDecoration(
-            color: c.pill,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-              bottomLeft: Radius.circular(24),
-              bottomRight: Radius.circular(6),
-            ),
-          ),
-          child: Text.rich(
-            TextSpan(
-              style: theme.text.talkBubble.copyWith(color: c.onpill),
-              children: _spans(context),
-            ),
+    final Widget bubble = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: _maxWidth),
+      child: Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+        decoration: BoxDecoration(
+          color: c.pill,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(24),
+            topRight: Radius.circular(24),
+            bottomLeft: Radius.circular(24),
+            bottomRight: Radius.circular(6),
           ),
         ),
+        child: Text.rich(
+          TextSpan(
+            style: theme.text.talkBubble.copyWith(color: c.onpill),
+            children: _spans(context),
+          ),
+        ),
+      ),
+    );
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          bubble,
+          if (showFix && onFix != null)
+            TalkFixButton(fixing: fixing, onPressed: onFix!),
+        ],
       ),
     );
   }

@@ -21,6 +21,8 @@ class FakeAssistant implements Assistant {
 
   List<ChatEntry> chat = <ChatEntry>[];
   final List<String> sent = <String>[];
+  final List<({String text, bool heard, String? replaces})> sendCalls =
+      <({String text, bool heard, String? replaces})>[];
   final List<String> confirmed = <String>[];
   final List<String> rejected = <String>[];
   final List<String> undoneCards = <String>[];
@@ -31,6 +33,7 @@ class FakeAssistant implements Assistant {
 
   UndoAnswer undoAnswer = UndoAnswer.done;
   UndoAnswer undoAddedAnswer = UndoAnswer.done;
+  SendOutcome sendOutcome = SendOutcome.answered;
   PhotoReadiness readiness = PhotoReadiness.ready;
   PhotoAnswer photoAnswer = const PhotoCancelled();
   AddedHandle nextHandle = const AddedHandle('handle-1', 'target-1');
@@ -40,6 +43,9 @@ class FakeAssistant implements Assistant {
   /// a test can look at the reading state.
   bool holdPhoto = false;
   Completer<PhotoAnswer>? _held;
+
+  /// When set, [send] waits until this completes.
+  Completer<void>? sendBlock;
 
   /// Ends a held read with [photoAnswer].
   void finishHeldPhoto() {
@@ -68,8 +74,11 @@ class FakeAssistant implements Assistant {
     String? replaces,
   }) async {
     sent.add(text);
+    sendCalls.add((text: text, heard: heard, replaces: replaces));
     onSend?.call(text);
-    return SendOutcome.answered;
+    final Completer<void>? block = sendBlock;
+    if (block != null) await block.future;
+    return sendOutcome;
   }
 
   @override

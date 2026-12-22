@@ -43,6 +43,9 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 28 picking the right heard word | OpenCode, tokenharbour deepseek-v4.1-flash | logic | no | word list far too broad, it changed correct sentences ("mail the doctor"); fixed in review. Its free usage ran out near the end | - |
 | 22 Dec | 32 own services in Settings, no screens | OpenCode, iceman-free | integration | mostly | one small rule fixed, and it noticed that the voice setting had two names | 7 min |
 | 22 Dec | 31 correcting a misheard message, engine | OpenCode, iceman-free | logic | no | a waiting question could be lost or used wrongly, a failed save lost the old answer, three tests set up wrong; fixed in review | 11 min |
+| 22 Dec | 30 task groups, data | OpenCode, apinex deepseek-v4.1-flash | data | not finished | stopped halfway and asked a question | about 30 min |
+| 22 Dec | 36 task groups, data, second half | OpenCode, iceman-free | data | mostly | the code was right, three of its tests were set up wrong | under 40 min |
+| 22 Dec | 35 correcting a misheard message, screen | OpenCode, iceman-free | UI | mostly | large text overflowed, Cancel left the microphone on | under 40 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

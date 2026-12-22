@@ -20,6 +20,8 @@ class TalkChatList extends StatelessWidget {
     required this.onConfirm,
     required this.onReject,
     this.onEdit,
+    this.fixingId,
+    this.onFix,
   });
 
   final ScrollController controller;
@@ -35,6 +37,12 @@ class TalkChatList extends StatelessWidget {
   final ValueChanged<CardEntry> onUndo;
   final ValueChanged<CardEntry> onConfirm;
   final ValueChanged<CardEntry> onReject;
+
+  /// The heard message being corrected, when there is one.
+  final String? fixingId;
+
+  /// Starts correcting a heard message.
+  final ValueChanged<UserEntry>? onFix;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +79,12 @@ class TalkChatList extends StatelessWidget {
 
   Widget _tile(ChatEntry entry) {
     return switch (entry) {
-      UserEntry user => TalkUserBubble(entry: user),
+      UserEntry user => TalkUserBubble(
+        entry: user,
+        showFix: user.canFix && !thinking && onFix != null,
+        fixing: fixingId == user.id,
+        onFix: onFix == null ? null : () => onFix!(user),
+      ),
       TextEntry text => TalkTextBubble(
         entry: text,
         onAction: actionFor(text.action),

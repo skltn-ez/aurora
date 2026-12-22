@@ -15,6 +15,7 @@ import '../../platform/voice/voice.dart';
 import '../shared/shared.dart';
 import '../today/today_toast.dart';
 import 'talk_composer.dart';
+import 'talk_fix.dart';
 import 'talk_list.dart';
 
 /// Talk page. [onBack] leaves the page; the camera, keys and memory buttons
@@ -47,6 +48,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     with WidgetsBindingObserver {
   final ScrollController _scroll = ScrollController();
   final TextEditingController _draft = TextEditingController();
+  final FocusNode _focus = FocusNode();
 
   // Read once in initState: ref must not be used in dispose.
   late final Assistant _assistant;
@@ -76,6 +78,11 @@ class _TalkPageState extends ConsumerState<TalkPage>
   bool _voiceFinished = false;
   String _partial = '';
   double _level = 0;
+
+  // Fixing a heard message.
+  String? _fixingId;
+  String _keptDraft = '';
+  String _fixingOriginalText = '';
 
   @override
   void initState() {
@@ -113,6 +120,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     unawaited(_voice.stopSpeaking());
     _scroll.dispose();
     _draft.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -123,6 +131,70 @@ class _TalkPageState extends ConsumerState<TalkPage>
         state == AppLifecycleState.hidden) {
       _cancelVoice();
       unawaited(_voice.stopSpeaking());
+    }
+  }
+
+  // ---------------------------------------------------------------
+  // Fixing
+  // ---------------------------------------------------------------
+
+  bool get _fixing => _fixingId != null;
+
+  void _startFix(UserEntry entry) {
+    if (_thinking) return;
+    if (_fixingId == entry.id) {
+      // Already fixing this one: just refocus the field.
+      _focusFieldEnd();
+      return;
+    }
+    setState(() {
+      if (_fixingId == null) {
+        _keptDraft = _draft.text;
+      }
+      _fixingId = entry.id;
+      _fixingOriginalText = entry.text;
+      _draft.text = entry.text;
+      _draft.selection = TextSelection.collapsed(offset: entry.text.length);
+    });
+    _endVoice();
+    _focusFieldEnd();
+  }
+
+  void _cancelFix() {
+    if (!_fixing) return;
+    // Words still being heard were meant for the fix: do not send them.
+    if (_listening) _endVoice();
+    setState(_endFixingRestoreDraftLocked);
+  }
+
+  void _endFixingRestoreDraftLocked() {
+    _draft.text = _keptDraft;
+    _draft.selection = TextSelection.collapsed(offset: _keptDraft.length);
+    _fixingId = null;
+    _keptDraft = '';
+    _fixingOriginalText = '';
+  }
+
+  void _focusFieldEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focus.requestFocus();
+      _draft.selection = TextSelection.collapsed(offset: _draft.text.length);
+    });
+  }
+
+  void _syncFixingLocked() {
+    final String? id = _fixingId;
+    if (id == null) return;
+    UserEntry? found;
+    for (final ChatEntry e in _entries) {
+      if (e is UserEntry && e.id == id) {
+        found = e;
+        break;
+      }
+    }
+    if (found == null || !found.canFix) {
+      _endFixingRestoreDraftLocked();
     }
   }
 
@@ -140,7 +212,10 @@ class _TalkPageState extends ConsumerState<TalkPage>
       }
     }
     _loaded = true;
-    setState(() => _entries = List<ChatEntry>.of(entries));
+    setState(() {
+      _entries = List<ChatEntry>.of(entries);
+      _syncFixingLocked();
+    });
     _maybeScroll();
   }
 
@@ -173,12 +248,39 @@ class _TalkPageState extends ConsumerState<TalkPage>
     });
   }
 
-  void _send(String raw) {
+  void _send(String raw, {bool heard = false}) {
     final String text = raw.trim();
     if (text.isEmpty) return;
+    final String? replaces = _fixingId;
+    final String original = _fixingOriginalText;
+    if (replaces != null) {
+      // Same words as before: fixing just ends, nothing is sent, no toast.
+      if (text == original.trim()) {
+        setState(_endFixingRestoreDraftLocked);
+        return;
+      }
+      setState(_endFixingRestoreDraftLocked);
+      unawaited(_sendFix(text, replaces));
+      return;
+    }
     _draft.clear();
-    unawaited(_assistant.send(text));
+    unawaited(_assistant.send(text, heard: heard));
     if (mounted) setState(() {});
+  }
+
+  Future<void> _sendFix(String text, String replaces) async {
+    final SendOutcome outcome;
+    try {
+      outcome = await _assistant.send(text, heard: true, replaces: replaces);
+    } catch (_) {
+      if (mounted) _toast("Couldn't send that. Try again.");
+      return;
+    }
+    if (!mounted) return;
+    if (outcome == SendOutcome.kept) {
+      _toast(kTalkFixKeptToast);
+    }
+    // stopped: nothing. answered: the stream updates the chat.
   }
 
   // ---------------------------------------------------------------
@@ -223,7 +325,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   void _heard(String text) {
     _endVoice();
     // Empty means nothing was said: back to normal, nothing sent.
-    if (text.trim().isNotEmpty) _send(text);
+    if (text.trim().isNotEmpty) _send(text, heard: true);
   }
 
   void _voiceProblem(VoiceProblem problem) {
@@ -377,6 +479,8 @@ class _TalkPageState extends ConsumerState<TalkPage>
                 onUndo: (CardEntry card) => unawaited(_undoCard(card)),
                 onConfirm: _confirm,
                 onReject: _reject,
+                fixingId: _fixingId,
+                onFix: _startFix,
               ),
             ),
             TalkComposer(
@@ -385,11 +489,16 @@ class _TalkPageState extends ConsumerState<TalkPage>
               partial: _partial,
               level: _level,
               draft: _draft,
+              focusNode: _focus,
               onDraftChanged: () => setState(() {}),
               onSend: _send,
               onCamera: widget.onOpenCamera,
               onSpeak: _startListening,
               onStop: _finishListening,
+              fixHintText: _fixing
+                  ? talkFixHint(draftEmpty: _draft.text.trim().isEmpty)
+                  : null,
+              onCancelFix: _fixing ? _cancelFix : null,
             ),
           ],
         ),

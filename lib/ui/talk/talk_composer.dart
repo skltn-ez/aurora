@@ -5,6 +5,7 @@ library;
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
+import 'talk_fix.dart';
 import 'talk_widgets.dart';
 
 class TalkComposer extends StatelessWidget {
@@ -20,6 +21,9 @@ class TalkComposer extends StatelessWidget {
     required this.onCamera,
     required this.onSpeak,
     required this.onStop,
+    this.fixHintText,
+    this.onCancelFix,
+    this.focusNode,
   });
 
   final List<String> hints;
@@ -37,15 +41,23 @@ class TalkComposer extends StatelessWidget {
   final VoidCallback onSpeak;
   final VoidCallback onStop;
 
+  /// When set, the hint chips give way to the correction row.
+  final String? fixHintText;
+  final VoidCallback? onCancelFix;
+  final FocusNode? focusNode;
+
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final bool hasDraft = draft.text.trim().isNotEmpty;
+    final bool fixing = onCancelFix != null && fixHintText != null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
-        if (hints.isNotEmpty)
+        if (fixing)
+          TalkFixRow(hint: fixHintText!, onCancel: onCancelFix!)
+        else if (hints.isNotEmpty)
           SizedBox(
             height: 48,
             child: ListView.separated(
@@ -102,6 +114,7 @@ class TalkComposer extends StatelessWidget {
                 Expanded(
                   child: TextField(
                     controller: draft,
+                    focusNode: focusNode,
                     onChanged: (_) => onDraftChanged(),
                     onSubmitted: onSend,
                     textInputAction: TextInputAction.send,
