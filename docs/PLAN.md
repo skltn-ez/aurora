@@ -22,8 +22,22 @@ keys, no server, on-device alarms, WorkManager for check-ins, the Android calend
 | 12 | Insights, Analytics, Settings, Welcome | OpenCode | `lib/ui/insights/`, `lib/ui/settings/`, `lib/ui/welcome/` | 2, 3 | Matches design, no sample data |
 | 13 | Check-ins and suggestions | Devin | `lib/agent/checkins/` | 8, 9 | Respects quiet hours and toggles |
 | 14 | Updates from GitHub | Devin | `lib/platform/updates/` | 1, repo | Old signed build updates to a new one with data kept |
+| 15 | Memory data: facts, their source, change log, undo, export | Devin | `lib/data/` (memory files) | 2 | Tests cover off, clear, duplicate facts and undo |
+| 16 | Memory in the agent: "remember that...", asking before saving a noticed pattern, choosing facts for a request | Devin | `lib/agent/memory/` | 4, 9, 15 | Nothing is saved without a request or a yes |
+| 17 | Memory page in Settings | OpenCode | `lib/ui/settings/memory/` | 12, 15, design synced | Matches design |
 
 Two agents may run at once only when their packages share no files and neither needs the other.
+
+## Memory
+Requested by the user on 2026-12-22. Short facts about the user, on their own page in Settings.
+- Groups: routine, food, money, and how the user likes to be talked to.
+- A fact is saved only when the user says so ("remember that...") or agrees after Aurora notices a pattern.
+  A declined pattern is not asked again.
+- Each fact shows where it came from and can be edited or deleted. The user can clear all or turn memory off.
+  Off means nothing new is saved and no fact is used or sent.
+- Facts stay on the phone. Only the ones a request needs go to the AI service whose key is in use, and the
+  page says so. Text that looks like a key or password is never saved.
+- Changes appear in the change history. Clearing memory also removes the fact text from that history.
 
 ## Updates
 - Read the latest public GitHub release. No token in the app.
