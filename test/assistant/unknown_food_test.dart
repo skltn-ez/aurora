@@ -3,6 +3,7 @@ import 'package:aurora/assistant/answers.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/planner.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 
 import 'support.dart';
 
@@ -74,5 +75,17 @@ void main() {
       seen.add(say.text);
     }
     expect(seen, <String>[unknownFoodWithReader, unknownFoodWithoutReader]);
+  });
+
+  test('a refused key leads to the keys, not to the camera', () async {
+    final env = Env();
+    addTearDown(env.close);
+    final ai = FakeAi()..script.add(http.Response('{}', 401));
+    final rig = Rig(env, transport: ai.transport);
+    await rig.saveClaudeKey();
+    await rig.engine.send('I had two zorbleflakes');
+    final answer = (await rig.chat()).whereType<TextEntry>().last;
+    expect(answer.text, startsWith('That key was not accepted.'));
+    expect(answer.action, TextAction.openKeys);
   });
 }

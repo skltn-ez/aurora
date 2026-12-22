@@ -14,6 +14,8 @@ const List<FoodEntry> builtInFoods = <FoodEntry>[
   FoodEntry('jhol momo', kcal: 290, protein: 11, carbs: 30, fat: 14),
   FoodEntry('kothey momo', kcal: 250, protein: 10, carbs: 26, fat: 12),
   FoodEntry('roti', kcal: 120, protein: 4, carbs: 22, fat: 2),
+  FoodEntry('chapati', kcal: 120, protein: 4, carbs: 22, fat: 2),
+  FoodEntry('chapatti', kcal: 120, protein: 4, carbs: 22, fat: 2),
   FoodEntry('paratha', kcal: 260, protein: 6, carbs: 34, fat: 11),
   FoodEntry('aloo paratha', kcal: 320, protein: 8, carbs: 46, fat: 12),
   FoodEntry('chiya', kcal: 90, protein: 3, carbs: 12, fat: 3),

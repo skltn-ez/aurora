@@ -221,7 +221,15 @@ MealItem? _itemFromChunk(String raw, FoodIndex index) {
   if (cleaned.isEmpty) {
     return null;
   }
-  final _QuantityResult parsed = _parseQuantity(cleaned);
+  _QuantityResult parsed = _parseQuantity(cleaned);
+  // Phones write "two chapati" as "to chapati". Only before a known food.
+  final RegExpMatch? heardTwo = RegExp(
+    r'^too?\s+(.+)$',
+    caseSensitive: false,
+  ).firstMatch(cleaned);
+  if (heardTwo != null && index.lookup(heardTwo.group(1)!) != null) {
+    parsed = _QuantityResult(2, heardTwo.group(1)!);
+  }
   // "2 momo plates" is two momo: the container word is not food.
   final String remainder = collapseWhitespace(parsed.remainder).replaceFirst(
     RegExp(

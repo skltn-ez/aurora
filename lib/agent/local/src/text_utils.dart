@@ -119,3 +119,17 @@ String stripTrailingPunctuationWithRange(String text, List<AgentSpan> ranges) {
   }
   return blankRanges(text, ranges);
 }
+
+final RegExp _dottedMeridiem = RegExp(
+  r'(\d\s*)([ap])\.\s?m\b\.?',
+  caseSensitive: false,
+);
+
+/// Writes "1:00 a.m." as "1:00   am", the way phones spell a heard time.
+///
+/// The length stays the same, so spans still fit the user's own text.
+String plainMeridiem(String text) => text.replaceAllMapped(
+  _dottedMeridiem,
+  (Match m) =>
+      '${m.group(1)}${'${m.group(2)}m'.padLeft(m.group(0)!.length - m.group(1)!.length)}',
+);

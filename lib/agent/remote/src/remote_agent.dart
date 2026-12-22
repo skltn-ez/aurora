@@ -52,11 +52,19 @@ enum RemoteUnavailableReason {
 
 /// The caller should use the built-in parser. [message] is safe to show.
 final class RemoteUnavailable<T> extends RemoteOutcome<T> {
-  const RemoteUnavailable(this.reason, this.message, {this.service});
+  const RemoteUnavailable(
+    this.reason,
+    this.message, {
+    this.service,
+    this.keyRefused = false,
+  });
 
   final RemoteUnavailableReason reason;
   final String message;
   final AiService? service;
+
+  /// The service turned the saved key down, so a photo would fail too.
+  final bool keyRefused;
 }
 
 final class RemoteCancelled<T> extends RemoteOutcome<T> {
@@ -316,6 +324,11 @@ final class RemoteAgent {
     final String message = reason == RemoteUnavailableReason.allKeysFailed
         ? 'None of your saved keys worked. Using the built-in answers.'
         : last.userMessage;
-    return RemoteUnavailable<T>(reason, message, service: lastService);
+    return RemoteUnavailable<T>(
+      reason,
+      message,
+      service: lastService,
+      keyRefused: last.kind == AiErrorKind.badKey,
+    );
   }
 }

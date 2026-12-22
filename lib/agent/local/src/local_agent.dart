@@ -10,6 +10,7 @@ import 'food_parser.dart';
 import 'habit_parser.dart';
 import 'memory_parser.dart';
 import 'models.dart';
+import 'text_utils.dart';
 import 'money_parser.dart';
 import 'question_parser.dart';
 import 'smalltalk_parser.dart';
@@ -30,7 +31,7 @@ class LocalAgent {
     DateTime now, [
     LocalAgentContext context = const LocalAgentContext(),
   ]) {
-    final String original = text.trim();
+    final String original = plainMeridiem(text.trim());
     if (original.isEmpty) {
       return const NotUnderstood(suggestion: _suggestion);
     }

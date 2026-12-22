@@ -56,7 +56,7 @@ extension _ServiceAnswers on AssistantEngine {
         return [
           await _failedAnswer('The AI service would not answer that.', parsed),
         ];
-      case RemoteUnavailable(:final reason, :final message):
+      case RemoteUnavailable(:final reason, :final message, :final keyRefused):
         if (reason == RemoteUnavailableReason.noKey) {
           if (_unknownFood(parsed)) return [await _offline(parsed)];
           return [
@@ -66,6 +66,13 @@ extension _ServiceAnswers on AssistantEngine {
               action: TextAction.openKeys,
             ),
           ];
+        }
+        if (keyRefused) {
+          // Never offer the camera here: a photo needs the same key.
+          final rest = _unknownFood(parsed)
+              ? "I don't know the calories for that food yet."
+              : suggestionText;
+          return [SayStep('$message $rest', action: TextAction.openKeys)];
         }
         return [await _failedAnswer(message, parsed)];
     }
