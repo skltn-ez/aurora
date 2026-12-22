@@ -34,10 +34,12 @@ Requested by the user on 2026-12-22. Short facts about the user, on their own pa
 - A fact is saved only when the user says so ("remember that...") or agrees after Aurora notices a pattern.
   A declined pattern is not asked again.
 - Each fact shows where it came from and can be edited or deleted. The user can clear all or turn memory off.
-  Off means nothing new is saved and no fact is used or sent.
+  Off means nothing new is saved and no fact is used or sent. A separate switch turns off noticing patterns.
 - Facts stay on the phone. Only the ones a request needs go to the AI service whose key is in use, and the
-  page says so. Text that looks like a key or password is never saved.
-- Changes appear in the change history. Clearing memory also removes the fact text from that history.
+  page says so.
+- Changes appear in the change history. Clearing memory also removes the fact text
+  from that history. Undo works until the app closes.
+- Passwords, PINs, card numbers and keys are refused. "Remember to ..." is a task, not a fact.
 
 ## Updates
 - Read the latest public GitHub release. No token in the app.

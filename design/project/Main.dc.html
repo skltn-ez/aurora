@@ -328,7 +328,7 @@ input::placeholder{color:var(--mute);opacity:1}
 
 <sc-if value="{{ isSettings }}" hint-placeholder-val="{{ false }}">
 <header style="flex: none; padding: 52px 16px 8px; display: flex; align-items: center; gap: 12px"><button onClick="{{ settingsBack }}" aria-label="Back" style="width: 48px; height: 48px; border-radius: 24px; background: var(--card); display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4.5L7 11l6.5 6.5"/></svg></button><h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 34px; line-height: 1.1">{{ paneTitle }}</h1></header>
-<main style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 14px">
+<main ref="{{ paneRef }}" style="flex: 1; min-height: 0; overflow-y: auto; box-sizing: border-box; padding: 12px 16px 32px; display: flex; flex-direction: column; gap: 14px">
 <sc-if value="{{ isRoot }}" hint-placeholder-val="{{ true }}">
 <label style="flex: none; background: var(--card); border-radius: 24px; padding: 14px 20px; display: flex; flex-direction: column"><span style="color: var(--mute); font-size: 15px">What I call you</span><input value="{{ name }}" onChange="{{ onName }}" autocomplete="off" style="height: 40px; border: 0; padding: 0; background: none; font-size: 21px; font-weight: 600; border-radius: 6px"></label>
 <section style="flex: none; background: var(--card); border-radius: 28px; padding: 8px 16px 8px 20px">
@@ -336,6 +336,18 @@ input::placeholder{color:var(--mute);opacity:1}
 </section>
 </sc-if>
 <sc-if value="{{ isPane }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ isMem }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ mm.asks }}" hint-placeholder-val="{{ true }}"><section aria-label="Should I remember this?" class="calm" style="flex: none; background: var(--pill); color: var(--onpill); border-radius: 28px; padding: 18px 20px">
+<p style="margin: 0; color: var(--onmute); font-size: 15px">Should I remember this?</p><p style="margin: 4px 0 0; font-size: 19px; font-weight: 600; line-height: 1.3; text-wrap: pretty">{{ mm.guess }}</p><p style="margin: 4px 0 0; color: var(--onmute); font-size: 15px">{{ mm.why }}</p>
+<div style="display: flex; gap: 8px; margin-top: 14px"><button onClick="{{ mm.yes }}" style="height: 44px; padding: 0 20px; border-radius: 22px; background: var(--onpill); color: var(--pill); font-weight: 600">Remember</button><button onClick="{{ mm.no }}" style="height: 44px; padding: 0 18px; border-radius: 22px; background: var(--pill2); color: var(--onpill); font-weight: 600">No, don't</button></div>
+</section></sc-if>
+<section style="flex: none; background: var(--card); border-radius: 28px; padding: 14px 20px 12px; opacity: {{ mm.fade }}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px"><h2 style="margin: 0; font-size: 18px; font-weight: 600">What I know about you</h2><button onClick="{{ mm.add }}" style="flex: none; height: 44px; padding: 0 16px; border-radius: 22px; background: var(--soft); font-weight: 600">+ Add</button></div>
+<sc-for list="{{ mm.groups }}" as="d" hint-placeholder-count="3"><h3 style="margin: 14px 0 2px; font-size: 15px; font-weight: 600; color: var(--mute)">{{ d.name }}</h3>
+<sc-for list="{{ d.rows }}" as="r" hint-placeholder-count="2"><button onClick="{{ r.open }}" style="width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 6px 0; text-align: left"><span style="flex: 1; min-width: 0"><span style="display: block; line-height: 1.3; font-weight: 600; text-wrap: pretty">{{ r.text }}</span><span style="display: block; color: var(--mute2); font-size: 15px">{{ r.from }}</span></span><svg width="10" height="16" viewBox="0 0 10 16" fill="none" stroke="#5A6069" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M2 2l6 6-6 6"/></svg></button></sc-for></sc-for>
+<sc-if value="{{ mm.empty }}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 8px; color: var(--mute); text-wrap: pretty">Nothing yet. Tell me "remember that I'm vegetarian", or add something here.</p></sc-if>
+</section>
+</sc-if>
 <sc-if value="{{ isUpd }}" hint-placeholder-val="{{ false }}">
 <section style="flex: none; background: var(--card); border-radius: 28px; padding: 20px">
 <div role="status"><p style="margin: 0; font-size: 21px; font-weight: 600; line-height: 1.25; text-wrap: pretty">{{ up.head }}</p><p style="margin: 4px 0 0; color: var(--mute); font-size: 15px; text-wrap: pretty">{{ up.sub }}</p></div>
@@ -517,6 +529,15 @@ input::placeholder{color:var(--mute);opacity:1}
 <sc-if value="{{ rc.found }}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ rc.cats }}" as="o" hint-placeholder-count="5"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div><button onClick="{{ rc.add }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ rc.cta }}</button></sc-if>
 </section>
 </sc-if>
+<sc-if value="{{ sheetMem }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="{{ me.head }}" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">{{ me.head }}</h2><p style="margin: 4px 0 0; color: var(--mute); text-wrap: pretty">{{ me.from }}</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<label style="display: block"><span style="display: block; margin: 0 0 8px; color: var(--mute); font-size: 15px">What to remember</span><textarea value="{{ me.text }}" onChange="{{ me.onText }}" rows="2" maxlength="140" placeholder="I don't eat meat" style="display: block; width: 100%; box-sizing: border-box; border: 0; border-radius: 18px; padding: 14px 16px; background: var(--soft); color: inherit; font: inherit; font-size: 17px; line-height: 1.35; resize: none"></textarea></label>
+<div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">It's about</p><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ me.groups }}" as="o" hint-placeholder-count="4"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div></div>
+<div style="display: flex; flex-direction: column; gap: 6px"><button onClick="{{ me.save }}" disabled="{{ me.blank }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600; opacity: {{ me.fade }}">{{ me.cta }}</button>
+<sc-if value="{{ me.canDrop }}" hint-placeholder-val="{{ true }}"><button onClick="{{ me.drop }}" style="height: 48px; font-weight: 600; color: var(--red)">Forget this</button></sc-if></div>
+</section>
+</sc-if>
 <sc-if value="{{ sheetEvent }}" hint-placeholder-val="{{ false }}">
 <section class="up" role="dialog" aria-label="Event" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
 <div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">{{ ev.title }}</h2><p style="margin: 4px 0 0; color: var(--mute)">{{ ev.when }}</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
@@ -572,6 +593,7 @@ const CALS = { google: ['Google Calendar', 'Google', 'You sign in with Google an
 const NOW = 560;
 const VIEWS = {
   'today dark': { screen: 'today', theme: 'dark' }, 'talk dark': { screen: 'talk', theme: 'dark' }, 'food dark': { screen: 'food', theme: 'dark' }, 'money dark': { screen: 'money', theme: 'dark' }, 'insights dark': { screen: 'insights', theme: 'dark' }, 'settings dark': { screen: 'settings', pane: 'today', theme: 'dark' },
+  'settings memory': { screen: 'settings', pane: 'mem' }, 'edit memory': { screen: 'settings', pane: 'mem', sheet: { type: 'mem', id: 903 } },
   'settings updates': { screen: 'settings', pane: 'upd' }, 'update found': { screen: 'settings', pane: 'upd', upd: 'found' }, 'update failed': { screen: 'settings', pane: 'upd', upd: 'fail' },
   'update allow': { screen: 'settings', pane: 'upd', upd: 'allow' }, 'update unsafe': { screen: 'settings', pane: 'upd', upd: 'bad' },
   'settings analytics': { screen: 'settings', pane: 'log' }, agenda: { screen: 'agenda' }, 'edit event': { screen: 'agenda', sheet: { type: 'event', id: 71 }, cals: ['google', 'outlook'] },
@@ -627,26 +649,37 @@ const pill = (on) => ({ on, bg: on ? 'var(--pill)' : 'var(--soft)', ink: on ? 'v
 const box = (on) => ({ fill: on ? '#1F6BFF' : 'transparent', edge: on ? '#1F6BFF' : '#8A919B', tick: on ? 0 : 18 });
 
 // Analytics: every change in the app is written down. kind: [name, colour, how many earlier this week]
-const KINDS = { task: ['Tasks', '#1F6BFF', 15], habit: ['Habits', GREEN, 12], food: ['Food', '#F08A24', 7], money: ['Money', LIME, 5], set: ['Settings', 'var(--mute3)', 3] };
+const KINDS = { task: ['Tasks', '#1F6BFF', 15], habit: ['Habits', GREEN, 12], food: ['Food', '#F08A24', 7], money: ['Money', LIME, 5], mem: ['Memory', '#A23BC4', 1], set: ['Settings', 'var(--mute3)', 2] };
 const EARLIER = [['Wed', 9], ['Thu', 6], ['Fri', 11], ['Sat', 7], ['Sun', 4], ['Mon', 5]];
 const LOG = [
   ['Yesterday', '10:12 am', 'You', 'task', 'Finished Book train tickets'], ['Yesterday', '1:40 pm', 'You', 'money', 'Added Bus card, Rs 500'], ['Yesterday', '6:05 pm', 'You', 'money', 'Added Vegetables and rice, Rs 1,450'],
   ['Yesterday', '9:30 pm', 'Aurora', 'task', 'Added Call the dentist, Tomorrow, 10:00 am'], ['Yesterday', '10:20 pm', 'You', 'habit', 'Night routine, all steps done'],
   ['Today', '8:02 am', 'You', 'task', 'Finished Take vitamins'], ['Today', '8:20 am', 'Aurora', 'food', 'Added Oats, milk, berries, 420 kcal'], ['Today', '9:05 am', 'You', 'habit', 'Drink water, 5 of 8 glasses']
 ].map(([day, time, by, kind, text], n) => ({ key: 'old' + n, day, time, by, kind, text }));
-const SETS = { kcal: 'Daily calories', p: 'Protein goal', c: 'Carbs goal', f: 'Fat goal', time: 'Default reminder time', lead: 'Reminder lead time', snooze: 'Snooze time', quiet: 'Quiet hours', quietFrom: 'Quiet hours start', quietTo: 'Quiet hours end', sToday: 'Schedule suggestions', sFood: 'Food tips', sInsights: 'Weekly suggestions', sMoney: 'Money tips', cur: 'Currency', ask: 'Ask before adding', speak: 'Read answers aloud', keepPhotos: 'Keep food photos', level: 'Answer quality', fallback: 'Key fallback', habitView: 'Habits view', calWay: 'Calendar sync', calHome: 'Calendar for tasks', calStep: 'Sync between calendars', calNext: "What's next on Today", upAuto: 'Automatic update checks', upWifi: 'Wi-Fi only downloads' };
+const SETS = { kcal: 'Daily calories', p: 'Protein goal', c: 'Carbs goal', f: 'Fat goal', time: 'Default reminder time', lead: 'Reminder lead time', snooze: 'Snooze time', quiet: 'Quiet hours', quietFrom: 'Quiet hours start', quietTo: 'Quiet hours end', sToday: 'Schedule suggestions', sFood: 'Food tips', sInsights: 'Weekly suggestions', sMoney: 'Money tips', cur: 'Currency', ask: 'Ask before adding', speak: 'Read answers aloud', keepPhotos: 'Keep food photos', level: 'Answer quality', fallback: 'Key fallback', habitView: 'Habits view', calWay: 'Calendar sync', calHome: 'Calendar for tasks', calStep: 'Sync between calendars', calNext: "What's next on Today", upAuto: 'Automatic update checks', upWifi: 'Wi-Fi only downloads', mem: 'Memory', memAsk: 'Noticing patterns' };
+// Memory: short facts about the person. These are samples.
+const ABOUT = { routine: 'Routine', food: 'Food', money: 'Money', talk: 'How I talk to you' };
+const FACTS = [
+  { id: 901, about: 'routine', text: 'You keep Sunday mornings free', from: 'You told me on 12 December' }, { id: 902, about: 'routine', text: 'You focus best before noon', from: 'I noticed, you said yes' },
+  { id: 903, about: 'food', text: "You're allergic to peanuts", from: 'You told me on 9 December' }, { id: 904, about: 'money', text: 'You get paid on the 1st', from: 'I noticed, you said yes' },
+  { id: 905, about: 'talk', text: 'You like short answers', from: 'You told me on 9 December' }
+];
+const GUESS = { about: 'routine', text: 'You skip the gym after 5 pm', why: 'It happened 4 times this month' };
+// Turn "I'm vegetarian" into "You're vegetarian" and guess what it is about
+const factOf = (t) => cap(t.trim().replace(/[.!]+$/, '').replace(/\bI'm\b|\bI am\b/gi, "you're").replace(/\bI've\b/gi, "you've").replace(/\bI\b/g, 'you').replace(/\bmy\b/gi, 'your').replace(/\bme\b/gi, 'you'));
+const aboutOf = (t) => /\b(eat|food|vegetarian|vegan|allerg\w*|drink|coffee|tea|sugar|meat|breakfast|lunch|dinner|hungry)\b/i.test(t) ? 'food' : /\b(paid|salary|rent|budget|money|spend|save|bills?)\b/i.test(t) ? 'money' : /\b(answers?|repl(y|ies)|talk|call (me|you)|emoji|tone|short)\b/i.test(t) ? 'talk' : 'routine';
 // Updates come from the releases page on GitHub. The version, size and notes are samples.
 const NEWEST = '1.1.0', SIZE = 24, NEWS = ['Dark mode', 'Analytics, with a history of every change', 'Drag through your habits side by side'];
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.logRef = { current: null };
+    this.logRef = { current: null }; this.paneRef = { current: null };
     this.timers = {};
     this.state = {
       screen: null, sheet: undefined, alert: undefined, stage: null, pane: undefined, step: null,
       from: 'today', draft: '', listening: false, thinking: false, gym: 'ask', toast: null, planOff: {},
       metric: 'tasks', day: null, tipsOn: {}, amounts: PARTS.map((p) => p.start), next: 100, name: 'skltn',
-      set: { kcal: 2100, p: 120, c: 240, f: 70, time: 540, lead: 10, snooze: 10, quiet: true, quietFrom: 1320, quietTo: 420, sToday: true, sFood: true, sInsights: true, sMoney: true, cur: 'Rs', groceries: 12000, out: 6000, travel: 4000, bills: 8000, fun: 5000, ask: false, speak: false, keepPhotos: true, level: 'mid', fallback: true, habitView: 'stack', calWay: 'both', calHome: 'google', calStep: false, calNext: true, track: true, upAuto: true, upWifi: true },
+      set: { kcal: 2100, p: 120, c: 240, f: 70, time: 540, lead: 10, snooze: 10, quiet: true, quietFrom: 1320, quietTo: 420, sToday: true, sFood: true, sInsights: true, sMoney: true, cur: 'Rs', groceries: 12000, out: 6000, travel: 4000, bills: 8000, fun: 5000, ask: false, speak: false, keepPhotos: true, level: 'mid', fallback: true, habitView: 'stack', calWay: 'both', calHome: 'google', calStep: false, calNext: true, track: true, upAuto: true, upWifi: true, mem: true, memAsk: true },
       items: [
         { id: 1, title: 'Take vitamins', day: 'Today', time: '8:00 am', done: true },
         { id: 2, title: 'Send the project draft', day: 'Today', time: '' },
@@ -654,7 +687,7 @@ class Component extends DCLogic {
         { id: 4, title: 'Gym', day: 'Today', time: '5:30 pm', lead: 30 },
         { id: 5, title: 'Call the dentist', day: 'Tomorrow', time: '10:00 am' }
       ],
-      form: null, log: LOG, logKind: 'all', logBase: 1, upd: null, ver: '1.0.2', pct: 0, mayInstall: false, checked: 'yesterday, 9:00 pm', top: null, theme: null, night: false, cu: null, pickDir: 0, drag: 0, fly: 0, dir: 0, typed: '', extra: [], inc: [{ id: 'salary', name: 'Salary' }, { id: 'side', name: 'Side work' }, { id: 'gift', name: 'Gift' }, { id: 'other', name: 'Other' }], ct: null, sp: null, scan: 'found', scanCat: 'groceries',
+      form: null, log: LOG, mems: FACTS, guess: GUESS, memo: null, logKind: 'all', logBase: 1, upd: null, ver: '1.0.2', pct: 0, mayInstall: false, checked: 'yesterday, 9:00 pm', top: null, theme: null, night: false, cu: null, pickDir: 0, drag: 0, fly: 0, dir: 0, typed: '', extra: [], inc: [{ id: 'salary', name: 'Salary' }, { id: 'side', name: 'Side work' }, { id: 'gift', name: 'Gift' }, { id: 'other', name: 'Other' }], ct: null, sp: null, scan: 'found', scanCat: 'groceries',
       // earlier: what December had cost in each group before the entries listed below
       earlier: { groceries: 6900, out: 4900, travel: 1900, bills: 5200, fun: 1850 },
       spends: [
@@ -699,7 +732,12 @@ class Component extends DCLogic {
     this.phone = window.matchMedia('(prefers-color-scheme: dark)'); this.onPhone = () => this.setState({ night: this.phone.matches });
     this.phone.addEventListener('change', this.onPhone); if (this.phone.matches) this.onPhone();
   }
-  componentDidUpdate() { this.follow(); this.track(); }
+  componentDidUpdate() {
+    this.follow(); this.track();
+    // Each settings page opens at its top
+    const page = this.now().screen + this.now().pane;
+    if (this.page !== page) { this.page = page; if (this.paneRef.current) this.paneRef.current.scrollTop = 0; }
+  }
   // Compare with the last state and write down what is different. Repeated changes to one thing become one line.
   track() {
     const a = this.was || this.state, b = this.state, out = [], num = (n) => Math.round(n).toLocaleString('en-US');
@@ -719,6 +757,11 @@ class Component extends DCLogic {
     diff('extra', 'money', (x) => x.name + ' category', () => '', () => '');
     diff('inc', 'money', (x) => x.name + ' income category', () => '', () => '');
     diff('events', 'task', (x) => x.title, () => '', (o, x) => o.cal !== x.cal ? 'Moved ' + x.title + ' to ' + CALS[x.cal][0] : 'Reminder for ' + x.title + ' changed');
+    if (a.mems !== b.mems) {
+      b.mems.forEach((x) => { const o = a.mems.find((y) => y.id === x.id); if (!o) add('mem', 'mems:new' + x.id, 'Remembered: ' + x.text); else if (o !== x) add('mem', 'mems:' + x.id, 'Memory changed to: ' + x.text, true); });
+      const lost = a.mems.filter((o) => !b.mems.some((x) => x.id === o.id));
+      if (lost.length > 1) add('mem', 'mems:all', 'Forgot everything about you'); else if (lost.length) add('mem', 'mems:gone' + lost[0].id, 'Forgot: ' + lost[0].text);
+    }
     if (a.set !== b.set) Object.keys(b.set).forEach((k) => { if (a.set[k] === b.set[k] || !(k in a.set)) return; const v = b.set[k], cat = this.cats()[k]; if (cat || SETS[k]) add(cat ? 'money' : 'set', 'set:' + k, cat ? cat[0] + ' limit changed to ' + this.cash(v) : v === true || v === false ? SETS[k] + ' turned ' + (v ? 'on' : 'off') : typeof v === 'number' && /^(kcal|p|c|f)$/.test(k) ? SETS[k] + ' changed to ' + num(v) + (k === 'kcal' ? '' : ' g') : SETS[k] + ' changed', true); });
     if (a.cals !== b.cals && b.cals) { const v = (VIEWS[this.props.screen] || {}).cals ?? ['google'], from = a.cals ?? v; Object.keys(CALS).forEach((k) => { if (from.includes(k) !== b.cals.includes(k)) add('set', 'cal:' + k, CALS[k][0] + (b.cals.includes(k) ? ' connected' : ' disconnected')); }); }
     if (a.theme !== b.theme) add('set', 'theme', 'Theme changed to ' + THEMES.find((x) => x[0] === (b.theme || 'light'))[1].toLowerCase(), true);
@@ -755,7 +798,7 @@ class Component extends DCLogic {
   // Apply a change and offer to take it back.
   act(text, change, canUndo = true, clears = false) {
     this.setState((p) => {
-      const back = { items: p.items, meals: p.meals, habits: p.habits, spends: p.spends, bills: p.bills, events: p.events, cals: p.cals, earlier: p.earlier, extra: p.extra, inc: p.inc, tipsOn: p.tipsOn, msgs: p.msgs, gym: p.gym, keys: p.keys, ai: p.ai, voice: p.voice, ...(clears ? { log: p.log, logBase: p.logBase } : {}) };
+      const back = { items: p.items, meals: p.meals, habits: p.habits, spends: p.spends, bills: p.bills, events: p.events, cals: p.cals, earlier: p.earlier, extra: p.extra, inc: p.inc, mems: p.mems, guess: p.guess, tipsOn: p.tipsOn, msgs: p.msgs, gym: p.gym, keys: p.keys, ai: p.ai, voice: p.voice, ...(clears ? { log: p.log, logBase: p.logBase } : {}) };
       return { sheet: null, ...change(p), toast: { text, back: canUndo ? back : null } };
     });
     this.later('toast', 5000, () => this.setState({ toast: null }));
@@ -838,7 +881,8 @@ class Component extends DCLogic {
     this.setState((s) => ({ draft: '', listening: false, thinking: true, msgs: [...s.msgs, { who: 'me', text }] }));
     this.later('answer', 700, () => this.answer(text));
   }
-  answer(text) {
+  answer(said) {
+    const text = said.replace(/^(please )?remember to /i, '');
     this.setState((s) => {
       const base = { thinking: false, next: s.next + 1 };
       const reply = (t) => ({ ...base, msgs: [...s.msgs, { who: 'text', text: t }] });
@@ -847,6 +891,20 @@ class Component extends DCLogic {
         if (s.set.ask) return { ...base, msgs: [...s.msgs, { ...msg, label: 'Should I add this?', okLabel: card.label, pending: true, entry }] };
         return { ...base, [kind + 's']: [...s[kind + 's'], entry], msgs: [...s.msgs, msg] };
       };
+      const know = text.match(/^(?:please |aurora,? )*remember (?:that )?(?!to\b)(.+)/i), drop = text.match(/^(?:please |aurora,? )*forget (?:that |about )?(.+)/i);
+      if ((know || drop) && !s.set.mem) return reply('Memory is off. You can turn it on in Settings, under Memory.');
+      if (know) {
+        if (/password|passcode|\bpin\b|card number|cvv/i.test(know[1])) return reply("I don't keep passwords, PINs or card numbers in memory.");
+        const t = factOf(know[1]), about = aboutOf(know[1]);
+        if (s.mems.some((x) => x.text.toLowerCase() === t.toLowerCase())) return reply('I already know that one.');
+        return file('mem', { id: s.next, about, text: t, from: 'You told me today' }, { label: "I'll remember", title: t, when: ABOUT[about] });
+      }
+      if (drop) {
+        const want = factOf(drop[1]).toLowerCase().match(/[a-z']{4,}/g) || [], score = (x) => want.filter((w) => x.text.toLowerCase().includes(w)).length, best = [...s.mems].sort((x, y) => score(y) - score(x))[0];
+        if (!best || !score(best)) return reply("I don't have that in memory. You can see everything in Settings, under Memory.");
+        return { ...reply('Forgotten: ' + best.text + '.'), mems: s.mems.filter((x) => x.id !== best.id) };
+      }
+      if (/what do you (know|remember)/i.test(text)) return reply(!s.set.mem ? 'Memory is off, so I am not using anything about you.' : s.mems.length ? s.mems.map((x) => x.text).join('. ') + '. You can change any of it in Settings, under Memory.' : 'Nothing yet. Tell me "remember that" and I will.');
       const paid = this.spend(text);
       if (paid) return file('spend', { id: s.next, ...paid.entry }, { label: paid.entry.way === 'in' ? 'Income added' : 'Expense added', title: paid.entry.what, when: '' });
       if (/\?$/.test(text) && /spend|spent|money|budget|afford/i.test(text)) {
@@ -1054,6 +1112,16 @@ class Component extends DCLogic {
     const test = () => { const n = today.find((i) => i.time && !i.done) || today.find((i) => !i.done); put({ alert: n ? n.id : 'none', toast: null }); };
     const count = [st.sToday, st.sFood, st.sInsights, st.sMoney].filter(Boolean).length;
     const theme = s.theme ?? (VIEWS[this.props.screen] || {}).theme ?? 'light';
+    // Memory
+    const openMem = (id) => () => { const x = s.mems.find((y) => y.id === id); put({ sheet: { type: 'mem', id }, memo: x ? { text: x.text, about: x.about } : { text: '', about: 'routine' }, toast: null }); };
+    const memOn = sheet?.type === 'mem', memOf = memOn && s.mems.find((x) => x.id === sheet.id), memo = s.memo ?? (memOf ? { text: memOf.text, about: memOf.about } : { text: '', about: 'routine' }), memText = memo.text.trim();
+    const me = { head: memOf ? 'Change this memory' : 'Add a memory', from: memOf ? memOf.from : 'I use it when I plan, suggest and answer', text: memo.text, onText: (x) => put({ memo: { ...memo, text: x.target.value } }), blank: !memText, fade: memText ? 1 : 0.4, cta: memOf ? 'Save' : 'Remember', canDrop: !!memOf,
+      groups: Object.entries(ABOUT).map(([id, t]) => ({ t, ...pill(memo.about === id), pick: () => put({ memo: { ...memo, about: id } }) })),
+      save: () => { if (!memText) return; if (memOf) { put({ sheet: null, memo: null, ...(memOf.text === memText && memOf.about === memo.about ? {} : { mems: s.mems.map((x) => x.id === memOf.id ? { ...x, text: memText, about: memo.about, from: 'You changed this today' } : x) }) }); } else this.act("I'll remember that", (p) => ({ memo: null, next: p.next + 1, mems: [...p.mems, { id: p.next, about: memo.about, text: factOf(memText), from: 'You added this today' }] })); },
+      drop: () => this.act('Forgotten', (p) => ({ memo: null, mems: p.mems.filter((x) => x.id !== memOf.id) })) };
+    const mm = { asks: !!s.guess && st.mem && st.memAsk, guess: s.guess?.text, why: s.guess?.why, fade: st.mem ? 1 : 0.5, add: openMem(null), empty: !s.mems.length,
+      yes: () => this.act("I'll remember that", (p) => ({ guess: null, next: p.next + 1, mems: [...p.mems, { id: p.next, about: p.guess.about, text: p.guess.text, from: 'I noticed, you said yes' }] })), no: () => this.act("I won't remember that", () => ({ guess: null })),
+      groups: Object.entries(ABOUT).map(([id, name]) => ({ name, rows: s.mems.filter((x) => x.about === id).map((x) => ({ text: x.text, from: x.from, open: openMem(x.id) })) })).filter((g) => g.rows.length) };
     // Updates from GitHub: check, get, install
     const upd = s.upd ?? (VIEWS[this.props.screen] || {}).upd ?? 'idle', newest = s.ver === NEWEST;
     const check = () => { put({ upd: 'checking' }); this.later('upd', 1300, () => this.setState((p) => ({ upd: p.ver === NEWEST ? 'none' : 'found', checked: 'just now' }))); };
@@ -1137,9 +1205,11 @@ class Component extends DCLogic {
       today: { title: 'Appearance', now: THEMES.find((x) => x[0] === theme)[1] + ', ' + (st.habitView === 'stack' ? 'stacked habits' : 'habits side by side'), note: st.habitView === 'stack' ? 'Swipe left for the next habit, right for the one before.' : 'Tap a habit to add to it. Drag sideways to see the others.', rows: () => [{ ...row, isPick: true, label: 'Theme', opts: THEMES.map(([id, l]) => ({ t: l, ...pill(theme === id), pick: () => put({ theme: id }) })) }, pick('habitView', 'Show habits as', '', [['stack', 'Stacked cards'], ['row', 'Side by side']])] },
       suggestions: { title: 'Suggestions', now: count === 4 ? 'All on' : count ? count + ' of 4 on' : 'All off', note: 'I only suggest. Nothing moves until you say yes.', rows: () => [toggle('sToday', 'Schedule changes', 'On Today, when a plan keeps slipping'), toggle('sFood', 'Food tips', 'In Food, based on your goals'), toggle('sMoney', 'Money tips', 'In Money, when a limit gets close'), toggle('sInsights', 'Weekly changes', 'In Insights, from last week')] },
       talk: { title: 'Talk and camera', now: st.ask ? 'Asks before adding' : 'Adds straight away', note: 'With asking off, every card in Talk still has Edit and Undo.', rows: () => [toggle('ask', 'Ask before adding', 'You see the task or meal first'), toggle('speak', 'Read answers aloud', 'After you speak to me'), toggle('keepPhotos', 'Keep food photos', 'Show them next to the meal')] },
-      log: { title: 'Analytics', now: logTotal + ' changes in the last 7 days', note: st.track ? 'What you type into key boxes is never written down.' : 'Tracking is off, so new changes are not written down.', rows: () => [toggle('track', 'Track changes', 'Tasks, habits, food, money and settings')].concat(s.log.length ? [act('Clear history', 'Your tasks and data stay', 'Clear', () => this.act('History cleared', () => ({ log: [], logBase: 0 }), true, true))] : []) },
+      mem: { title: 'Memory', now: !st.mem ? 'Off' : s.mems.length === 1 ? '1 thing about you' : s.mems.length + ' things about you', note: st.mem ? 'Memories are kept on this phone. When you ask me something, the ones I need go to the AI service that answers. I never keep passwords or card numbers.' : 'Memory is off. I keep what is here but do not use it or add to it.',
+        rows: () => [toggle('mem', 'Use memory', 'When I plan, suggest and answer')].concat(st.mem ? [toggle('memAsk', 'Notice patterns', 'I always ask before I save one')] : []).concat(s.mems.length ? [act('Forget everything', 'Your tasks and data stay', 'Forget', () => this.act('Everything forgotten', () => ({ mems: [], guess: null })), true)] : []) },
+      log: { title: 'Analytics', now: logTotal + ' changes in the last 7 days', note: st.track ? 'What you type into key boxes is never written down.' : 'Tracking is off, so new changes are not written down.', rows: () => [toggle('track', 'Track changes', 'Tasks, habits, food, money, memory and settings')].concat(s.log.length ? [act('Clear history', 'Your tasks and data stay', 'Clear', () => this.act('History cleared', () => ({ log: [], logBase: 0 }), true, true))] : []) },
       upd: { title: 'Updates', now: { found: NEWEST + ' is out', loading: 'Downloading ' + NEWEST, ready: NEWEST + ' is ready to install', allow: NEWEST + ' is ready to install' }[upd] ?? 'Version ' + s.ver, note: 'Updates come from the Aurora releases page on GitHub.', rows: () => [toggle('upAuto', 'Check automatically', 'Once a day'), toggle('upWifi', 'Download on Wi-Fi only', '')] },
-      data: { title: 'Your data', now: s.items.length + ' tasks, ' + s.habits.length + ' habits', note: 'Deleting asks you first.', rows: () => [act('Get a copy', 'Everything except your keys', 'Export', () => this.act('Export started', () => ({}), false)), act('Delete everything', 'Tasks, habits, meals, money and more', 'Delete', open('erase'), true)] }
+      data: { title: 'Your data', now: s.items.length + ' tasks, ' + s.habits.length + ' habits', note: 'Deleting asks you first.', rows: () => [act('Get a copy', 'Everything except your keys', 'Export', () => this.act('Export started', () => ({}), false)), act('Delete everything', 'Tasks, habits, meals, money, memory and more', 'Delete', open('erase'), true)] }
     };
     const cur = PANES[pane];
 
@@ -1211,17 +1281,17 @@ class Component extends DCLogic {
       moveGym: gym('Tomorrow', '7:30 am', 'moved'), keepGym: gym('Today', '5:30 pm', 'kept'), undoGym: gym('Today', '5:30 pm', 'ask'),
       kcalLeft: fmt(Math.max(0, GOAL - eaten)), kcalEaten: fmt(eaten), goalText: fmt(GOAL), eatenPct: Math.min(100, eaten / GOAL * 100) + '%',
 
-      logRef: this.logRef, thinking: s.thinking,
+      logRef: this.logRef, paneRef: this.paneRef, thinking: s.thinking,
       msgs: s.msgs.map((m, i) => {
         const key = m.kind + 's', src = m.kind && s[key].find((x) => x.id === m.ref), gone = m.who === 'card' && !m.pending && !src;
-        const when = src ? (m.kind === 'item' ? src.day + (src.time ? ', ' + src.time : '') : m.kind === 'habit' ? plan(src) : m.kind === 'spend' ? cash(src.amt) + (src.way === 'in' ? '' : ', ' + spendSub(src).toLowerCase()) : fmt(src.kcal * (src.qty ?? 1)) + ' kcal') : m.kind === 'habit' && m.entry ? plan(m.entry) : m.kind === 'spend' && m.entry ? cash(m.entry.amt) + (m.entry.way === 'in' ? '' : ', ' + spendSub(m.entry).toLowerCase()) : m.when;
+        const when = src ? (m.kind === 'item' ? src.day + (src.time ? ', ' + src.time : '') : m.kind === 'habit' ? plan(src) : m.kind === 'mem' ? ABOUT[src.about] : m.kind === 'spend' ? cash(src.amt) + (src.way === 'in' ? '' : ', ' + spendSub(src).toLowerCase()) : fmt(src.kcal * (src.qty ?? 1)) + ' kcal') : m.kind === 'habit' && m.entry ? plan(m.entry) : m.kind === 'spend' && m.entry ? cash(m.entry.amt) + (m.entry.way === 'in' ? '' : ', ' + spendSub(m.entry).toLowerCase()) : m.when;
         return { ...m, isUser: m.who === 'me', isCard: m.who === 'card', isText: m.who === 'text', segs: m.who === 'me' ? this.segs(m.text) : [],
-          title: src ? (m.kind === 'meal' || m.kind === 'spend' ? src.what : m.kind === 'habit' ? src.name : src.title) : m.title, when, whenBg: m.kind === 'meal' ? 'transparent' : 'var(--peach)', whenPad: m.kind === 'meal' ? '0' : '2px 6px',
+          title: src ? (m.kind === 'meal' || m.kind === 'spend' ? src.what : m.kind === 'habit' ? src.name : m.kind === 'mem' ? src.text : src.title) : m.title, when, whenBg: m.kind === 'meal' ? 'transparent' : 'var(--peach)', whenPad: m.kind === 'meal' ? '0' : '2px 6px',
           fade: gone ? 0.6 : 1, label: gone ? (m.rejected ? 'Not added' : 'Removed') : m.label, live: !!src, pending: !!m.pending,
-          edit: m.kind === 'spend' ? openSpend(m.ref) : open(m.kind === 'item' ? 'task' : m.kind, m.ref), undo: () => this.setState((p) => ({ [key]: p[key].filter((x) => x.id !== m.ref) })),
+          edit: m.kind === 'mem' ? openMem(m.ref) : m.kind === 'spend' ? openSpend(m.ref) : open(m.kind === 'item' ? 'task' : m.kind, m.ref), undo: () => this.setState((p) => ({ [key]: p[key].filter((x) => x.id !== m.ref) })),
           confirm: () => this.setState((p) => ({ [key]: [...p[key], m.entry], msgs: msgSet(i, { pending: false, label: m.okLabel })(p) })), reject: () => this.setState((p) => ({ msgs: msgSet(i, { pending: false, rejected: true })(p) })) };
       }),
-      chips: ["What's next?", 'Spent 450 on lunch', 'Read 10 pages every night', 'I had 2 eggs and toast', 'Add buy a gift for Maya to my tasks', "What's left today?"].map((x) => ({ t: x, say: () => this.say(x) })),
+      chips: ["What's next?", 'Spent 450 on lunch', 'Remember that I\'m vegetarian', 'Read 10 pages every night', 'I had 2 eggs and toast', 'Add buy a gift for Maya to my tasks', "What's left today?"].map((x) => ({ t: x, say: () => this.say(x) })),
       draft: s.draft, hasDraft: !!s.draft.trim(), noDraft: !s.draft.trim(), onDraft: (x) => put({ draft: x.target.value }), submit: (x) => { x.preventDefault(); this.say(s.draft); },
       listening: s.listening, notListening: !s.listening,
       waves: [14, 22, 30, 18, 26, 32, 20, 28, 16, 24, 30, 18, 26, 14].map((h, i) => ({ h: h + 'px', d: (-i * 0.13) + 's' })),
@@ -1242,7 +1312,7 @@ class Component extends DCLogic {
       chartHead: tasks ? full[sel] + ': ' + v + ' tasks done' : habitView ? full[sel] + ': ' + v + ' of ' + perDay[sel][1] + ' habits' : moneyView ? full[sel] + ': ' + cash(v) + ' spent' : diff === 0 ? full[sel] + ': right on your goal' : full[sel] + ': ' + fmt(Math.abs(diff)) + ' kcal ' + (diff > 0 ? 'over' : 'under'),
       chartSub: tasks ? '36 done across the week' : habitView ? doneAll + ' of ' + planAll + ' done across the week' : moneyView ? cash(data.reduce((a, n) => a + n, 0)) + ' spent across the week' : 'Dashed line is your ' + fmt(GOAL) + ' goal', bars, goalTop: Math.round(155 - GOAL / max * 136) + 'px', tips, hasTips: !!tips.length,
 
-      isRoot: !cur, isPane: !!cur, isLog: pane === 'log', lg, isUpd: pane === 'upd', up, paneTitle: cur ? cur.title : 'Settings', paneRows: cur ? cur.rows() : [], paneNote: cur ? cur.note : '',
+      isRoot: !cur, isPane: !!cur, isLog: pane === 'log', lg, isUpd: pane === 'upd', up, isMem: pane === 'mem', mm, sheetMem: memOn, me, paneTitle: cur ? cur.title : 'Settings', paneRows: cur ? cur.rows() : [], paneNote: cur ? cur.note : '',
       panes: Object.entries(PANES).map(([id, x]) => ({ title: x.title, now: x.now, open: () => put({ pane: id, screen: 'settings', toast: null }) })),
       settingsBack: cur ? () => put({ pane: null, screen: 'settings', toast: null }) : go('today'),
 
@@ -1250,13 +1320,13 @@ class Component extends DCLogic {
       welcomeNext: () => at.step < 2 ? put({ step: at.step + 1 }) : go('today')(),
       goalKcal: fmt(GOAL) + ' kcal', kcalLess: setting((x) => ({ kcal: Math.max(1000, x.kcal - 50) })), kcalMore: setting((x) => ({ kcal: x.kcal + 50 })),
 
-      hasSheet: !!(evs || lid || ['spend', 'receipt', 'cat'].includes(sheet?.type) || ks || it || ml || hSel || sheet?.type === 'form' || am || we || sheet?.type === 'erase'), closeSheet: () => { clearTimeout(this.timers.key); clearTimeout(this.timers.scan); clearTimeout(this.timers.link); put({ sheet: null, linking: false }); }, sheetTask: !!it, sheetMeal: !!ml, sheetPlan: am || we, sheetErase: sheet?.type === 'erase', sheetKey: !!ks,
+      hasSheet: !!(evs || lid || ['spend', 'receipt', 'cat', 'mem'].includes(sheet?.type) || ks || it || ml || hSel || sheet?.type === 'form' || am || we || sheet?.type === 'erase'), closeSheet: () => { clearTimeout(this.timers.key); clearTimeout(this.timers.scan); clearTimeout(this.timers.link); put({ sheet: null, linking: false }); }, sheetTask: !!it, sheetMeal: !!ml, sheetPlan: am || we, sheetErase: sheet?.type === 'erase', sheetKey: !!ks,
       k: ks ? { head: (keys[sheet.id] ? 'Change ' : 'Add ') + ks.name + ' key', from: ks.from, text: kd.text, error: kd.error, hasError: !!kd.error, edge: kd.error ? 'var(--red)' : 'transparent', cta: kd.checking ? 'Checking the key…' : 'Save key', has: !!keys[sheet.id], empty: !kd.text,
         on: (x) => put({ key: { text: x.target.value, error: '', checking: false } }), paste: () => put({ key: { text: (ks.start || '') + 'sample-key-for-the-design-' + '4f2a', error: '', checking: false } }), save: (x) => { x.preventDefault(); saveKey(); }, remove: removeKey } : {}, t, e,
       planHead: am ? 'Tomorrow morning' : 'Lighter weekend meals', planSub: am ? (offer.length ? 'These have no time yet. I can put them before noon.' : 'Every task already has a time, so there is nothing to move.') : 'I can add these as reminders at 6:00 pm.',
       planRows: offer.map((o) => { const on = !s.planOff[o.id]; return { ...o, wait: 160 + offer.indexOf(o) * 80 + 'ms', on, ...box(on), toggle: () => this.setState((p) => ({ planOff: { ...p.planOff, [o.id]: on } })) }; }),
       planCta: !chosen.length ? 'Close' : am ? (chosen.length === 1 ? 'Move 1 task' : 'Move ' + chosen.length + ' tasks') : (chosen.length === 1 ? 'Add 1 meal' : 'Add ' + chosen.length + ' meals'), planGo,
-      erase: () => this.act('Everything deleted', () => ({ screen: 'today', pane: null, items: [], habits: [], meals: [], spends: [], bills: [], earlier: {}, msgs: [], tipsOn: {}, log: [], logBase: 0, keys: {}, cals: [], ai: 'builtin', voice: 'phone' }), true, true),
+      erase: () => this.act('Everything deleted', () => ({ screen: 'today', pane: null, items: [], habits: [], meals: [], spends: [], bills: [], mems: [], guess: null, earlier: {}, msgs: [], tipsOn: {}, log: [], logBase: 0, keys: {}, cals: [], ai: 'builtin', voice: 'phone' }), true, true),
 
       hasAlert: ring, alertTitle: ra ? ra.title : 'Test reminder', alertSub: ra ? (ra.time ? (rl ? 'In ' + ago(rl) + ', at ' : 'Now, ') + ra.time : 'Today') : 'This is how a reminder looks',
       snoozeText: 'Snooze ' + (st.snooze === 60 ? '1 hour' : st.snooze + ' min'),
