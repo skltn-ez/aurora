@@ -82,11 +82,11 @@ jobs:
           echo "code=$CODE" >> "$GITHUB_OUTPUT"
           echo "Releasing $NAME (version code $CODE)."
 
-      - name: Install Java 17 for the Android build
+      - name: Install Java 21 for the Android build
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Install Flutter 3.50.4
         uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0

@@ -84,7 +84,7 @@ If a release fails, read the first red error in the workflow log. Nothing is pub
 
 ## Building a signed APK on your own computer
 
-Local release builds need the same key. Do not put the key in the repository. Choose one of these:
+Local release builds need Java 21 (Android's release code check stops with an error on Java 17) and the same key. Do not put the key in the repository. Choose one of these:
 
 - **Environment variables** (recommended for one-off builds):
   ```
