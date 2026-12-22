@@ -46,6 +46,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 30 task groups, data | OpenCode, apinex deepseek-v4.1-flash | data | not finished | stopped halfway and asked a question | about 30 min |
 | 22 Dec | 36 task groups, data, second half | OpenCode, iceman-free | data | mostly | the code was right, three of its tests were set up wrong | under 40 min |
 | 22 Dec | 35 correcting a misheard message, screen | OpenCode, iceman-free | UI | mostly | large text overflowed, Cancel left the microphone on | under 40 min |
+| 22 Dec | 34 tasks, bills, habits and events look different | OpenCode, iceman-free | UI | no | good drawings, but days mixed up, a bill ticked without being paid, repeated code and deleted comments; row list written again in review | about 40 min |
+| 22 Dec | 33 sheet for any OpenAI-compatible service | OpenCode, iceman-free | UI | mostly | could save the wrong photo model, five tests set up wrong, file too long | about 50 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.
