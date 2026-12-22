@@ -12,6 +12,12 @@ export 'src/output_parsing.dart'
         understandPrompt,
         understandSchema,
         secretKindIn;
+export 'src/own_address.dart';
+export 'src/own_ai_provider.dart';
+export 'src/own_models.dart';
+export 'src/own_service.dart';
+export 'src/own_service_store.dart';
+export 'src/own_tester.dart';
 export 'src/photo_prep.dart';
 export 'src/providers.dart';
 export 'src/remote_agent.dart';

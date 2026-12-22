@@ -102,6 +102,14 @@ Map<String, Object?> textBody(AiService service, String text) =>
           },
         ],
       },
+      AiService.own => <String, Object?>{
+        'choices': <Object?>[
+          <String, Object?>{
+            'finish_reason': 'stop',
+            'message': <String, Object?>{'content': text},
+          },
+        ],
+      },
     };
 
 Map<String, Object?> refusalBody(AiService service) => switch (service) {
@@ -122,6 +130,14 @@ Map<String, Object?> refusalBody(AiService service) => switch (service) {
   },
   AiService.gemini => <String, Object?>{
     'promptFeedback': <String, Object?>{'blockReason': 'SAFETY'},
+  },
+  AiService.own => <String, Object?>{
+    'choices': <Object?>[
+      <String, Object?>{
+        'finish_reason': 'content_filter',
+        'message': <String, Object?>{'content': ''},
+      },
+    ],
   },
 };
 
@@ -146,6 +162,14 @@ Map<String, Object?> cutOffBody(AiService service) => switch (service) {
             <String, Object?>{'text': '{"action": "add_t'},
           ],
         },
+      },
+    ],
+  },
+  AiService.own => <String, Object?>{
+    'choices': <Object?>[
+      <String, Object?>{
+        'finish_reason': 'length',
+        'message': <String, Object?>{'content': '{"action": "add_t'},
       },
     ],
   },
@@ -174,6 +198,11 @@ Map<String, Object?> modelListBody(AiService service, String id) =>
           <String, Object?>{'name': 'models/$id'},
         ],
       },
+      AiService.own => <String, Object?>{
+        'data': <Object?>[
+          <String, Object?>{'id': id},
+        ],
+      },
     };
 
 /// The service's own "billing or quota" failure.
@@ -188,6 +217,10 @@ http.Response creditReply(AiService service) => switch (service) {
   ),
   AiService.gemini => jsonReply(
     errorBody('RESOURCE_EXHAUSTED', 'Quota exceeded for this key.'),
+    status: 429,
+  ),
+  AiService.own => jsonReply(
+    errorBody('insufficient_quota', 'You exceeded your quota.'),
     status: 429,
   ),
 };

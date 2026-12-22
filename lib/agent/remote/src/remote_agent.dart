@@ -10,6 +10,8 @@ import 'dart:typed_data';
 
 import 'package:aurora/agent/remote/src/ai_common.dart';
 import 'package:aurora/agent/remote/src/key_vault.dart';
+import 'package:aurora/agent/remote/src/own_ai_provider.dart';
+import 'package:aurora/agent/remote/src/own_service.dart';
 import 'package:aurora/agent/remote/src/photo_prep.dart';
 import 'package:aurora/agent/remote/src/providers.dart';
 import 'package:aurora/agent/remote/src/transport.dart';
@@ -69,6 +71,7 @@ final class RemoteOptions {
     this.keyFallback = true,
     this.preferred,
     this.builtIn = false,
+    this.ownServiceId,
   });
 
   /// From the `answerQuality` setting.
@@ -82,6 +85,10 @@ final class RemoteOptions {
 
   /// "Built in" was chosen: no service is called, even when a key is saved.
   final bool builtIn;
+
+  /// The id of the chosen OpenAI-compatible service when [preferred] is
+  /// [AiService.own].
+  final String? ownServiceId;
 }
 
 final class RemoteAgent {
@@ -91,6 +98,7 @@ final class RemoteAgent {
     AnswerQuality quality = AnswerQuality.mid,
     bool keyFallback = true,
     AiService? preferred,
+    String? ownServiceId,
     Future<RemoteOptions> Function()? options,
   }) : _options =
            options ??
@@ -98,6 +106,7 @@ final class RemoteAgent {
              quality: quality,
              keyFallback: keyFallback,
              preferred: preferred,
+             ownServiceId: ownServiceId,
            ));
 
   final KeyVault vault;
@@ -105,6 +114,9 @@ final class RemoteAgent {
 
   /// Read at the start of every message.
   final Future<RemoteOptions> Function() _options;
+
+  final Map<String, ({String sig, OwnAiProvider provider})> _ownProviders =
+      <String, ({String sig, OwnAiProvider provider})>{};
 
   static const List<AiService> _defaultOrder = <AiService>[
     AiService.claude,
@@ -135,6 +147,8 @@ final class RemoteAgent {
   }) async {
     final RemoteOptions o = await _options();
     if (o.builtIn) return _noKey<PhotoReading>();
+    final List<AiService> candidates = await order(o, true);
+    if (candidates.isEmpty) return _noKey<PhotoReading>();
     final PreparedPhoto photo;
     try {
       // Decoding and scaling a large photo is slow; keep it off the UI
@@ -157,13 +171,52 @@ final class RemoteAgent {
         currency: currency,
         cancel: token,
       ),
+      forPhoto: true,
     );
   }
 
-  /// Saved services in the order they are tried. Empty for "Built in".
-  Future<List<AiService>> order([RemoteOptions? options]) async {
+  /// Saved services in the order they are tried. Empty for "Built in" or an
+  /// own service id that no longer exists.
+  Future<List<AiService>> order([
+    RemoteOptions? options,
+    bool photo = false,
+  ]) async {
     final RemoteOptions o = options ?? await _options();
     if (o.builtIn) return const <AiService>[];
+
+    final bool keyedPreferred =
+        o.preferred != null && o.preferred != AiService.own;
+    final bool wantsOwn =
+        !keyedPreferred &&
+        (o.preferred == AiService.own || o.ownServiceId != null);
+    if (wantsOwn) {
+      final String? id = o.ownServiceId;
+      if (id == null || id.isEmpty) return const <AiService>[];
+      final OwnService? own = await vault.ownServices.findById(id);
+      if (own == null) return const <AiService>[];
+
+      final List<AiService> out = <AiService>[];
+      if (photo) {
+        final bool canSee = own.see != null && own.see!.isNotEmpty;
+        if (canSee) {
+          out.add(AiService.own);
+        } else if (!o.keyFallback) {
+          return const <AiService>[];
+        }
+      } else {
+        if (own.ai == null || own.ai!.isEmpty) return const <AiService>[];
+        out.add(AiService.own);
+      }
+
+      if (o.keyFallback) {
+        final Set<AiService> saved = await vault.saved();
+        for (final AiService service in _defaultOrder) {
+          if (saved.contains(service)) out.add(service);
+        }
+      }
+      return out;
+    }
+
     final Set<AiService> saved = await vault.saved();
     final List<AiService> out = <AiService>[];
     final AiService? first = o.preferred;
@@ -178,6 +231,21 @@ final class RemoteAgent {
     return out;
   }
 
+  OwnAiProvider _ownProviderFor(OwnService own) {
+    final String sig =
+        '${own.url}\x00${own.key}\x00${own.ai ?? ''}\x00${own.see ?? ''}';
+    final cached = _ownProviders[own.id];
+    if (cached != null && cached.sig == sig) {
+      return cached.provider;
+    }
+    final OwnAiProvider created = OwnAiProvider(
+      serviceConfig: own,
+      transport: transport,
+    );
+    _ownProviders[own.id] = (sig: sig, provider: created);
+    return created;
+  }
+
   RemoteUnavailable<T> _noKey<T>() => RemoteUnavailable<T>(
     RemoteUnavailableReason.noKey,
     AiError(AiErrorKind.notConfigured).userMessage,
@@ -186,12 +254,13 @@ final class RemoteAgent {
   Future<RemoteOutcome<T>> _run<T>(
     RemoteOptions o,
     AiCancelToken? cancel,
-    Future<T> Function(AiProvider provider, AiCancelToken? token) call,
-  ) async {
+    Future<T> Function(AiProvider provider, AiCancelToken? token) call, {
+    bool forPhoto = false,
+  }) async {
     if (cancel?.isCancelled ?? false) {
       return RemoteCancelled<T>();
     }
-    final List<AiService> services = await order(o);
+    final List<AiService> services = await order(o, forPhoto);
     if (services.isEmpty) {
       return _noKey<T>();
     }
@@ -200,16 +269,24 @@ final class RemoteAgent {
     AiService? lastService;
     int tried = 0;
     for (final AiService service in services) {
-      final String? key = await vault.read(service);
-      if (key == null || key.isEmpty) {
-        continue;
+      final AiProvider provider;
+      if (service == AiService.own) {
+        final String? id = o.ownServiceId;
+        final OwnService? own = id == null
+            ? null
+            : await vault.ownServices.findById(id);
+        if (own == null) continue;
+        provider = _ownProviderFor(own);
+      } else {
+        final String? key = await vault.read(service);
+        if (key == null || key.isEmpty) {
+          continue;
+        }
+        provider = providerFor(service, key, transport);
       }
       tried++;
       try {
-        final T value = await call(
-          providerFor(service, key, transport),
-          cancel,
-        );
+        final T value = await call(provider, cancel);
         return RemoteAnswered<T>(service, value);
       } on AiError catch (e) {
         if (e.kind == AiErrorKind.cancelled) {

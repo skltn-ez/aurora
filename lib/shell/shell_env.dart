@@ -112,7 +112,8 @@ final class ShellEnv {
     final RemoteAgent remote = RemoteAgent(
       vault: vault,
       transport: aiTransport,
-      options: () => remoteOptionsFrom(settings),
+      options: () =>
+          remoteOptionsFrom(settings, ownServices: vault.ownServices),
     );
     final AssistantEngine assistant = AssistantEngine(
       db: db,
@@ -129,9 +130,7 @@ final class ShellEnv {
       history: HistoryRepository(db, clock),
     );
     final SwitchingVoice voice = SwitchingVoice(
-      choice: () async => voiceServiceFromSetting(
-        await settings.getString(kVoiceServiceSetting),
-      ),
+      setting: () => settings.getString(kVoiceServiceSetting),
       vault: vault,
     );
     return ShellEnv(
@@ -148,7 +147,10 @@ final class ShellEnv {
         sync: services.calendar,
       ),
       reminders: AuroraRemindersPort(),
-      data: AuroraDataPort(db: db, ctx: clock, keys: keys),
+      data: OwnServicesDataPort(
+        inner: AuroraDataPort(db: db, ctx: clock, keys: keys),
+        ownServices: vault.ownServices,
+      ),
       zoneChanges: zoneChanges,
       clients: <http.Client>[aiClient],
       switchingVoice: voice,
@@ -157,25 +159,71 @@ final class ShellEnv {
 }
 
 /// Reads the agent settings as they are now. "Built in" (or no choice) means
-/// no service is called at all.
-Future<RemoteOptions> remoteOptionsFrom(SettingsRepository settings) async {
+/// no service is called at all. A saved own service is named by its id
+/// (`own_...`); an id that no longer exists behaves like "Built in".
+Future<RemoteOptions> remoteOptionsFrom(
+  SettingsRepository settings, {
+  OwnServiceStore? ownServices,
+}) async {
   final String agent =
       await settings.getString(kPreferredAgentSetting) ?? 'builtin';
+  final AnswerQuality quality = answerQualityFromSetting(
+    await settings.getString(SettingKeys.answerQuality),
+  );
+  final bool keyFallback = await settings.getBool(
+    SettingKeys.keyFallback,
+    fallback: true,
+  );
+  if (agent.startsWith('own_')) {
+    final bool saved =
+        ownServices != null && await ownServices.findById(agent) != null;
+    return RemoteOptions(
+      quality: quality,
+      keyFallback: keyFallback,
+      preferred: saved ? AiService.own : null,
+      builtIn: !saved,
+      ownServiceId: saved ? agent : null,
+    );
+  }
   AiService? service;
   for (final AiService s in AiService.values) {
     if (s.name == agent) service = s;
   }
   return RemoteOptions(
-    quality: answerQualityFromSetting(
-      await settings.getString(SettingKeys.answerQuality),
-    ),
-    keyFallback: await settings.getBool(
-      SettingKeys.keyFallback,
-      fallback: true,
-    ),
+    quality: quality,
+    keyFallback: keyFallback,
     preferred: service,
     builtIn: service == null,
   );
+}
+
+/// The data port the Your data pane uses. "Delete everything" also removes
+/// the saved own services, which live in secure storage beside the keys
+/// rather than in the database, and then runs [inner]'s own delete.
+final class OwnServicesDataPort implements DataPort {
+  OwnServicesDataPort({required this.inner, required this.ownServices});
+
+  final DataPort inner;
+  final OwnServiceStore ownServices;
+
+  @override
+  bool get isAvailable => inner.isAvailable;
+
+  @override
+  Future<String?> exportFile() => inner.exportFile();
+
+  @override
+  Future<bool> deleteEverything() async {
+    bool cleared;
+    try {
+      await ownServices.clear();
+      cleared = true;
+    } catch (_) {
+      cleared = false;
+    }
+    final bool deleted = await inner.deleteEverything();
+    return cleared && deleted;
+  }
 }
 
 /// The wired [ShellEnv]. Overridden at the root of the app.

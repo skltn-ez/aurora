@@ -13,16 +13,17 @@
 ///             model `aura-2-thalia-en` (linear16/wav).
 ///
 /// Keys go only into auth headers. Every failure throws [VoiceCallError],
-/// which cannot contain the key.
+/// which cannot contain the key. A user's own OpenAI-compatible service is
+/// in own_voice_service.dart.
 library;
 
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:aurora/platform/voice/src/http.dart';
+import 'package:aurora/platform/voice/src/openai_audio.dart';
+import 'package:aurora/platform/voice/src/voice_service.dart';
 import 'package:http/http.dart' as http;
-
-import 'http.dart';
-import 'voice_service.dart';
 
 /// Longest text sent to a speech service. The interface caps answers at
 /// 1,000 characters; this is a second guard.
@@ -33,6 +34,7 @@ abstract interface class KeyedVoiceService {
   VoiceService get service;
 
   /// Uploads [audio] and returns the words. [fileName] only names the part.
+  /// An empty [apiKey] sends no Authorization header.
   Future<String> transcribe({
     required http.Client client,
     required String apiKey,
@@ -55,31 +57,15 @@ KeyedVoiceService keyedServiceFor(VoiceService service) => switch (service) {
   VoiceService.openai => OpenAiVoiceService(),
   VoiceService.eleven => ElevenLabsVoiceService(),
   VoiceService.deepgram => DeepgramVoiceService(),
-  VoiceService.phone => throw ArgumentError.value(
+  VoiceService.phone || VoiceService.own => throw ArgumentError.value(
     service,
     'service',
-    'the phone voice needs no key',
+    'this voice needs no built-in service object',
   ),
 };
 
 bool _isHost(String host, String domain) =>
     host == domain || host.endsWith('.$domain');
-
-/// Reads a JSON object body; null when it is not one.
-Map<String, Object?>? _jsonObject(Uint8List body) {
-  try {
-    final Object? decoded = jsonDecode(utf8.decode(body));
-    return decoded is Map<String, Object?> ? decoded : null;
-  } on FormatException {
-    return null;
-  }
-}
-
-/// Throws [VoiceCallError] for a non-2xx status.
-void _expectOk(VoiceCallResponse response) {
-  if (response.status >= 200 && response.status < 300) return;
-  throw VoiceCallError(voiceErrorForStatus(response.status));
-}
 
 /// OpenAI audio API: `gpt-transcribe` for hearing, `gpt-4o-mini-tts` for
 /// speaking. Docs: https://developers.openai.com/api/docs/guides/speech-to-text
@@ -97,37 +83,16 @@ final class OpenAiVoiceService implements KeyedVoiceService {
     required Uint8List audio,
     required String fileName,
     Duration timeout = const Duration(seconds: 45),
-  }) async {
-    final request =
-        http.MultipartRequest(
-            'POST',
-            Uri.parse('https://api.openai.com/v1/audio/transcriptions'),
-          )
-          ..headers['Authorization'] = 'Bearer $apiKey'
-          ..fields['model'] = 'gpt-transcribe'
-          ..fields['response_format'] = 'json'
-          ..files.add(
-            http.MultipartFile.fromBytes(
-              'file',
-              audio,
-              filename: fileName,
-              contentType: http.MediaType('audio', 'wav'),
-            ),
-          );
-    final response = await voiceRequest(
-      client,
-      request,
-      allowHost: _host,
-      timeout: timeout,
-    );
-    _expectOk(response);
-    final json = _jsonObject(response.body);
-    final text = json?['text'];
-    if (text is! String) {
-      throw const VoiceCallError(VoiceCallErrorKind.failed);
-    }
-    return text;
-  }
+  }) => openAiStyleTranscribe(
+    client: client,
+    uri: Uri.parse('https://api.openai.com/v1/audio/transcriptions'),
+    apiKey: apiKey,
+    model: 'gpt-transcribe',
+    audio: audio,
+    fileName: fileName,
+    allowHost: _host,
+    timeout: timeout,
+  );
 
   @override
   Future<({Uint8List bytes, String fileExtension})> speak({
@@ -135,32 +100,16 @@ final class OpenAiVoiceService implements KeyedVoiceService {
     required String apiKey,
     required String text,
     Duration timeout = const Duration(seconds: 45),
-  }) async {
-    final request =
-        http.Request(
-            'POST',
-            Uri.parse('https://api.openai.com/v1/audio/speech'),
-          )
-          ..headers['Authorization'] = 'Bearer $apiKey'
-          ..headers['Content-Type'] = 'application/json'
-          ..body = jsonEncode(<String, Object?>{
-            'model': 'gpt-4o-mini-tts',
-            'input': text,
-            'voice': 'alloy',
-            'response_format': 'mp3',
-          });
-    final response = await voiceRequest(
-      client,
-      request,
-      allowHost: _host,
-      timeout: timeout,
-    );
-    _expectOk(response);
-    if (response.body.isEmpty) {
-      throw const VoiceCallError(VoiceCallErrorKind.failed);
-    }
-    return (bytes: response.body, fileExtension: 'mp3');
-  }
+  }) => openAiStyleSpeak(
+    client: client,
+    uri: Uri.parse('https://api.openai.com/v1/audio/speech'),
+    apiKey: apiKey,
+    model: 'gpt-4o-mini-tts',
+    voice: 'alloy',
+    text: text,
+    allowHost: _host,
+    timeout: timeout,
+  );
 }
 
 /// ElevenLabs Scribe for hearing and Eleven v4 Turbo for speaking.
@@ -206,8 +155,8 @@ final class ElevenLabsVoiceService implements KeyedVoiceService {
       allowHost: _host,
       timeout: timeout,
     );
-    _expectOk(response);
-    final json = _jsonObject(response.body);
+    expectStatusOk(response);
+    final json = jsonObjectOf(response.body);
     final text = json?['text'];
     if (text is! String) {
       throw const VoiceCallError(VoiceCallErrorKind.failed);
@@ -243,7 +192,7 @@ final class ElevenLabsVoiceService implements KeyedVoiceService {
       allowHost: _host,
       timeout: timeout,
     );
-    _expectOk(response);
+    expectStatusOk(response);
     if (response.body.isEmpty) {
       throw const VoiceCallError(VoiceCallErrorKind.failed);
     }
@@ -269,8 +218,8 @@ final class ElevenLabsVoiceService implements KeyedVoiceService {
       allowHost: _host,
       timeout: timeout,
     );
-    _expectOk(response);
-    final json = _jsonObject(response.body);
+    expectStatusOk(response);
+    final json = jsonObjectOf(response.body);
     final voices = json?['voices'];
     if (voices is List) {
       for (final voice in voices) {
@@ -317,8 +266,8 @@ final class DeepgramVoiceService implements KeyedVoiceService {
       allowHost: _host,
       timeout: timeout,
     );
-    _expectOk(response);
-    final json = _jsonObject(response.body);
+    expectStatusOk(response);
+    final json = jsonObjectOf(response.body);
     final results = json?['results'];
     if (results is Map) {
       final channels = results['channels'];
@@ -363,7 +312,7 @@ final class DeepgramVoiceService implements KeyedVoiceService {
       allowHost: _host,
       timeout: timeout,
     );
-    _expectOk(response);
+    expectStatusOk(response);
     if (response.body.isEmpty) {
       throw const VoiceCallError(VoiceCallErrorKind.failed);
     }

@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 
 import 'package:aurora/agent/remote/src/ai_common.dart';
+import 'package:aurora/agent/remote/src/own_service_store.dart';
 import 'package:aurora/agent/remote/src/providers.dart';
 import 'package:aurora/agent/remote/src/transport.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -41,28 +42,47 @@ AiProvider providerFor(AiService service, String key, AiTransport transport) =>
       AiService.claude => ClaudeProvider(apiKey: key, transport: transport),
       AiService.openai => OpenAiProvider(apiKey: key, transport: transport),
       AiService.gemini => GeminiProvider(apiKey: key, transport: transport),
+      AiService.own => throw ArgumentError.value(
+        service,
+        'service',
+        'use OwnAiProvider for OpenAI-compatible services',
+      ),
     };
 
 final class KeyVault {
-  KeyVault({required this.store, required this.transport});
+  KeyVault({
+    required this.store,
+    required this.transport,
+    OwnServiceStore? ownServices,
+  }) : ownServices = ownServices ?? OwnServiceStore(store);
 
   final SecretStore store;
   final AiTransport transport;
+  final OwnServiceStore ownServices;
 
   static const int _minLength = 16;
   static const int _maxLength = 300;
+
+  static const List<AiService> _keyedServices = <AiService>[
+    AiService.claude,
+    AiService.openai,
+    AiService.gemini,
+  ];
 
   static String storageKeyFor(AiService service) =>
       'aurora.ai.key.${service.name}';
 
   /// The saved key, for the remote agent only. Callers outside the agent
   /// should use [saved] and [last4] instead.
-  Future<String?> read(AiService service) => store.read(storageKeyFor(service));
+  Future<String?> read(AiService service) {
+    if (service == AiService.own) return Future<String?>.value(null);
+    return store.read(storageKeyFor(service));
+  }
 
   /// Services that have a saved key.
   Future<Set<AiService>> saved() async {
     final Set<AiService> out = <AiService>{};
-    for (final AiService service in AiService.values) {
+    for (final AiService service in _keyedServices) {
       final String? key = await read(service);
       if (key != null && key.isNotEmpty) {
         out.add(service);

@@ -8,13 +8,14 @@ import 'dart:typed_data';
 import 'package:aurora/agent/local/src/models.dart';
 
 /// The remote services a user can bring a key for.
-enum AiService { claude, openai, gemini }
+enum AiService { claude, openai, gemini, own }
 
 extension AiServiceText on AiService {
   String get displayName => switch (this) {
     AiService.claude => 'Claude',
     AiService.openai => 'OpenAI',
     AiService.gemini => 'Gemini',
+    AiService.own => 'OpenAI-compatible',
   };
 }
 

@@ -19,9 +19,13 @@ enum VoiceService {
   eleven,
 
   /// Deepgram Nova-3 and Aura-2 with the user's key.
-  deepgram;
+  deepgram,
 
-  /// The services that need the user's own API key.
+  /// A saved OpenAI-compatible service picked by its id. Its key is optional.
+  own;
+
+  /// True for the services that call a server. The own service may still
+  /// need no key; see [OwnVoiceService].
   bool get needsKey => this != VoiceService.phone;
 
   /// Short name for messages, without naming a key.
@@ -30,13 +34,20 @@ enum VoiceService {
     VoiceService.openai => 'OpenAI voice',
     VoiceService.eleven => 'ElevenLabs voice',
     VoiceService.deepgram => 'Deepgram voice',
+    VoiceService.own => 'your own service voice',
   };
 }
 
-/// Reads the `voiceService` setting. Anything unknown means the phone.
+/// Reads the `voiceService` setting. Anything unknown means the phone. A
+/// saved own service is read with [isOwnVoiceSetting] first.
 VoiceService voiceServiceFromSetting(String? value) => switch (value) {
   'openai' => VoiceService.openai,
   'eleven' => VoiceService.eleven,
   'deepgram' => VoiceService.deepgram,
   _ => VoiceService.phone,
 };
+
+/// True when the setting names a saved own service: its id starts with
+/// `own_`. Such an id may no longer exist; the caller decides that.
+bool isOwnVoiceSetting(String? value) =>
+    value != null && value.startsWith('own_') && value.length > 4;

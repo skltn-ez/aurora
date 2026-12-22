@@ -51,15 +51,24 @@ void main() {
             scenario.value,
             scenario.value,
           ]);
-          final AiProvider provider = providerFor(
-            service,
-            kFakeKey,
-            transportFor(
-              script.client,
-              timeout: const Duration(milliseconds: 20),
-              maxResponseBytes: 1024 * 1024,
-            ),
+          final AiTransport transport = transportFor(
+            script.client,
+            timeout: const Duration(milliseconds: 20),
+            maxResponseBytes: 1024 * 1024,
           );
+          final AiProvider provider = service == AiService.own
+              ? OwnAiProvider(
+                  serviceConfig: const OwnService(
+                    id: 'own_test',
+                    name: 'Test',
+                    url: 'https://api.example.com/v1',
+                    key: kFakeKey,
+                    ai: 'test-model',
+                    see: 'test-vision',
+                  ),
+                  transport: transport,
+                )
+              : providerFor(service, kFakeKey, transport);
           try {
             await provider.understand(
               sampleRequest(),

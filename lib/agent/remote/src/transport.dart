@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:aurora/agent/remote/src/ai_common.dart';
+import 'package:aurora/agent/remote/src/own_address.dart';
 import 'package:http/http.dart' as http;
 
 typedef AiSleep = Future<void> Function(Duration duration);
@@ -72,7 +73,12 @@ final class AiTransport {
     String? body,
     AiCancelToken? cancel,
   }) async {
-    if (uri.scheme != 'https') {
+    final bool allowedScheme =
+        uri.scheme == 'https' ||
+        (service == AiService.own &&
+            uri.scheme == 'http' &&
+            isHomeHost(uri.host));
+    if (!allowedScheme) {
       throw AiError(AiErrorKind.badRequest, service: service);
     }
     for (int attempt = 1; ; attempt++) {
@@ -117,7 +123,7 @@ final class AiTransport {
       method,
       uri,
       abortTrigger: cancel?.abortTrigger,
-    );
+    )..followRedirects = false;
     request.headers.addAll(headers);
     if (body != null) {
       request.body = body;
@@ -125,6 +131,10 @@ final class AiTransport {
 
     Future<AiResponse> run() async {
       final http.StreamedResponse streamed = await client.send(request);
+      if (streamed.statusCode >= 300 && streamed.statusCode < 400) {
+        await streamed.stream.drain<void>();
+        throw AiError(AiErrorKind.badRequest, service: service);
+      }
       final BytesBuilder bytes = BytesBuilder(copy: false);
       await for (final List<int> chunk in streamed.stream) {
         bytes.add(chunk);

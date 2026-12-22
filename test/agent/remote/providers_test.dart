@@ -18,8 +18,14 @@ const Map<AiService, String> _replacementId = <AiService, String>{
   AiService.gemini: 'gemini-4-carbon-2',
 };
 
+const List<AiService> _keyedServices = <AiService>[
+  AiService.claude,
+  AiService.openai,
+  AiService.gemini,
+];
+
 void main() {
-  for (final AiService service in AiService.values) {
+  for (final AiService service in _keyedServices) {
     group('${service.displayName} provider', () => _providerTests(service));
   }
 }
@@ -72,6 +78,10 @@ void _providerTests(AiService service) {
             body['generationConfig']! as Map<String, Object?>;
         expect(config['responseMimeType'], 'application/json');
         expect(config['responseJsonSchema'], isA<Map<String, Object?>>());
+      case AiService.own:
+        final Map<String, Object?> format =
+            body['response_format']! as Map<String, Object?>;
+        expect(format['type'], 'json_schema');
     }
   });
 

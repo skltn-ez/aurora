@@ -28,10 +28,14 @@ final class KeyedVoice implements Voice {
     this.onFallbackNotice,
     this.native,
     this.service,
+    this.serviceLabel,
     this.requestTimeout = const Duration(seconds: 45),
     this.silenceDuration = kVoiceSilenceDuration,
     this.maxRecordDuration = kVoiceMaxListenDuration,
   });
+
+  /// Name for notices, such as "My server". Null uses the service's name.
+  final String? serviceLabel;
 
   /// Reads the saved key for [choice] from secure storage. Called only when
   /// a keyed request actually needs it.
@@ -70,7 +74,8 @@ final class KeyedVoice implements Voice {
   final Duration maxRecordDuration;
 
   /// The service's name for messages, like `OpenAI`.
-  String get _serviceName => choice.displayName.replaceAll(' voice', '');
+  String get _serviceName =>
+      serviceLabel ?? choice.displayName.replaceAll(' voice', '');
 
   _KeyedListen? _session;
   bool _fallbackNoticed = false;
@@ -82,6 +87,10 @@ final class KeyedVoice implements Voice {
   VoiceFiles get _files => _ports.files;
 
   bool get _keyed => choice.needsKey;
+
+  /// A key is optional only for the own service: an empty key means "send
+  /// without Authorization". A null key still means the saved service is gone.
+  bool get _keyOptional => choice == VoiceService.own;
 
   @override
   Stream<VoiceEvent> listen() {
@@ -115,7 +124,7 @@ final class KeyedVoice implements Voice {
     try {
       await stopSpeaking();
       final String? key = await readKey(choice);
-      if (key == null || key.trim().isEmpty) {
+      if (key == null || (key.trim().isEmpty && !_keyOptional)) {
         await _fallback(() => phone.speak(capped), missingKey: true);
         return;
       }
@@ -297,7 +306,7 @@ final class _KeyedListen {
     try {
       if (_cancelled) return;
       final String? key = await _voice.readKey(_voice.choice);
-      if (key == null || key.trim().isEmpty) {
+      if (key == null || (key.trim().isEmpty && !_voice._keyOptional)) {
         _emit(
           VoiceProblem(
             VoiceProblemKind.badKey,
