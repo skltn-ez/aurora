@@ -202,7 +202,7 @@ String _spendingCategory(String note, LocalAgentContext context) {
     }
   }
   final RegExp groceries = RegExp(
-    r'grocer|vegetable|rice|milk|egg|fruit|market|soap|bread|dal|lentil|'
+    r'grocer|vegetable|rice|milk|egg|fruit|market|bazar|bazaar|kirana|soap|bread|dal|lentil|'
     r'supermarket|food',
     caseSensitive: false,
   );
@@ -210,7 +210,7 @@ String _spendingCategory(String note, LocalAgentContext context) {
     return 'Groceries';
   }
   final RegExp eatingOut = RegExp(
-    r'lunch|dinner|breakfast|coffee|tea|snack|momo|pizza|restaurant|cafe|'
+    r'lunch|dinner|breakfast|coffee|tea|chai|chiya|chiyaa|snack|momo|pizza|restaurant|cafe|'
     r'eating|burger|sandwich',
     caseSensitive: false,
   );
@@ -226,13 +226,29 @@ String _spendingCategory(String note, LocalAgentContext context) {
     return 'Transport';
   }
   final RegExp bills = RegExp(
-    r'bill|rent|internet|electric|water|phone|recharge|gas|utility',
+    r'bill|rent|internet|wi-?fi|electric|water|phone|recharge|top-?up|gas|'
+    r'utility|data pack',
     caseSensitive: false,
   );
   if (bills.hasMatch(low)) {
     return 'Bills';
   }
-  return 'Fun';
+  final RegExp shopping = RegExp(
+    r'shoes?|sandals?|clothes|clothing|kapada|dress|shirt|jeans|jacket|'
+    r'laptop|charger|headphones?|earbuds|gadget|monitor|keyboard|tablet',
+    caseSensitive: false,
+  );
+  if (shopping.hasMatch(low)) {
+    // Use the user's own "Shopping" category when they have one.
+    for (final String custom in context.customCategories) {
+      if (custom.trim().toLowerCase() == 'shopping') {
+        return custom;
+      }
+    }
+    return 'Other';
+  }
+  // Never a silent "Fun" guess.
+  return 'Other';
 }
 
 /// Amount with optional currency and k/thousand/lakh/crore multiplier, used
@@ -392,6 +408,67 @@ String _incomeCategory(String note) {
   return 'Income';
 }
 
+/// Words that end the food name in "250 ko momo khaye": verbs and day words.
+const Set<String> _koStopWords = <String>{
+  'khaye',
+  'khayo',
+  'kinen',
+  'kinyo',
+  'kiney',
+  'liyo',
+  'bhayo',
+  'lagyo',
+  'aaja',
+  'bholi',
+  'beluka',
+  'bihana',
+  'sanjha',
+  'ko',
+  'le',
+  'ma',
+  'today',
+  'yesterday',
+  'tomorrow',
+};
+
+/// "aaja 250 ko momo khaye": "N ko FOOD" means Rs N was spent on that
+/// food. Without a clear food name, null.
+AddSpending? _parseKoSpend(
+  String text,
+  DateTime now,
+  LocalAgentContext context,
+) {
+  final RegExpMatch? match = RegExp(
+    r'\b(\d[\d,]*(?:\.\d{1,2})?)\s+ko\s+([a-z]+(?:\s+[a-z]+)?)',
+    caseSensitive: false,
+  ).firstMatch(text);
+  if (match == null) {
+    return null;
+  }
+  final int? minor = parseMinorUnits(match.group(1)!);
+  if (minor == null || minor <= 0) {
+    return null;
+  }
+  final List<String> words = match
+      .group(2)!
+      .toLowerCase()
+      .split(' ')
+      .takeWhile((String word) => !_koStopWords.contains(word))
+      .toList();
+  if (words.isEmpty) {
+    return null;
+  }
+  final String note = words.join(' ');
+  final ParsedWhen? when = parseWhen(text, now, allowTimeOnly: false);
+  return AddSpending(
+    amountMinorUnits: minor,
+    category: _spendingCategory(note, context),
+    note: note,
+    day: when?.day ?? dateOnly(now),
+    currency: context.currency,
+  );
+}
+
 LocalAgentResult? parseMoney(
   String text,
   DateTime now,
@@ -419,7 +496,7 @@ LocalAgentResult? parseMoney(
       ).hasMatch(lower) ||
       RegExp(r'\bincome\b', caseSensitive: false).hasMatch(lower);
   final bool expenseVerb = RegExp(
-    r'\b(?:spent|spend|paid|pay|bought)\b',
+    r'\b(?:spent|spend|paid|pay|bought|kharcha)\b',
     caseSensitive: false,
   ).hasMatch(lower);
   final bool salaryWord = RegExp(
@@ -428,6 +505,10 @@ LocalAgentResult? parseMoney(
   ).hasMatch(lower);
   final bool isIncome = strongIncome || (salaryWord && !expenseVerb);
   if (!isIncome && !expenseVerb) {
+    final AddSpending? koSpend = _parseKoSpend(trimmed, now, context);
+    if (koSpend != null) {
+      return koSpend;
+    }
     return _parseMoneyShortForm(trimmed, now, context);
   }
 
@@ -456,7 +537,7 @@ LocalAgentResult? parseMoney(
 
   final List<AgentSpan> ranges = <AgentSpan>[amount.span];
   for (final RegExpMatch match in RegExp(
-    r'\b(?:i|we|just|already|have|spent|spend|paid|pay|bought|buy|'
+    r'\b(?:i|we|just|already|have|spent|spend|paid|pay|bought|buy|kharcha|'
     r'got\s+paid|got|received|earned)\b',
     caseSensitive: false,
   ).allMatches(trimmed)) {
@@ -477,7 +558,7 @@ LocalAgentResult? parseMoney(
   stripEdgeWords(
     trimmed,
     ranges,
-    r'i|we|me|my|the|a|an|on|for|from|of|at|to|in|with|today|yesterday|'
+    r'i|we|me|my|the|a|an|on|for|from|of|at|to|in|with|today|yesterday|ma|le|bhayo|'
     r'tonight|please|just|already|have|had',
   );
   final String blanked = blankRanges(trimmed, ranges);

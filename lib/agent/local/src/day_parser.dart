@@ -96,7 +96,44 @@ const Map<String, int> _weekdayNumbers = <String, int>{
   'sat': DateTime.saturday,
   'sunday': DateTime.sunday,
   'sun': DateTime.sunday,
+  // Romanised Nepali weekday names.
+  'somabar': DateTime.monday,
+  'somvar': DateTime.monday,
+  'mangalbar': DateTime.tuesday,
+  'mangalvar': DateTime.tuesday,
+  'budhabar': DateTime.wednesday,
+  'budhbar': DateTime.wednesday,
+  'bihibar': DateTime.thursday,
+  'bihivar': DateTime.thursday,
+  'shukrabar': DateTime.friday,
+  'sukrabar': DateTime.friday,
+  'shanibar': DateTime.saturday,
+  'sanibar': DateTime.saturday,
+  'aitabar': DateTime.sunday,
+  'aaitabar': DateTime.sunday,
+  'aitwar': DateTime.sunday,
 };
+
+/// Romanised Nepali and English day-part words: "bihana" is morning,
+/// "sanjha" evening, "beluka" night.
+const String partWordsSrc =
+    r'morning|afternoon|evening|night|bihana|bihane|subah|bikaal|'
+    r'sanjha|sanjhaa|beluka|ratri|rati';
+
+/// Words for tomorrow, including the common typed forms.
+const String _tomorrowWordsSrc =
+    r'tomorrow|tomorow|tommorow|tommorrow|tomorro|tmrw|tmrow|tmw|tmro|'
+    r'2moro|2morrow|bholi|bhoili';
+
+/// English day-part word to its English key.
+String partKey(String word) {
+  return switch (word.toLowerCase()) {
+    'morning' || 'bihana' || 'bihane' || 'subah' => 'morning',
+    'afternoon' || 'bikaal' => 'afternoon',
+    'evening' || 'sanjha' || 'sanjhaa' => 'evening',
+    _ => 'night',
+  };
+}
 
 final RegExp _dayOfMonthPattern = RegExp(
   r'\b(?:(?:on|by)\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)?\b|'
@@ -181,51 +218,61 @@ DayMatch? _namedDateMatch(int day, int month, AgentSpan span, DateTime now) {
 }
 
 final RegExp _tomorrowPartPattern = RegExp(
-  r'\btomorrow\s+(morning|afternoon|evening|night)\b',
+  '\\b(?:$_tomorrowWordsSrc)\\s+($partWordsSrc)\\b',
+  caseSensitive: false,
+);
+
+/// "day after tomorrow", romanised "parsi"/"parso": two days ahead.
+final RegExp _afterTomorrowPattern = RegExp(
+  r'\b(?:the\s+)?day\s+after\s+tomorrow\b|\bparsi\b|\bparso\b',
   caseSensitive: false,
 );
 
 final RegExp _todayPartPattern = RegExp(
-  r'\b(today|tonight)\s+(morning|afternoon|evening|night)\b',
+  '\\b(today|tonight|aaja)\\s+($partWordsSrc)\\b',
   caseSensitive: false,
 );
 
 final RegExp _thisPartPattern = RegExp(
-  r'\bthis\s+(morning|afternoon|evening|night)\b',
+  '\\bthis\\s+($partWordsSrc)\\b',
   caseSensitive: false,
 );
 
 final RegExp _simpleDayPattern = RegExp(
-  r'\b(tomorrow|today|tonight|yesterday)\b',
+  '\\b($_tomorrowWordsSrc|today|tonight|yesterday|aaja|'
+  r'2day|2nite|tonite)\b',
   caseSensitive: false,
 );
 
 final RegExp _weekdayPattern = RegExp(
-  r'\b(?:(next|this|on|by|due)\s+)?'
+  r'\b(?:(next|this|on|by|due|before)\s+)?'
   r'(monday|mon|tuesday|tues|tue|wednesday|wed|thursday|thurs|thur|thu|'
-  r'friday|fri|saturday|sat|sunday|sun)\b',
+  r'friday|fri|saturday|sat|sunday|sun|somabar|somvar|mangalbar|mangalvar|'
+  r'budhabar|budhbar|bihibar|bihivar|shukrabar|sukrabar|shanibar|sanibar|'
+  r'aitabar|aaitabar|aitwar)\b',
   caseSensitive: false,
 );
 
 LocalTime? _partDefault(String part) {
-  return switch (part.toLowerCase()) {
+  return switch (partKey(part)) {
     'morning' => const LocalTime(8, 0),
     'afternoon' => const LocalTime(13, 0),
     'evening' => const LocalTime(19, 0),
-    'night' => const LocalTime(21, 0),
-    _ => null,
+    _ => const LocalTime(21, 0),
   };
 }
 
 String? _partPeriod(String part) {
-  return switch (part.toLowerCase()) {
+  return switch (partKey(part)) {
     'morning' => 'am',
-    'afternoon' => 'pm',
-    'evening' => 'pm',
-    'night' => 'pm',
-    _ => null,
+    _ => 'pm',
   };
 }
+
+/// Day-part default for the English and romanised Nepali names.
+LocalTime? _nepaliOrEnglishPartDefault(String part) => _partDefault(part);
+
+String? _nepaliOrEnglishPartPeriod(String part) => _partPeriod(part);
 
 DayMatch? parseDay(String text, DateTime now) {
   final DateTime today = dateOnly(now);
@@ -333,6 +380,27 @@ DayMatch? parseDay(String text, DateTime now) {
     }
   }
 
+  final RegExpMatch? afterTomorrow = _afterTomorrowPattern.firstMatch(text);
+  if (afterTomorrow != null) {
+    final String after = text.substring(afterTomorrow.end);
+    final RegExpMatch? partMatch = RegExp(
+      '^\\s+($partWordsSrc)\\b',
+      caseSensitive: false,
+    ).firstMatch(after);
+    final String? part = partMatch?.group(1);
+    return DayMatch(
+      date: addDays(today, 2),
+      span: AgentSpan(
+        afterTomorrow.start,
+        partMatch == null
+            ? afterTomorrow.end
+            : afterTomorrow.end + partMatch.end,
+      ),
+      defaultTime: part == null ? null : _nepaliOrEnglishPartDefault(part),
+      periodHint: part == null ? null : _nepaliOrEnglishPartPeriod(part),
+    );
+  }
+
   final RegExpMatch? tomorrowPart = _tomorrowPartPattern.firstMatch(text);
   if (tomorrowPart != null) {
     final String part = tomorrowPart.group(1)!;
@@ -375,19 +443,25 @@ DayMatch? parseDay(String text, DateTime now) {
         span: AgentSpan(simple.start, simple.end),
       );
     }
-    if (word == 'tomorrow') {
+    if (RegExp(
+      '^(?:$_tomorrowWordsSrc)\$',
+      caseSensitive: false,
+    ).hasMatch(word)) {
       return DayMatch(
         date: addDays(today, 1),
         span: AgentSpan(simple.start, simple.end),
       );
     }
-    if (word == 'tonight') {
+    if (word == 'tonight' || word == '2nite' || word == 'tonite') {
       return DayMatch(
         date: today,
         span: AgentSpan(simple.start, simple.end),
         defaultTime: const LocalTime(20, 0),
         periodHint: 'pm',
       );
+    }
+    if (word == '2day') {
+      return DayMatch(date: today, span: AgentSpan(simple.start, simple.end));
     }
     return DayMatch(date: today, span: AgentSpan(simple.start, simple.end));
   }
@@ -404,6 +478,10 @@ DayMatch? parseDay(String text, DateTime now) {
       }
       if (modifier == 'next' && daysAhead == 0) {
         daysAhead = 7;
+      }
+      // "before friday" is the day before Friday: Thursday.
+      if (modifier == 'before') {
+        daysAhead = daysAhead == 0 ? 6 : daysAhead - 1;
       }
       return DayMatch(
         date: addDays(today, daysAhead),

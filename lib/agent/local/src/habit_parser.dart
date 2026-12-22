@@ -164,7 +164,8 @@ LocalAgentResult? parseHabitCreate(
 final RegExp _logVerbPattern = RegExp(
   r'^(?:please\s+|hey\s+|ok(?:ay)?[,!\s]+|aurora[,!\s]+|so\s+)*'
   r'(?:i\s+)?(log|record|count|did|walked|ran|jogged|cycled|swam|'
-  r'drink|drank|drinking|drinks|eat|ate|eaten|eating|eats|had|having)\s+'
+  r'drink|drank|drinking|drinks|piyo|piye|eat|ate|eaten|eating|eats|had|'
+  r'having)\s+'
   r'(?:that\s+|my\s+|the\s+)?(.+?)\s*[.!]*$',
   caseSensitive: false,
 );
@@ -172,6 +173,8 @@ final RegExp _logVerbPattern = RegExp(
 /// Verbs that log consumption; they only produce a [LogHabit] when the text
 /// names a habit the user already has (otherwise "i drank coffee" is a meal).
 const Set<String> _consumptionVerbs = <String>{
+  'piyo',
+  'piye',
   'drink',
   'drank',
   'drinking',
@@ -184,6 +187,41 @@ const Set<String> _consumptionVerbs = <String>{
   'had',
   'having',
 };
+
+/// Verbs for drinking: "drank 2 glasses" logs water when no other drink is
+/// named.
+const Set<String> _drinkVerbs = <String>{
+  'drink',
+  'drank',
+  'drinking',
+  'drinks',
+  'piyo',
+  'piye',
+};
+
+/// True when [remainder] (the text after the amount) is only water, or a
+/// glass, cup or litre with no other drink named: "2 glasses", "a glass of
+/// water", "2 gilas paani".
+bool _isWaterServing(String remainder, String? unit) {
+  final String low = remainder
+      .trim()
+      .toLowerCase()
+      .replaceFirst(RegExp(r'^(?:a|an|one)\s+'), '')
+      .replaceFirst(
+        RegExp(r'^(?:glass|cup|bottle|litre|liter)(?:es|s)?\s*'),
+        '',
+      )
+      .replaceFirst(RegExp(r'^of\s+'), '')
+      .trim();
+  final bool isWater =
+      low.isEmpty || low == 'water' || low == 'paani' || low == 'pani';
+  final bool namesServing =
+      (unit != null &&
+          RegExp(r'glass|gilas|cup|bottle|litre|liter|^l$').hasMatch(unit)) ||
+      RegExp(r'glass|cup|bottle|litre|water|paani|pani|gilas')
+          .hasMatch(remainder.toLowerCase());
+  return isWater && namesServing;
+}
 
 String _stemWord(String word) {
   return switch (word) {
@@ -240,9 +278,9 @@ bool habitNameInText(String text, String habitName) {
 
 final RegExp _amountUnitPattern = RegExp(
   r'(\d[\d,]*(?:\.\d+)?)\s*'
-  r'(steps?|pages?|glasses?|cups?|minutes?|mins?|km|kilometres?|kilometers?|'
-  r'metres?|meters?|litres?|liters?|times?|workouts?|pushups?|situps?|'
-  r'books?|chapters?|miles?|sessions?|sets?|reps?)\b',
+  r'(steps?|pages?|glasses?|gilas|cups?|minutes?|mins?|km|kilometres?|'
+  r'kilometers?|metres?|meters?|litres?|liters?|times?|workouts?|pushups?|'
+  r'situps?|books?|chapters?|miles?|sessions?|sets?|reps?)\b',
   caseSensitive: false,
 );
 
@@ -314,6 +352,14 @@ LocalAgentResult? parseHabitLog(
       }
       break;
     }
+  }
+
+  if (habit == null &&
+      _drinkVerbs.contains(verb) &&
+      _isWaterServing(remainder, unitText)) {
+    // "drank 2 glasses", "drank a glass of water", "piyo 2 gilas paani":
+    // water, not a meal.
+    habit = 'Water';
   }
 
   if (habit == null) {

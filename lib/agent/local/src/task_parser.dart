@@ -10,9 +10,15 @@ import 'time_parser.dart';
 /// Command words that turn plain text into a task, shared by the anchored
 /// prefix pattern and the late-position ("at 9 remind me ...") pattern.
 const String _taskCommands =
-    r'remind\s+me\s*(?:(?:to|about)\s+)?|'
+    // "remind", plus the usual typos ("remnd", "remaind").
+    r'rem(?:i|e|a)?nd\s+me\s*(?:(?:to|about)\s+)?|'
     r'set\s+(?:a\s+|an\s+)?reminders?\s+(?:to\s+|for\s+)?|'
     r'remember\s+to\s+|'
+    r"(?:dont|don'?t|do\s+not)\s+forget\s+(?:to\s+)?|"
+    // Romanised Nepali "yaad dilau" (remind me).
+    r'yaad\s+dila\w*\s+(?:(?:ma|malai|mlai|hami)\s+)?|'
+    r'add\s+(?:(?:this|it|that)\s+)?to\s+(?:my\s+|the\s+)?'
+    r'(?:reminders?|tasks?|to-?dos?|list)\s*[:,]?\s*|'
     r'add\s+(?:(?:this|a|an)\s+)?(?:reminders?|tasks?|to-?dos?)\s*[:,]\s*|'
     r'add\s+(?:(?:this|a|an)\s+)?'
     r'(?:(?:reminders?|tasks?|to-?dos?)\s+(?:to|for)\s+|'
@@ -20,12 +26,14 @@ const String _taskCommands =
     r'reminders?\s+(?:to|for)\s+)?|'
     r'new\s+(?:reminders?|tasks?|to-?dos?)\s*[:,]?\s*|'
     r'to\s+my\s+(?:tasks?|reminders?|to-?dos?|list|calendar)\s*[:,]\s*|'
-    r'(?:tasks?|to-?dos?|reminders?)\s*[:,]\s*';
+    r'to\s+do\s*[:,]\s*|'
+    r'(?:tasks?|to-?dos?|reminders?)\s*[:,]\s*|'
+    r'reminders?\s+(?:(?:to|about)\s+)?';
 
 /// Command prefixes that turn plain text into a task. The match's group 1
 /// tells whether the user asked for a reminder (default time applies).
 final RegExp _taskPrefixPattern = RegExp(
-  '^\\s*(?:(?:please|hey|ok(?:ay)?|aurora|so|um)[,\\s!]+)*(?:'
+  '^\\s*(?:(?:please|hey|hi|hello|ok(?:ay)?|aurora|so|um)[,\\s!]+)*(?:'
   '$_taskCommands'
   r')',
   caseSensitive: false,
@@ -91,6 +99,14 @@ bool _bareTextLooksLikeTask(String text, {required bool hasWhen}) {
   ).hasMatch(trimmed)) {
     return false;
   }
+  // Romanised Nepali question words: "kati kharcha bhayo" (how much was
+  // spent), "ke garne" (what to do).
+  if (RegExp(
+    r'\b(?:kati|kasari|kaha|kahile|kina|ke)\b',
+    caseSensitive: false,
+  ).hasMatch(trimmed)) {
+    return false;
+  }
   // Greetings and sign-offs.
   if (RegExp(
     r'^(?:good\s+(?:morning|afternoon|evening|night)|hello+|hi+|hey+|'
@@ -105,6 +121,22 @@ bool _bareTextLooksLikeTask(String text, {required bool hasWhen}) {
   if (RegExp(
     r'\b(?:maybe|perhaps|probably|should|could|would|might|may|'
     r'i think|i guess|i feel)\b',
+    caseSensitive: false,
+  ).hasMatch(trimmed)) {
+    return false;
+  }
+  // Filler and feelings, skipped items and past-tense records are not tasks:
+  // "no gym today", "thik cha", "bhok lagyo", "huncha", "skip gym today",
+  // "bought shoes" (no amount, so not money).
+  // Bulk clears ("clear all my reminders") are never one task.
+  if (RegExp(
+    r'^(?:clear|wipe|erase|empty)\s+(?:all|every|everything)\b',
+    caseSensitive: false,
+  ).hasMatch(trimmed)) {
+    return false;
+  }
+  if (RegExp(
+    r'^(?:no|skip|thik|bhok|huncha|ok|okay|bought|took|ate|had|drank)\b|\b(?:cha|chha|lagyo|bhayo|huncha)\s*$',
     caseSensitive: false,
   ).hasMatch(trimmed)) {
     return false;
@@ -151,8 +183,47 @@ bool _headIsOnlyWhen(String head, DateTime now) {
 /// "delete the gym task", "remove my dentist reminder".
 final RegExp _deleteTaskPattern = RegExp(
   r'^\s*(?:(?:please|hey|ok(?:ay)?|aurora|so|um)[,\s!]+)*'
-  r'(?:delete|remove)\s+(?:the\s+|my\s+)?(.+?)\s+'
-  r'(?:tasks?|reminders?|to-?dos?)\s*[.!?]*$',
+  r'(?:delete|remove|cancel)\s+(?:the\s+|my\s+)?(.+?)\s+'
+  r'(?:tasks?|reminders?|to-?dos?|appointments?)\s*[.!?]*$',
+  caseSensitive: false,
+);
+
+/// "cancel the dentist", "remove gym" (no "task" word at the end).
+final RegExp _deleteWordsPattern = RegExp(
+  r'^\s*(?:(?:please|hey|ok(?:ay)?|aurora|so|um)[,\s!]+)*'
+  r'(?:delete|remove|cancel)\s+(?:the\s+|my\s+)?(.+?)\s*[.!?]*$',
+  caseSensitive: false,
+);
+
+/// "delete my last task", "cancel the latest reminder".
+final RegExp _deleteLastPattern = RegExp(
+  r'^\s*(?:(?:please|hey|ok(?:ay)?|aurora|so|um)[,\s!]+)*'
+  r'(?:delete|remove|cancel)\s+(?:my\s+|the\s+)?'
+  r'(?:last|latest|most\s+recent|previous)\s+'
+  r'(?:one|task|reminder|to-?do|thing|item)\s*[.!?]*$',
+  caseSensitive: false,
+);
+
+/// A start-of-tail bare hour with no am/pm: "7", "at 7", "7:30",
+/// "7 o'clock", optionally followed by a day ("7 tomorrow"). Not "7am",
+/// "7 pm" or "7 baje", which say their period.
+final RegExp _bareHourStartPattern = RegExp(
+  r"^(?:at\s+)?(\d{1,2})(?::(\d{2}))?(?:\s*o['’]?clock)?\b"
+  r'(?!\s*(?:am|pm|a\.m\.|p\.m\.|baje|bajey|:|\d))',
+  caseSensitive: false,
+);
+
+/// Romanised Nepali "janchhu" ("going to X"): the "X" is the task.
+final RegExp _goingVerbPattern = RegExp(
+  r'\s+(?:janchhu|janchu|jaanchhu|jaane|jane|janu|jaanu|jaana)\s*$',
+  caseSensitive: false,
+);
+
+/// Nepali verb forms left in a title mean the sentence is not understood.
+final RegExp _nepaliVerbPattern = RegExp(
+  r'\b\w*(?:chhu|chha|chhau|chhan|garne|garnu|garchu|garchhu|parne|'
+  r'parchha|xu)\b|'
+  r'\b(?:khaye|khayo|khaeko|piyo|piye|bhayo|bhaye)\b',
   caseSensitive: false,
 );
 
@@ -166,12 +237,11 @@ final RegExp _changeTaskPattern = RegExp(
   caseSensitive: false,
 );
 
-/// "undo", "undo it", "undo the last change". "undo that" stays
-/// [NotUnderstood]: "that" can point at something other than the last
-/// change, and the offline parser cannot check.
+/// "undo", "undo it", "undo that", "undo the last change". The app keeps one
+/// undo stack, so "that" means the last change too.
 final RegExp _undoPattern = RegExp(
   r'^\s*(?:(?:please|hey|ok(?:ay)?|aurora|so|um)[,\s!]+)*undo'
-  r'(?:\s+(?:it|everything|all|'
+  r'(?:\s+(?:it|that|this|everything|all|'
   r'the\s+last\s+(?:change|thing|action|one|task|reminder)))?'
   r'\s*[.!?]*$',
   caseSensitive: false,
@@ -196,6 +266,9 @@ const Set<String> _vagueTaskWords = <String>{
   'anything',
 };
 
+/// Task words said by the user ("gym", "the dentist appointment"). Null when
+/// the words are empty, vague, start with a time ("6pm reminder") or still
+/// hold a place or time phrase ("gym on friday").
 String? _taskWords(String raw) {
   final String words = collapseWhitespace(raw).trim();
   if (words.isEmpty || words.length > 200) {
@@ -204,6 +277,13 @@ String? _taskWords(String raw) {
   final String lower = words.toLowerCase();
   if (_vagueTaskWords.contains(lower) ||
       _vagueTaskWords.contains(lower.split(' ').first)) {
+    return null;
+  }
+  if (RegExp(r'^\d').hasMatch(lower) ||
+      RegExp(
+        r'\s(?:from|on|at|for|in|by)\s',
+        caseSensitive: false,
+      ).hasMatch(words)) {
     return null;
   }
   return words;
@@ -221,7 +301,13 @@ LocalAgentResult? parseExistingTask(String text, DateTime now) {
     return null;
   }
 
-  final RegExpMatch? delete = _deleteTaskPattern.firstMatch(trimmed);
+  if (_deleteLastPattern.hasMatch(trimmed)) {
+    return const DeleteLast();
+  }
+
+  final RegExpMatch? delete =
+      _deleteTaskPattern.firstMatch(trimmed) ??
+      _deleteWordsPattern.firstMatch(trimmed);
   if (delete != null) {
     final String? words = _taskWords(delete.group(1)!);
     if (words != null) {
@@ -251,8 +337,33 @@ LocalAgentResult? parseExistingTask(String text, DateTime now) {
     }
     return ChangeTask(words: words, title: title);
   }
-  // A new day or time must be stated clearly: "to 7" alone is not enough
-  // (morning or evening?), so parseWhen decides.
+
+  // "move gym to 7": the hour is kept as said. It is marked unclear, so the
+  // app can pick the next 7 that fits the task's own morning or evening.
+  final RegExpMatch? bareHour = _bareHourStartPattern.firstMatch(tail);
+  if (bareHour != null) {
+    final int hour = int.parse(bareHour.group(1)!);
+    final int minute = int.tryParse(bareHour.group(2) ?? '0') ?? 0;
+    if (hour > 23 || minute > 59) {
+      return null;
+    }
+    final String rest = tail.substring(bareHour.end).trim();
+    ParsedWhen? restWhen;
+    if (rest.isNotEmpty) {
+      restWhen = parseWhen(rest, now, allowTimeOnly: false);
+      if (restWhen == null || !restWhen.hasDay) {
+        return null;
+      }
+    }
+    return ChangeTask(
+      words: words,
+      day: restWhen?.day,
+      time: LocalTime(hour, minute),
+      timeUnclear: hour >= 1 && hour <= 12,
+    );
+  }
+
+  // A new day or time must be stated clearly, so parseWhen decides.
   final ParsedWhen? when = parseWhen(tail, now);
   if (when == null) {
     return null;
@@ -306,10 +417,18 @@ LocalAgentResult? parseTask(
       }
     }
   }
+  if (prefix == null) {
+    // "exam on 3rd january 10am remind me a day before": the command can
+    // come after the title.
+    final RegExpMatch? mid = _midRemindPattern.firstMatch(trimmed);
+    if (mid != null && mid.start > 0) {
+      prefix = mid;
+    }
+  }
   final bool hasPrefix = prefix != null && prefix.end > prefix.start;
   final String prefixText = hasPrefix ? prefix.group(0)! : '';
   final bool reminder = RegExp(
-    r'remind',
+    r'remind|yaad|rem(?:i|e|a)?nd',
     caseSensitive: false,
   ).hasMatch(prefixText);
 
@@ -327,6 +446,20 @@ LocalAgentResult? parseTask(
   final ParsedLead? leadBefore = parseLeadBefore(trimmed);
 
   if (!hasPrefix) {
+    final String bare = trimmed
+        .toLowerCase()
+        .replaceAll(RegExp(r'[.!]+$'), '')
+        .trim();
+    if (_bareNouns.contains(bare)) {
+      return AddTask(
+        title: bare,
+        day: dateOnly(now),
+        time: null,
+        leadMinutes: 0,
+        repeat: const TaskRepeat.never(),
+        spans: AgentSpans(title: AgentSpan(0, trimmed.length)),
+      );
+    }
     if (RegExp(
       r'^(?:remember|forget)\b',
       caseSensitive: false,
@@ -375,10 +508,10 @@ LocalAgentResult? parseTask(
   stripEdgeWords(
     trimmed,
     ranges,
-    'please|hey|ok|okay|aurora|so|um|just|really|actually|'
+    'please|hey|hi|hello|ok|okay|aurora|so|um|just|really|actually|'
     'i|me|we|us|need|needs|want|wants|should|must|have|has|'
-    'to|for|about|the|a|an|my|our|your',
-    trailingWords: 'please|just|really|actually|to|for|about|the',
+    'to|for|about|the|a|an|my|our|your|ma|malai|mlai|hami|mero|meri',
+    trailingWords: 'please|just|really|actually|to|for|about|the|ma',
   );
 
   final String blanked = blankRanges(trimmed, ranges);
@@ -387,6 +520,27 @@ LocalAgentResult? parseTask(
   title = title.replaceAll(RegExp(r'\s+'), ' ').trim();
   title = trimTrailingSentencePunctuation(title);
   if (title.isEmpty) {
+    // "remind me tonight": the when is known, the what is not. The app asks
+    // "What should I remind you about?" and keeps the time for the answer.
+    if (hasPrefix && reminder && when != null) {
+      return NeedsTitle(
+        day: when.day,
+        time: when.time ?? context.defaultReminderTime,
+        spans: AgentSpans(time: when.spans),
+      );
+    }
+    return null;
+  }
+  // "kal" means both yesterday and tomorrow: not safe to guess.
+  if (RegExp(r'\bkal\b', caseSensitive: false).hasMatch(title)) {
+    return null;
+  }
+  // "ma bholi 5 baje jim janchhu" means "going to the gym": the task is
+  // "jim". Other Nepali verb forms are not understood, not guessed.
+  title = trimTrailingSentencePunctuation(
+    title.replaceFirst(_goingVerbPattern, ''),
+  );
+  if (title.isEmpty || _nepaliVerbPattern.hasMatch(title)) {
     return null;
   }
   // A leftover command word or a bare one-word fragment is not a task,
@@ -430,12 +584,38 @@ LocalAgentResult? parseTask(
     lead = context.defaultLeadMinutes;
   }
 
+  // An alarm is a wake-up at that time, and rings exactly then.
+  final bool alarm = RegExp(
+    r'\b(?:set (?:an? )?alarm|alarm for|uthau\w*|uthaun\w*)\b',
+    caseSensitive: false,
+  ).hasMatch(trimmed);
+
   return AddTask(
-    title: title,
+    title: alarm ? 'Wake up' : title,
     day: day,
     time: time,
-    leadMinutes: lead,
+    leadMinutes: alarm ? 0 : lead,
     repeat: repeat?.repeat ?? const TaskRepeat.never(),
     spans: AgentSpans(title: titleSpan, time: when?.spans ?? repeat?.span),
   );
 }
+
+/// A reminder command after a title: "exam remind me a day before".
+final RegExp _midRemindPattern = RegExp(
+  r'\s(remind me|set (?:a )?reminder)\b',
+  caseSensitive: false,
+);
+
+/// Single everyday errands said on their own: "milk", "groceries".
+const Set<String> _bareNouns = <String>{
+  'milk',
+  'groceries',
+  'grocery',
+  'bread',
+  'eggs',
+  'rice',
+  'laundry',
+  'medicine',
+  'vegetables',
+  'shopping',
+};

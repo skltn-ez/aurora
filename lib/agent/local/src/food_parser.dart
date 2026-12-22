@@ -5,6 +5,15 @@ import 'food_index.dart';
 import 'habit_parser.dart';
 import 'models.dart';
 import 'text_utils.dart';
+import 'time_parser.dart';
+
+/// A meal was said but no food is known ("dinner khaye"): ask, never guess.
+const MealParseOutcome _unknownMeal = MealParseOutcome(
+  matched: true,
+  result: NotUnderstood(
+    suggestion: 'What did you eat? Try "I had dal bhat for lunch".',
+  ),
+);
 
 class MealParseOutcome {
   const MealParseOutcome({required this.matched, this.result});
@@ -213,7 +222,14 @@ MealItem? _itemFromChunk(String raw, FoodIndex index) {
     return null;
   }
   final _QuantityResult parsed = _parseQuantity(cleaned);
-  final String remainder = collapseWhitespace(parsed.remainder);
+  // "2 momo plates" is two momo: the container word is not food.
+  final String remainder = collapseWhitespace(parsed.remainder).replaceFirst(
+    RegExp(
+      r'\s+(?:plates?|pieces?|pcs|servings?|portions?|cans?|bottles?)$',
+      caseSensitive: false,
+    ),
+    '',
+  );
   if (remainder.isEmpty) {
     return null;
   }
@@ -281,8 +297,21 @@ MealParseOutcome parseMeal(
   ).hasMatch(lower)) {
     return const MealParseOutcome(matched: false);
   }
+  // "remind me in 20 mins to drink water" is a task, not a meal.
+  if (RegExp(
+    r"^\s*(?:(?:please|hey|ok(?:ay)?|aurora|so|um)[,\s!]+)*"
+    r"(?:rem(?:i|e|a)?nd\b|yaad\b|set\s+(?:a\s+)?reminder|remember\b|"
+    r"add\b|(?:dont|don'?t|do\s+not)\s+forget)",
+    caseSensitive: false,
+  ).hasMatch(lower)) {
+    return const MealParseOutcome(matched: false);
+  }
+  // "250 ko momo" is money ("ko" = for Rs 250), never a list of 250 items.
+  if (RegExp(r'\b\d[\d,]*\s+ko\s', caseSensitive: false).hasMatch(lower)) {
+    return const MealParseOutcome(matched: false);
+  }
   final bool strongVerb = RegExp(
-    r'\b(had|ate|eaten|eat|eating|having|drank|drinking|drink)\b',
+    r'\b(had|ate|eaten|eat|eating|having|drank|drinking|drink|khaye|khayo|piyo|piye|took(?=\s+\d))\b',
     caseSensitive: false,
   ).hasMatch(lower);
   final bool mealHeader = RegExp(
@@ -317,7 +346,7 @@ MealParseOutcome parseMeal(
 
   blankPattern(
     RegExp(
-      r'\b(?:had|ate|eaten|eat|eating|having|drank|drinking|drink)\b',
+      r'\b(?:had|ate|eaten|eat|eating|having|drank|drinking|drink|khaye|khayo|piyo|piye|took(?=\s+\d))\b',
       caseSensitive: false,
     ),
   );
@@ -336,7 +365,7 @@ MealParseOutcome parseMeal(
   );
   blankPattern(
     RegExp(
-      r'\b(?:i|we|just|already|today|yesterday|please|log|logged|add|added|'
+      r'\b(?:i|we|ma|malai|mero|just|already|today|yesterday|please|log|logged|add|added|'
       r'record|recorded)\b',
       caseSensitive: false,
     ),
@@ -359,11 +388,17 @@ MealParseOutcome parseMeal(
     ranges.add(AgentSpan(punctuation.start, punctuation.end));
   }
 
+  // Day and time words ("aaja", "bholi", "beluka 9 baje") are not food.
+  final ParsedWhen? when = parseWhen(text, now);
+  if (when != null) {
+    ranges.addAll(when.covered);
+  }
+
   final String blanked = blankRanges(text, ranges);
   final AgentSpan? titleSpan = nonBlankSpan(blanked);
   final String foodPhrase = collapseWhitespace(blanked);
   if (foodPhrase.isEmpty) {
-    return const MealParseOutcome(matched: true);
+    return _unknownMeal;
   }
 
   final FoodIndex index = FoodIndex(context.foodEntries);
@@ -374,8 +409,9 @@ MealParseOutcome parseMeal(
       items.add(item);
     }
   }
-  if (items.isEmpty) {
-    return const MealParseOutcome(matched: true);
+  // Twenty or more of one thing is a typo or a wrong reading, not a meal.
+  if (items.isEmpty || items.any((MealItem item) => item.quantity > 20)) {
+    return _unknownMeal;
   }
 
   final MealType type = _explicitMealType(text) ?? mealTypeForHour(now.hour);

@@ -65,7 +65,9 @@ LocalAgentResult? parseQuestion(String text) {
     r'money left|spending left|left this month|over budget|under budget|'
     r'how much did i (spend|pay)|remaining (money|budget)|'
     r'did i spend|have i spent|spent (today|yesterday|this week)|'
-    r'spending (today|this week|yesterday))\b',
+    r'spending (today|this week|yesterday)|'
+    r'how much (can|could|should|may) i (still )?(spend|afford)|'
+    r'can i (still )?(spend|afford))\b',
   ).hasMatch(low)) {
     return const Question(kind: QuestionKind.budgetLeft);
   }

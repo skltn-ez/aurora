@@ -2,6 +2,7 @@
 /// local agent.
 library;
 
+import 'day_parser.dart';
 import 'models.dart';
 
 class ParsedRepeat {
@@ -26,18 +27,27 @@ class ParsedRepeat {
 const String _dayStem =
     '(?:mon|tues|tue|wednes|wed|thurs|thur|thu|fri|satur|sat|sun)';
 
+/// "every ...", "each ...", and the romanised "har ..." (every).
+/// Weekday lists may be separated by commas, "and" or just spaces:
+/// "every mon, wed and fri", "every mon wed fri".
 final RegExp _repeatPattern = RegExp(
-  '\\b(?:every\\s+(?:morning|afternoon|evening|night|days?|weekdays?|'
+  '\\b(?:(?:every|each|har)\\s+(?:$partWordsSrc|days?|din|weekdays?|'
   'weekends?)|'
-  '(?:every|each)\\s+$_dayStem(?:day)?'
-  '(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*,\\s*and\\s+)$_dayStem(?:day)?'
+  '(?:every|each)\\s+$_dayStem(?:day)?\\b'
+  '(?:(?:\\s*,\\s*|\\s+and\\s+|\\s*,\\s*and\\s+|\\s+)$_dayStem(?:day)?\\b'
   ')*|daily|everyday)\\b',
   caseSensitive: false,
 );
 
 /// A part of day right after a weekday repeat: "every thursday night".
 final RegExp _repeatTailPattern = RegExp(
-  r'^\s+(morning|afternoon|evening|night)\b',
+  '^\\s+($partWordsSrc)\\b',
+  caseSensitive: false,
+);
+
+/// The part-of-day word inside a repeat phrase.
+final RegExp _repeatPartPattern = RegExp(
+  '\\b($partWordsSrc)\\b',
   caseSensitive: false,
 );
 
@@ -75,18 +85,22 @@ ParsedRepeat? parseRepeat(String text) {
 
   String? periodHint;
   LocalTime? defaultTime;
-  if (phrase.contains('morning')) {
-    periodHint = 'am';
-    defaultTime = const LocalTime(8, 0);
-  } else if (phrase.contains('afternoon')) {
-    periodHint = 'pm';
-    defaultTime = const LocalTime(13, 0);
-  } else if (phrase.contains('evening')) {
-    periodHint = 'pm';
-    defaultTime = const LocalTime(19, 0);
-  } else if (phrase.contains('night')) {
-    periodHint = 'pm';
-    defaultTime = const LocalTime(21, 0);
+  final RegExpMatch? partWord = _repeatPartPattern.firstMatch(phrase);
+  if (partWord != null) {
+    switch (partKey(partWord.group(1)!)) {
+      case 'morning':
+        periodHint = 'am';
+        defaultTime = const LocalTime(8, 0);
+      case 'afternoon':
+        periodHint = 'pm';
+        defaultTime = const LocalTime(13, 0);
+      case 'evening':
+        periodHint = 'pm';
+        defaultTime = const LocalTime(19, 0);
+      default:
+        periodHint = 'pm';
+        defaultTime = const LocalTime(21, 0);
+    }
   }
 
   final Set<int> namedDays = <int>{};

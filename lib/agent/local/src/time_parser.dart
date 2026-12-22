@@ -225,6 +225,20 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
     }
   }
 
+  for (final RegExpMatch match in _bajePattern.allMatches(text)) {
+    final int hour = int.parse(match.group(1)!);
+    final int minute = int.tryParse(match.group(2) ?? '0') ?? 0;
+    final LocalTime? time = _clockFromParts(
+      hour: hour,
+      minute: minute,
+      ampm: null,
+      periodHint: periodHint,
+    );
+    if (time != null) {
+      return _ClockMatch(time, AgentSpan(match.start, match.end));
+    }
+  }
+
   for (final RegExpMatch match in _namedClockPattern.allMatches(text)) {
     final String word = match.group(1)!.toLowerCase();
     return _ClockMatch(
@@ -276,8 +290,14 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
 /// bare "morning/afternoon/evening/night" pick am/pm for a nearby bare hour
 /// and give a default time when no hour is said. They never stay in a title.
 final RegExp _dayPartPattern = RegExp(
-  r'\b(?:(?:in\s+(?:the\s+)?|at\s+)(morning|afternoon|evening|night)|'
-  r'(morning|afternoon|evening|night))\b',
+  '\\b(?:(?:in\\s+(?:the\\s+)?|at\\s+)($partWordsSrc)|'
+  '($partWordsSrc))\\b',
+  caseSensitive: false,
+);
+
+/// Romanised Nepali "5 baje" (5 o'clock), "5 bajey", "5 baje ko".
+final RegExp _bajePattern = RegExp(
+  r'\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:baje|bajey)(?:\s+ko)?\b',
   caseSensitive: false,
 );
 
@@ -305,7 +325,7 @@ _DayPartMatch? _parseDayPart(String text) {
     }
   }
   final String word = (match.group(1) ?? match.group(2)!).toLowerCase();
-  return switch (word) {
+  return switch (partKey(word)) {
     'morning' => _DayPartMatch(
       AgentSpan(match.start, match.end),
       'am',
@@ -340,7 +360,7 @@ class ParsedLead {
 final RegExp _leadBeforePattern = RegExp(
   r'\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|'
   r'twelve|twenty|thirty|forty|fifty|sixty)\s+'
-  r'(minutes?|mins?|hours?|hrs?)\s+before\b',
+  r'(minutes?|mins?|hours?|hrs?|days?)\s+before\b',
   caseSensitive: false,
 );
 
@@ -356,7 +376,11 @@ ParsedLead? parseLeadBefore(String text) {
   final String unit = match.group(2)!.toLowerCase();
   return ParsedLead(
     span: AgentSpan(match.start, match.end),
-    minutes: unit.startsWith('h') ? amount * 60 : amount,
+    minutes: unit.startsWith('d')
+        ? amount * 1440
+        : unit.startsWith('h')
+        ? amount * 60
+        : amount,
   );
 }
 
@@ -420,14 +444,34 @@ ParsedWhen? parseWhen(
   }
 
   DateTime date = dayMatch?.date ?? today;
-  final LocalTime? time =
+  LocalTime? time =
       clockMatch?.time ?? dayMatch?.defaultTime ?? dayPart?.defaultTime;
   final bool hasTime = time != null;
 
   if (hasTime) {
-    final DateTime candidate = combineDateAndTime(date, time);
+    final LocalTime startTime = time;
+    final DateTime candidate = combineDateAndTime(date, startTime);
     if (!candidate.isAfter(now)) {
-      if (dayMatch != null && dayMatch.explicitDate) {
+      // A bare 7 to 11 with no am/pm said ("call dad at 7" at 4 pm) means
+      // the evening reading today, when that is still ahead.
+      final bool bareMorningHour =
+          clockMatch != null &&
+          hint == null &&
+          dayMatch == null &&
+          !RegExp(
+            r'(?:a\.?m\.?|p\.?m\.?|baje)',
+            caseSensitive: false,
+          ).hasMatch(clockMatch.span.textIn(text));
+      final bool hasEveningReading =
+          bareMorningHour && startTime.hour >= 7 && startTime.hour <= 11;
+      if (hasEveningReading &&
+          combineDateAndTime(
+            today,
+            LocalTime(startTime.hour + 12, startTime.minute),
+          ).isAfter(now)) {
+        time = LocalTime(startTime.hour + 12, startTime.minute);
+        date = today;
+      } else if (dayMatch != null && dayMatch.explicitDate) {
         // "on the 5th at 9" said after 9 on the 5th means next month.
         date = nextMonthSameDay(date);
       } else if (dayMatch != null && dayMatch.date.isBefore(today)) {

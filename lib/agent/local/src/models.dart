@@ -239,14 +239,26 @@ final class ChangeTask extends LocalAgentResult {
     this.time,
     this.title,
     this.leadMinutes,
+    this.timeUnclear = false,
+    this.shiftMinutes,
     super.spans,
   });
 
   final String words;
   final DateTime? day;
+
+  /// The new clock time. When [timeUnclear] is true the hour was said
+  /// without am/pm ("move gym to 7") and the app picks the next matching
+  /// o'clock for the task's own morning or evening.
   final LocalTime? time;
   final String? title;
   final int? leadMinutes;
+  final bool timeUnclear;
+
+  /// Move the task by this many minutes: positive later, negative earlier
+  /// ("push my meeting by an hour" is 60). Null when no shift was said. The
+  /// app applies it to the stored time and keeps the day.
+  final int? shiftMinutes;
 }
 
 /// Delete the task the user named with [words].
@@ -264,6 +276,16 @@ final class DeleteLast extends LocalAgentResult {
 /// Undo the last change.
 final class UndoLast extends LocalAgentResult {
   const UndoLast({super.spans});
+}
+
+/// A reminder command with a when but no title ("remind me tonight").
+/// The app asks "What should I remind you about?" and keeps [day] and
+/// [time] for the answer.
+final class NeedsTitle extends LocalAgentResult {
+  const NeedsTitle({required this.day, this.time, super.spans});
+
+  final DateTime day;
+  final LocalTime? time;
 }
 
 enum MealType { breakfast, lunch, dinner, snack }
@@ -349,7 +371,7 @@ final class ListFacts extends LocalAgentResult {
   const ListFacts({super.spans});
 }
 
-enum SecretKind { password, pin, cardNumber, apiKey }
+enum SecretKind { password, pin, cardNumber, apiKey, otp }
 
 final class RefusedSecret extends LocalAgentResult {
   const RefusedSecret({required this.kind}) : super(spans: AgentSpans.none);
@@ -361,6 +383,7 @@ final class RefusedSecret extends LocalAgentResult {
     SecretKind.pin => "I don't keep PINs in memory.",
     SecretKind.cardNumber => "I don't keep card numbers in memory.",
     SecretKind.apiKey => "I don't keep API keys or tokens in memory.",
+    SecretKind.otp => "I don't keep one-time codes in memory.",
   };
 }
 
@@ -370,6 +393,15 @@ final class Question extends LocalAgentResult {
   const Question({required this.kind, super.spans});
 
   final QuestionKind kind;
+}
+
+enum SmallTalkKind { greeting, thanks, capabilities, farewell }
+
+/// Greetings, thanks and "what can you do" — nothing is stored.
+final class SmallTalk extends LocalAgentResult {
+  const SmallTalk({required this.kind, super.spans});
+
+  final SmallTalkKind kind;
 }
 
 final class Several extends LocalAgentResult {

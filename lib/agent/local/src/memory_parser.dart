@@ -80,6 +80,9 @@ SecretKind? secretKindIn(String text) {
   if (RegExp(r'password|passcode|pass phrase').hasMatch(low)) {
     return SecretKind.password;
   }
+  if (RegExp(r'\botp\b|one[\s-]?time (?:password|code|pin)').hasMatch(low)) {
+    return SecretKind.otp;
+  }
   if (RegExp(r'\bpin\b').hasMatch(low)) {
     return SecretKind.pin;
   }
@@ -122,6 +125,14 @@ LocalAgentResult? parseMemory(String text) {
     return null;
   }
 
+  // "i am allergic to peanuts", "im vegetarian": the same fact the memory
+  // page stores as "You're ...".
+  final RegExpMatch? about = _aboutMePattern.firstMatch(trimmed);
+  if (about != null) {
+    final String fact = normalizeFactText('I am ${about.group(1)}');
+    return RememberFact(text: fact, topic: factTopicOf(fact));
+  }
+
   final RegExpMatch? forget = _forgetPattern.firstMatch(trimmed);
   if (forget != null) {
     final String fact = normalizeFactText(forget.group(1)!);
@@ -159,3 +170,11 @@ LocalAgentResult? parseMemory(String text) {
   }
   return RememberFact(text: fact, topic: factTopicOf(fact));
 }
+
+/// "i am allergic to peanuts", "i'm vegetarian", "im vegan" (statements about
+/// diet and allergies only).
+final RegExp _aboutMePattern = RegExp(
+  r"^(?:i\s+am|i'?m|im|i\s+am\s+a)\s+((?:allergic\s+to|lactose\s+intolerant|"
+  r"vegetarian|vegan)\b.*?)\s*[.!]*$",
+  caseSensitive: false,
+);

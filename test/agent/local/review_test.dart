@@ -137,15 +137,15 @@ void main() {
 
   test('commands about existing things do not become new tasks', () {
     for (final s in [
-      'delete my last task',
       'snooze it',
-      'undo that',
       'cancel my 6pm reminder',
-      'move gym to 7',
       'change my calorie goal to 2000',
     ]) {
       expect(_parse(s), isA<NotUnderstood>(), reason: s);
     }
+    expect(_parse('delete my last task'), isA<DeleteLast>());
+    expect(_parse('undo that'), isA<UndoLast>());
+    expect(_parse('move gym to 7'), isA<ChangeTask>());
   });
 
   test('an unknown dish is not swapped for a different food', () {

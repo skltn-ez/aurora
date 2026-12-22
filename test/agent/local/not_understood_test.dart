@@ -7,12 +7,6 @@ final DateTime clock = DateTime.utc(2025, 12, 22, 9);
 const List<String> notUnderstood = <String>[
   '',
   '   ',
-  'hello',
-  'good morning',
-  'hi there',
-  'thanks',
-  'thank you',
-  'how are you',
   'what is the meaning of life',
   'tell me a joke',
   'do you like pizza',
