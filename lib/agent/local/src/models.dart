@@ -1,0 +1,404 @@
+/// Pure Dart models for the built-in offline agent.
+library;
+
+/// A wall-clock time with no date or time zone.
+class LocalTime {
+  const LocalTime(this.hour, this.minute)
+    : assert(hour >= 0 && hour <= 23),
+      assert(minute >= 0 && minute <= 59);
+
+  final int hour;
+  final int minute;
+
+  int get minutesSinceMidnight => hour * 60 + minute;
+
+  @override
+  String toString() {
+    final String h = hour.toString().padLeft(2, '0');
+    final String m = minute.toString().padLeft(2, '0');
+    return '$h:$m';
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is LocalTime && other.hour == hour && other.minute == minute;
+  }
+
+  @override
+  int get hashCode => Object.hash(hour, minute);
+}
+
+/// A half-open character range in the original input text.
+class AgentSpan {
+  const AgentSpan(this.start, this.end)
+    : assert(start >= 0),
+      assert(end >= start);
+
+  final int start;
+  final int end;
+
+  int get length => end - start;
+
+  /// The original text this span points at.
+  String textIn(String source) {
+    final int safeStart = start.clamp(0, source.length);
+    final int safeEnd = end.clamp(safeStart, source.length);
+    return source.substring(safeStart, safeEnd);
+  }
+
+  @override
+  String toString() => 'AgentSpan($start, $end)';
+
+  @override
+  bool operator ==(Object other) {
+    return other is AgentSpan && other.start == start && other.end == end;
+  }
+
+  @override
+  int get hashCode => Object.hash(start, end);
+}
+
+/// Character spans that the parser understood, for highlighting on screen.
+class AgentSpans {
+  const AgentSpans({this.title, this.time, this.amount});
+
+  final AgentSpan? title;
+  final AgentSpan? time;
+  final AgentSpan? amount;
+
+  static const AgentSpans none = AgentSpans();
+}
+
+/// Per-serving nutrition values for one food.
+class FoodEntry {
+  const FoodEntry(
+    this.name, {
+    required this.kcal,
+    required this.protein,
+    required this.carbs,
+    required this.fat,
+  });
+
+  final String name;
+  final double kcal;
+  final double protein;
+  final double carbs;
+  final double fat;
+
+  @override
+  String toString() => '$name (${kcal.toStringAsFixed(0)} kcal)';
+}
+
+/// One eaten food with its quantity and the nutrition for that quantity.
+class MealItem {
+  const MealItem({
+    required this.name,
+    this.quantity = 1,
+    this.kcal,
+    this.protein,
+    this.carbs,
+    this.fat,
+  });
+
+  final String name;
+  final double quantity;
+
+  /// Values for the eaten quantity, or null when the food is unknown.
+  final double? kcal;
+  final double? protein;
+  final double? carbs;
+  final double? fat;
+
+  bool get isKnown => kcal != null;
+
+  @override
+  String toString() {
+    final String q = quantity == quantity.roundToDouble()
+        ? quantity.toInt().toString()
+        : quantity.toString();
+    return '$q x $name${kcal == null ? '' : ' (${kcal!.toStringAsFixed(0)} kcal)'}';
+  }
+}
+
+/// What the user asked the local agent to do.
+sealed class LocalAgentResult {
+  const LocalAgentResult({this.spans = AgentSpans.none});
+
+  final AgentSpans spans;
+}
+
+enum RepeatType { never, daily, weekdays, weekly }
+
+/// Task repeat rule. Weekly days use [DateTime.monday] through
+/// [DateTime.sunday] (1 to 7).
+class TaskRepeat {
+  const TaskRepeat._(this.type, this.days);
+
+  const TaskRepeat.never() : this._(RepeatType.never, const <int>{});
+
+  const TaskRepeat.daily() : this._(RepeatType.daily, const <int>{});
+
+  const TaskRepeat.weekdays() : this._(RepeatType.weekdays, const <int>{});
+
+  factory TaskRepeat.weekly(Set<int> days) {
+    final Set<int> clean = days
+        .where((int day) => day >= DateTime.monday && day <= DateTime.sunday)
+        .toSet();
+    if (clean.isEmpty) {
+      return const TaskRepeat.never();
+    }
+    return TaskRepeat._(RepeatType.weekly, Set<int>.unmodifiable(clean));
+  }
+
+  final RepeatType type;
+  final Set<int> days;
+
+  bool get isNever => type == RepeatType.never;
+
+  @override
+  String toString() => switch (type) {
+    RepeatType.never => 'never',
+    RepeatType.daily => 'daily',
+    RepeatType.weekdays => 'weekdays',
+    RepeatType.weekly => 'weekly on $days',
+  };
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! TaskRepeat || other.type != type) {
+      return false;
+    }
+    if (days.length != other.days.length) {
+      return false;
+    }
+    return days.containsAll(other.days);
+  }
+
+  @override
+  int get hashCode => Object.hash(type, Object.hashAllUnordered(days));
+}
+
+final class AddTask extends LocalAgentResult {
+  const AddTask({
+    required this.title,
+    required this.day,
+    this.time,
+    this.leadMinutes = 0,
+    this.repeat = const TaskRepeat.never(),
+    super.spans,
+  });
+
+  final String title;
+  final DateTime day;
+  final LocalTime? time;
+  final int leadMinutes;
+  final TaskRepeat repeat;
+}
+
+enum HabitKind { check, count, steps }
+
+final class AddHabit extends LocalAgentResult {
+  const AddHabit({
+    required this.name,
+    required this.kind,
+    required this.goal,
+    required this.unit,
+    this.repeat = const TaskRepeat.daily(),
+    this.time,
+    super.spans,
+  });
+
+  final String name;
+  final HabitKind kind;
+  final double goal;
+  final String unit;
+  final TaskRepeat repeat;
+  final LocalTime? time;
+}
+
+final class LogHabit extends LocalAgentResult {
+  const LogHabit({required this.habit, this.amount = 1, super.spans});
+
+  final String habit;
+  final double amount;
+}
+
+final class CompleteTask extends LocalAgentResult {
+  const CompleteTask({required this.words, super.spans});
+
+  final String words;
+}
+
+/// A change to a task the user already has. [words] is the task named the
+/// way the user said it. Every change field is optional: null means keep
+/// the current value.
+final class ChangeTask extends LocalAgentResult {
+  const ChangeTask({
+    required this.words,
+    this.day,
+    this.time,
+    this.title,
+    this.leadMinutes,
+    super.spans,
+  });
+
+  final String words;
+  final DateTime? day;
+  final LocalTime? time;
+  final String? title;
+  final int? leadMinutes;
+}
+
+/// Delete the task the user named with [words].
+final class DeleteTask extends LocalAgentResult {
+  const DeleteTask({required this.words, super.spans});
+
+  final String words;
+}
+
+/// Delete the most recently added task.
+final class DeleteLast extends LocalAgentResult {
+  const DeleteLast({super.spans});
+}
+
+/// Undo the last change.
+final class UndoLast extends LocalAgentResult {
+  const UndoLast({super.spans});
+}
+
+enum MealType { breakfast, lunch, dinner, snack }
+
+final class AddMeal extends LocalAgentResult {
+  const AddMeal({required this.items, required this.mealType, super.spans});
+
+  final List<MealItem> items;
+  final MealType mealType;
+
+  bool get hasUnknownItems => items.any((MealItem item) => !item.isKnown);
+
+  /// Sum of the known items, or null if any item has no calorie value.
+  double? get totalKcal {
+    if (hasUnknownItems) {
+      return null;
+    }
+    return items.fold<double>(
+      0,
+      (double sum, MealItem item) => sum + item.kcal!,
+    );
+  }
+}
+
+sealed class MoneyResult extends LocalAgentResult {
+  const MoneyResult({
+    required this.amountMinorUnits,
+    required this.category,
+    required this.note,
+    required this.day,
+    required this.currency,
+    super.spans,
+  });
+
+  /// The amount in minor units (for example cents or paise), never a float.
+  final int amountMinorUnits;
+  final String category;
+  final String note;
+
+  /// Date-only calendar day.
+  final DateTime day;
+  final String currency;
+}
+
+final class AddSpending extends MoneyResult {
+  const AddSpending({
+    required super.amountMinorUnits,
+    required super.category,
+    required super.note,
+    required super.day,
+    required super.currency,
+    super.spans,
+  });
+}
+
+final class AddIncome extends MoneyResult {
+  const AddIncome({
+    required super.amountMinorUnits,
+    required super.category,
+    required super.note,
+    required super.day,
+    required super.currency,
+    super.spans,
+  });
+}
+
+enum FactTopic { routine, food, money, talk }
+
+final class RememberFact extends LocalAgentResult {
+  const RememberFact({required this.text, required this.topic, super.spans});
+
+  final String text;
+  final FactTopic topic;
+}
+
+final class ForgetFact extends LocalAgentResult {
+  const ForgetFact({required this.text, super.spans});
+
+  final String text;
+}
+
+final class ListFacts extends LocalAgentResult {
+  const ListFacts({super.spans});
+}
+
+enum SecretKind { password, pin, cardNumber, apiKey }
+
+final class RefusedSecret extends LocalAgentResult {
+  const RefusedSecret({required this.kind}) : super(spans: AgentSpans.none);
+
+  final SecretKind kind;
+
+  String get message => switch (kind) {
+    SecretKind.password => "I don't keep passwords in memory.",
+    SecretKind.pin => "I don't keep PINs in memory.",
+    SecretKind.cardNumber => "I don't keep card numbers in memory.",
+    SecretKind.apiKey => "I don't keep API keys or tokens in memory.",
+  };
+}
+
+enum QuestionKind { whatsNext, today, foodLeft, budgetLeft, weekSummary }
+
+final class Question extends LocalAgentResult {
+  const Question({required this.kind, super.spans});
+
+  final QuestionKind kind;
+}
+
+final class Several extends LocalAgentResult {
+  const Several({required this.results, super.spans});
+
+  final List<LocalAgentResult> results;
+}
+
+final class NotUnderstood extends LocalAgentResult {
+  const NotUnderstood({required this.suggestion, super.spans});
+
+  final String suggestion;
+}
+
+/// Everything the local parser knows about the user's setup.
+class LocalAgentContext {
+  const LocalAgentContext({
+    this.defaultReminderTime = const LocalTime(9, 0),
+    this.defaultLeadMinutes = 10,
+    this.currency = 'Rs',
+    this.customCategories = const <String>[],
+    this.habitNames = const <String>[],
+    this.foodEntries = const <FoodEntry>[],
+  });
+
+  final LocalTime defaultReminderTime;
+  final int defaultLeadMinutes;
+  final String currency;
+  final List<String> customCategories;
+  final List<String> habitNames;
+  final List<FoodEntry> foodEntries;
+}
