@@ -8,6 +8,7 @@ Claude reviews every piece and fills in this file from what the review found, no
 - Screens from the design: Devin for the first version. OpenCode, deepseek-v4.1-flash-free, does good shared UI but slowly.
 - Hard fixes, safety work and joining parts together: Haiku, so far. The others have not been tried on this yet.
 - Tidying code without changing behavior: Antigravity, gemini-4-hydrogen-medium. Quick and exact in its first task.
+- Free models through OpenCode, one equal trial task: coarena deepseek-v4-1-flash was the most exact but has a small daily limit. tokenharbour deepseek-v4.1-flash is the everyday choice: fast, no limit met so far.
 - Freepi: only through OpenCode in a separate copy of the public code. Not tried yet.
 
 Everyone's reports say "done" too early. Always run the tests again and read the code.
@@ -34,3 +35,18 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 18 release setup | Haiku | build | yes | nothing in review, first release still open | 3 min |
 | 22 Dec | 19 joining all screens | Haiku | integration | no | chosen AI agent ignored, settings needed a restart | 30 + 14 min |
 | 22 Dec | 20 split the Insights files (trial) | Antigravity, gemini-4-hydrogen-medium | tidying | yes | nothing. It needs a list of allowed commands, one refused command ends its run | 4 min |
+| 22 Dec | 21 own AI and voice services | Antigravity, gemini-4-hydrogen-medium | logic | not finished | its usage ran out halfway | - |
+| 22 Dec | 21b own AI services, finished | OpenCode, tokenharbour deepseek-v4.1-flash | logic | mostly | all tests passed at once, one rule added in review | 19 min |
+| 22 Dec | 21c own voice services | Haiku | logic | mostly | a key could go to a changed address, fixed in review | 8 min |
+
+## The same small task for every free model
+Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.
+
+| Model | Time | Secret tests | Its own tests | Notes |
+|---|---|---|---|---|
+| coarena, deepseek-v4-1-flash | 6.5 min | 18 of 18 | all passed | used in the app, then reached its daily limit |
+| tokenharbour, deepseek-v4.1-flash | 4 min | 18 of 18 | 5 failed | the code was right, its sheet tests were not |
+| coarena, gpt-6-luna | 2 min | 18 of 18 | some failed | fastest, same daily limit |
+| apinex, deepseek-v4.1-flash | 25 min | 18 of 18 | all passed | exact but slow, few requests a minute |
+| tokenharbour, mimo-v2.6-flash | over 45 min | 18 of 18 | some failed | stopped, too slow |
+| crowllm, deepseek-v4-flash | over 25 min | 12 of 18 | some failed | stopped, its answers kept breaking off |
