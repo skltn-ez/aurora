@@ -1,3 +1,4 @@
 - 2026-12-22T07:59:40.100Z (1797926306-5583): added SettingsUpdates.dc.html, UpdateFailed.dc.html, UpdateFound.dc.html; changed Main.dc.html, canvas.json
 - 2026-12-22T08:06:31.834Z (1797926504-a0da): added UpdateAllow.dc.html, UpdateUnsafe.dc.html; changed Main.dc.html, canvas.json
 - 2026-12-22T08:53:19.400Z (1797929413-1d47): added EditMemory.dc.html, SettingsMemory.dc.html; changed Main.dc.html, canvas.json
+- 2026-12-22T13:05:17.124Z (1797944672-f1de): added OwnModels.dc.html, OwnNoAnswer.dc.html, OwnNoPhotos.dc.html, OwnNoVoice.dc.html, OwnSaved.dc.html, OwnService.dc.html, OwnVoice.dc.html, OwnWrongKey.dc.html; changed Main.dc.html, canvas.json
