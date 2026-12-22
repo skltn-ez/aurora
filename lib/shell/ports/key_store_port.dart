@@ -105,6 +105,9 @@ final class AuroraKeyStore implements KeyStore {
       "That doesn't look like a key from this service. Check it and try again.",
     AiErrorKind.badKey =>
       'The service did not accept that key. Check it and try again.',
+    AiErrorKind.accessBlocked =>
+      'Google knows this key but is blocking its project. Open Google AI '
+          'Studio and look for a notice there.',
     AiErrorKind.offline =>
       "Couldn't reach the service. Check the connection and try again.",
     _ => 'The service could not check that key right now. Try again later.',

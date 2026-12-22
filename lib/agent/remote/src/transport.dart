@@ -286,6 +286,10 @@ DateTime? _utcDateTime(
 AiError failureFor(AiService service, AiResponse response) {
   final String text = _errorText(response.json);
   final AiErrorKind kind = switch (response.status) {
+    403
+        when service == AiService.gemini &&
+            _has(text, const ['denied access', 'verification_required']) =>
+      AiErrorKind.accessBlocked,
     401 || 403 => AiErrorKind.badKey,
     402 => AiErrorKind.noCredit,
     404 => AiErrorKind.unknownModel,
@@ -322,6 +326,14 @@ String _errorText(Map<String, Object?>? json) {
     final Object? v = error[key];
     if (v is String) {
       out.write(' ${v.toLowerCase()}');
+    }
+  }
+  final Object? details = error['details'];
+  if (details is List<Object?>) {
+    for (final Object? d in details) {
+      if (d is Map<String, Object?> && d['reason'] is String) {
+        out.write(' ${(d['reason']! as String).toLowerCase()}');
+      }
     }
   }
   return out.toString();

@@ -328,7 +328,9 @@ final class RemoteAgent {
       reason,
       message,
       service: lastService,
-      keyRefused: last.kind == AiErrorKind.badKey,
+      keyRefused:
+          last.kind == AiErrorKind.badKey ||
+          last.kind == AiErrorKind.accessBlocked,
     );
   }
 }

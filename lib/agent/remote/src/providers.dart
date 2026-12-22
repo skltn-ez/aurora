@@ -669,6 +669,39 @@ final class GeminiProvider extends _ProviderBase {
     }
   }
 
+  /// Google lists its models even for a project it blocks, so the list alone
+  /// proves nothing: ask one tiny question too. Only a refusal of the key or
+  /// its project fails the test; a busy service does not.
+  @override
+  Future<void> testKey({AiCancelToken? cancel}) async {
+    await super.testKey(cancel: cancel);
+    final String model = modelFor(AnswerQuality.mid);
+    final AiResponse response = await transport.send(
+      service: service,
+      method: 'POST',
+      uri: Uri.https(_host, '/v1beta/models/$model:generateContent'),
+      headers: _headers,
+      body: jsonEncode(<String, Object?>{
+        'contents': <Object?>[
+          <String, Object?>{
+            'role': 'user',
+            'parts': <Object?>[
+              <String, Object?>{'text': 'Hi'},
+            ],
+          },
+        ],
+        'generationConfig': <String, Object?>{'maxOutputTokens': 1},
+      }),
+      cancel: cancel,
+    );
+    if (response.status == 200) return;
+    final AiError failure = failureFor(service, response);
+    if (failure.kind == AiErrorKind.badKey ||
+        failure.kind == AiErrorKind.accessBlocked) {
+      throw failure;
+    }
+  }
+
   @override
   Future<AiResponse> probe({AiCancelToken? cancel}) => transport.send(
     service: service,

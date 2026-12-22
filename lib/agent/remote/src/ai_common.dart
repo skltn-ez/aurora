@@ -31,6 +31,9 @@ AnswerQuality answerQualityFromSetting(String? value) => switch (value) {
 
 enum AiErrorKind {
   badKey,
+
+  /// The key is real, but the service blocks the project it belongs to.
+  accessBlocked,
   noCredit,
   rateLimited,
   server,
@@ -62,6 +65,7 @@ final class AiError implements Exception {
   /// Only these errors make sense to retry with the next saved key.
   bool get fallbackable => switch (kind) {
     AiErrorKind.badKey ||
+    AiErrorKind.accessBlocked ||
     AiErrorKind.noCredit ||
     AiErrorKind.rateLimited ||
     AiErrorKind.server => true,
@@ -71,6 +75,9 @@ final class AiError implements Exception {
   /// A short plain sentence for the user.
   String get userMessage => switch (kind) {
     AiErrorKind.badKey => 'That key was not accepted. Check it in Settings.',
+    AiErrorKind.accessBlocked =>
+      'Google knows this key but is blocking its project. Open Google AI '
+          'Studio and look for a notice there.',
     AiErrorKind.noCredit =>
       'This key is out of credit or has reached its spending limit.',
     AiErrorKind.rateLimited => 'The AI service is busy. Try again in a moment.',

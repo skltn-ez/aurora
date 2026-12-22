@@ -28,6 +28,64 @@ void main() {
   for (final AiService service in _keyedServices) {
     group('${service.displayName} provider', () => _providerTests(service));
   }
+  group('Gemini blocked project', _blockedProjectTests);
+}
+
+const String _denied =
+    'Your project has been denied access. Please contact support.';
+
+/// Google lists its models for a project it blocks, then refuses to answer.
+void _blockedProjectTests() {
+  Script script(int status, Map<String, Object?> body) => Script(<Reply>[
+    (_) => jsonReply(<String, Object?>{'models': <Object?>[]}),
+    (_) => jsonReply(body, status: status),
+  ]);
+  AiProvider gemini(Script s) =>
+      providerFor(AiService.gemini, kFakeKey, transportFor(s.client));
+
+  test('the key check notices a blocked project', () async {
+    final Script s = script(403, errorBody('PERMISSION_DENIED', _denied));
+    await expectLater(
+      gemini(s).testKey(),
+      throwsA(_error(AiErrorKind.accessBlocked, AiService.gemini)),
+    );
+    expect(s.requests.last.method, 'POST');
+    expect(s.requests.last.url.toString(), isNot(contains(kFakeKey)));
+  });
+
+  test('a leaked key is still a bad key', () async {
+    final Script s = script(
+      403,
+      errorBody('PERMISSION_DENIED', 'Your API key was reported as leaked.'),
+    );
+    await expectLater(
+      gemini(s).testKey(),
+      throwsA(_error(AiErrorKind.badKey, AiService.gemini)),
+    );
+  });
+
+  test('a busy service does not fail the key check', () async {
+    http.Response busy(http.Request _) =>
+        jsonReply(errorBody('UNAVAILABLE', 'Overloaded.'), status: 503);
+    // The question is sent twice: a busy service gets one retry.
+    final Script s = Script(<Reply>[
+      (_) => jsonReply(<String, Object?>{'models': <Object?>[]}),
+      busy,
+      busy,
+    ]);
+    await gemini(s).testKey();
+    expect(s.requests, hasLength(3));
+  });
+
+  test('a question to a blocked project says so', () async {
+    final Script s = Script(<Reply>[
+      (_) => jsonReply(errorBody('PERMISSION_DENIED', _denied), status: 403),
+    ]);
+    await expectLater(
+      gemini(s).understand(sampleRequest(), quality: AnswerQuality.mid),
+      throwsA(_error(AiErrorKind.accessBlocked, AiService.gemini)),
+    );
+  });
 }
 
 void _providerTests(AiService service) {
@@ -322,10 +380,14 @@ void _providerTests(AiService service) {
   test('key test uses the free listing call and reports bad keys', () async {
     final Script ok = Script(<Reply>[
       (_) => jsonReply(modelListBody(service, 'any-model')),
+      if (service == AiService.gemini)
+        (_) => jsonReply(textBody(service, 'Hello')),
     ]);
     await providerWith(ok.client).testKey();
-    expect(ok.requests.single.method, 'GET');
-    expect(ok.requests.single.body, isEmpty);
+    expect(ok.requests.first.method, 'GET');
+    expect(ok.requests.first.body, isEmpty);
+    // Google also gets one tiny question; see the blocked project tests.
+    expect(ok.requests, hasLength(service == AiService.gemini ? 2 : 1));
 
     final Script bad = Script(<Reply>[
       (_) => jsonReply(
