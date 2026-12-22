@@ -28,7 +28,7 @@ final class AuroraCalendarsPort implements CalendarsPort {
   late final SettingsRepository _settings = SettingsRepository(db, ctx);
 
   /// Set to 'true' by a failed sync, 'false' by a good one.
-  static const String syncFailedKey = 'calendarSyncFailed';
+  static const String syncFailedKey = ShellKeys.calendarSyncFailed;
 
   @override
   bool get isAvailable => true;

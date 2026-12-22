@@ -5,6 +5,7 @@ import 'package:aurora/platform/reminders/reminders.dart';
 import 'package:aurora/platform/steps/steps.dart';
 import 'package:aurora/shell/ports/updates_port.dart';
 import 'package:aurora/shell/services.dart';
+import 'package:aurora/shell/shell_keys.dart';
 import 'package:aurora/shell/shell_env.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -23,9 +24,19 @@ class CountingSteps extends FakeStepsNative {
   }
 }
 
+/// A calendar the phone refuses to read.
+class _BrokenCalendar extends FakeCalendarNative {
+  _BrokenCalendar() : super(const <NativeCalendar>[]);
+
+  @override
+  Future<List<NativeCalendar>> listCalendars() =>
+      throw StateError('unreadable');
+}
+
 AuroraServices _services(
   Env data, {
   FakeStepsNative? native,
+  FakeCalendarNative? calendar,
   List<String>? zones,
   void Function()? onZoneChanged,
 }) {
@@ -38,7 +49,7 @@ AuroraServices _services(
     calendar: CalendarSync(
       db: data.db,
       ctx: data.ctx,
-      native: FakeCalendarNative(const <NativeCalendar>[]),
+      native: calendar ?? FakeCalendarNative(const <NativeCalendar>[]),
     ),
     steps: StepsSync(
       db: data.db,
@@ -88,6 +99,25 @@ void main() {
     expect(asked, 0, reason: 'the first zone is only recorded');
     await services.checkTimeZone();
     expect(asked, 1);
+  });
+
+  test('a failed background sync is never the last good one', () async {
+    final Env data = shellEnvData();
+    addTearDown(data.close);
+    await data.settings.setString(ShellKeys.calendarConnected, 'google');
+    final AuroraServices services = _services(
+      data,
+      calendar: _BrokenCalendar(),
+    );
+
+    try {
+      await services.syncCalendar(force: true);
+    } catch (_) {
+      // The app's guard swallows this; only the saved state matters here.
+    }
+
+    expect(await data.settings.getString(ShellKeys.calendarLastSync), isNull);
+    expect(await data.settings.getString(ShellKeys.calendarSyncFailed), 'true');
   });
 
   test('dispose can be called twice', () async {

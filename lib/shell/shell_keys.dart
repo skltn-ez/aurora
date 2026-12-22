@@ -16,6 +16,9 @@ abstract final class ShellKeys {
   /// ISO time of the last calendar sync that finished.
   static const calendarLastSync = 'calendarLastSync';
 
+  /// 'true' after a failed calendar sync, 'false' after a good one.
+  static const calendarSyncFailed = 'calendarSyncFailed';
+
   /// ISO time of the last update check that finished.
   static const updateLastCheckedAt = 'updateLastCheckedAt';
 

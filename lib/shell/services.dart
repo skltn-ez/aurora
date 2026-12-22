@@ -168,12 +168,19 @@ final class AuroraServices {
     _lastCalendarRun = now;
     _calendarBusy = true;
     try {
-      await calendar.sync();
+      final CalendarSyncReport report = await calendar.sync();
+      final bool failed = report.errors.isNotEmpty;
+      // The Calendar pane shows the last good sync, never a failed one.
+      await _settings.setString(ShellKeys.calendarSyncFailed, '$failed');
+      if (failed) return false;
       await _settings.setString(
         ShellKeys.calendarLastSync,
         now.toUtc().toIso8601String(),
       );
       return true;
+    } catch (_) {
+      await _settings.setString(ShellKeys.calendarSyncFailed, 'true');
+      rethrow;
     } finally {
       _calendarBusy = false;
       // Writes made by the sync reach the watcher a moment later: ignore them.
