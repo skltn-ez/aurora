@@ -49,7 +49,8 @@ Future<String> openAiStyleTranscribe({
   return text;
 }
 
-/// Asks [uri] to read [text] aloud and returns the mp3 bytes.
+/// Asks [uri] to read [text] aloud and returns the mp3 bytes. A service that
+/// refuses the request is asked once more for wav, the only format some have.
 Future<({Uint8List bytes, String fileExtension})> openAiStyleSpeak({
   required http.Client client,
   required Uri uri,
@@ -61,27 +62,36 @@ Future<({Uint8List bytes, String fileExtension})> openAiStyleSpeak({
   required Duration timeout,
   Uri? pinnedOrigin,
 }) async {
-  final http.Request request = http.Request('POST', uri)
-    ..headers['Content-Type'] = 'application/json'
-    ..body = jsonEncode(<String, Object?>{
-      'model': model,
-      'input': text,
-      'voice': voice,
-      'response_format': 'mp3',
-    });
-  _authorize(request, apiKey);
-  final VoiceCallResponse response = await voiceRequest(
-    client,
-    request,
-    allowHost: allowHost,
-    pinnedOrigin: pinnedOrigin,
-    timeout: timeout,
-  );
+  Future<VoiceCallResponse> ask(String format) {
+    final http.Request request = http.Request('POST', uri)
+      ..headers['Content-Type'] = 'application/json'
+      ..body = jsonEncode(<String, Object?>{
+        'model': model,
+        'input': text,
+        'voice': voice,
+        'response_format': format,
+      });
+    _authorize(request, apiKey);
+    return voiceRequest(
+      client,
+      request,
+      allowHost: allowHost,
+      pinnedOrigin: pinnedOrigin,
+      timeout: timeout,
+    );
+  }
+
+  String format = 'mp3';
+  VoiceCallResponse response = await ask(format);
+  if (response.status == 400 || response.status == 422) {
+    format = 'wav';
+    response = await ask(format);
+  }
   expectStatusOk(response);
   if (response.body.isEmpty) {
     throw const VoiceCallError(VoiceCallErrorKind.failed);
   }
-  return (bytes: response.body, fileExtension: 'mp3');
+  return (bytes: response.body, fileExtension: format);
 }
 
 void _authorize(http.BaseRequest request, String? apiKey) {

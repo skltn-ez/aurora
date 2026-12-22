@@ -65,6 +65,32 @@ void main() {
       expect(body['voice'], 'alloy');
       expect(body['input'], 'hello');
     });
+
+    test('speak asks once more for wav when mp3 is refused', () async {
+      final client = FakeHttpClient((http.BaseRequest request) {
+        final body = jsonDecode((request as http.Request).body) as Map;
+        return body['response_format'] == 'wav'
+            ? streamResponse(200, const [7])
+            : streamResponse(400, const []);
+      });
+      final audio = await OpenAiVoiceService().speak(
+        client: client,
+        apiKey: _key,
+        text: 'hello',
+      );
+      expect(audio.fileExtension, 'wav');
+      expect(audio.bytes, const [7]);
+      expect(client.requests, hasLength(2));
+    });
+
+    test('speak does not ask again when the key is refused', () async {
+      final client = FakeHttpClient((_) => streamResponse(401, const []));
+      await expectLater(
+        OpenAiVoiceService().speak(client: client, apiKey: _key, text: 'hello'),
+        throwsA(isA<VoiceCallError>()),
+      );
+      expect(client.requests, hasLength(1));
+    });
   });
 
   group('ElevenLabsVoiceService', () {

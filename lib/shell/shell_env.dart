@@ -278,6 +278,13 @@ Widget shellScope({required ShellEnv env, required Widget child}) =>
             },
           ),
         ),
+        calendarColorsProvider.overrideWith(
+          (Ref ref) => env.calendars.watchPane().map(
+            (CalendarPaneState s) => <String, int>{
+              for (final CalendarChoice c in s.calendars) c.id: ?c.color,
+            },
+          ),
+        ),
         dataPortProvider.overrideWithValue(env.data),
         shellEnvProvider.overrideWithValue(env),
       ],

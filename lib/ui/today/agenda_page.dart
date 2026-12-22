@@ -346,10 +346,23 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
         onTap: () => _tapHabit(row.habit!),
       ),
       PlanKind.event => EventKindMark(
-        color: AuroraTheme.of(context).colors.actionBlue,
+        color: _eventColor(context, row.event!),
         faded: row.over,
       ),
     };
+  }
+
+  /// The colour of the first of the event's calendars that has one.
+  Color _eventColor(BuildContext context, AgendaItem event) {
+    final Map<String, int> colors =
+        ref.watch(calendarColorsProvider).value ?? const <String, int>{};
+    final int? argb = event.sourceCalendarIds
+        .map((String id) => colors[id])
+        .nonNulls
+        .firstOrNull;
+    return argb == null
+        ? AuroraTheme.of(context).colors.actionBlue
+        : Color(argb).withValues(alpha: 1);
   }
 
   void _tapHabit(HabitVm habit) {

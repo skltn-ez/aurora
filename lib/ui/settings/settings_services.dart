@@ -315,7 +315,11 @@ class CalendarChoice {
     required this.writable,
     required this.primary,
     required this.visible,
+    this.color,
   });
+
+  /// The calendar's own colour as an ARGB int, when it has one.
+  final int? color;
 
   /// The provider's calendar id, the key the sync settings use.
   final String id;

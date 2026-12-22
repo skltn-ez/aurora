@@ -278,18 +278,23 @@ final class OwnServiceTester {
 
     final String voice = sound.trim().isEmpty ? 'alloy' : sound.trim();
     final Uri uri = ownEndpointUri(prep.valid.uri, '/audio/speech');
-    final _HttpOutcome res = await _send(
+    Future<_HttpOutcome> ask(String format) => _send(
       (Future<void>? abortTrigger) =>
           _jsonPost(uri, prep.key, <String, Object?>{
             'model': m,
             'input': 'Hello',
             'voice': voice,
-            'response_format': 'mp3',
+            'response_format': format,
           }, abortTrigger),
       baseUri: prep.valid.uri,
       cancel: cancel,
       maxBytes: 4 * 1024 * 1024,
     );
+    _HttpOutcome res = await ask('mp3');
+    // Some services only make wav. The voice itself asks the same way.
+    if (res.error == null && (res.status == 400 || res.status == 422)) {
+      res = await ask('wav');
+    }
     if (res.error != null) {
       return OwnSpeakCheckResult(status: res.error!);
     }

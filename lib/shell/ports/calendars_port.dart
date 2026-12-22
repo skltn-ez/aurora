@@ -75,6 +75,7 @@ final class AuroraCalendarsPort implements CalendarsPort {
   }
 
   static CalendarChoice _choiceOf(NativeCalendar c) => CalendarChoice(
+    color: c.color,
     id: c.id,
     providerId: calendarProviderOf(c.accountType),
     name: c.displayName,

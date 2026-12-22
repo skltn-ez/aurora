@@ -12,6 +12,12 @@ final calendarNamesProvider = StreamProvider<Map<String, String>>(
   (ref) => Stream<Map<String, String>>.value(const <String, String>{}),
 );
 
+/// Calendar id to its own ARGB colour, for the calendars that have one. The
+/// shell connects it like the names.
+final calendarColorsProvider = StreamProvider<Map<String, int>>(
+  (ref) => Stream<Map<String, int>>.value(const <String, int>{}),
+);
+
 /// The name shown for calendar [id]: its name when known, otherwise
 /// "Calendar". Never the raw id.
 String calendarNameOf(String? id, Map<String, String> names) {

@@ -25,18 +25,15 @@ const double kVoiceSpeechLevel = 0.08;
 
 final class PhoneVoice implements Voice {
   PhoneVoice({
-    MicPermission? permissions,
-    SpeechRecognizer? recognizer,
-    PhoneSpeaker? speaker,
+    this._permissions,
+    this._recognizer,
+    this._speaker,
     this.deviceLocale,
     this.silenceDuration = kVoiceSilenceDuration,
     this.maxDuration = kVoiceMaxListenDuration,
     this.finishWait = kVoiceFinishWait,
-    NativeVoicePorts? native,
-  }) : _permissions = permissions,
-       _recognizer = recognizer,
-       _speaker = speaker,
-       _native = native;
+    this._native,
+  });
 
   NativeVoicePorts? _native;
   final MicPermission? _permissions;

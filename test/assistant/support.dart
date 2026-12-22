@@ -277,8 +277,9 @@ Future<List<String>> tablesHolding(AuroraDatabase db, String needle) async {
     final rows = await db.customSelect('SELECT * FROM "$name"').get();
     for (final row in rows) {
       for (final value in row.data.values) {
-        if (value is String && value.replaceAll(_rowIds, '').contains(needle))
+        if (value is String && value.replaceAll(_rowIds, '').contains(needle)) {
           found.add(name);
+        }
       }
     }
   }
