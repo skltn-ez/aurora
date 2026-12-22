@@ -44,3 +44,13 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/AlbertSans-OFL.txt
+    - assets/fonts/Yellowtail-LICENSE.txt
+  fonts:
+    - family: Albert Sans
+      fonts:
+        - asset: assets/fonts/AlbertSans.ttf
+    - family: Yellowtail
+      fonts:
+        - asset: assets/fonts/Yellowtail-Regular.ttf
