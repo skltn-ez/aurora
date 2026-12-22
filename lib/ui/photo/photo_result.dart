@@ -104,6 +104,8 @@ class PhotoFoodResult extends StatelessWidget {
                         child: Text(
                           found.name,
                           style: theme.text.title21.copyWith(color: c.ink),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -195,13 +197,20 @@ class _PartRow extends StatelessWidget {
                     color: c.ink,
                     fontWeight: FontWeight.w600,
                   ),
-                  maxLines: 2,
+                  maxLines: 3,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
                   '$kcal kcal',
                   style: theme.text.body15.copyWith(color: c.mute2),
                 ),
+                if (part.amount.isNotEmpty)
+                  Text(
+                    part.amount,
+                    style: theme.text.body14.copyWith(color: c.mute2),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
               ],
             ),
           ),
@@ -212,23 +221,10 @@ class _PartRow extends StatelessWidget {
           ),
           SizedBox(
             width: 76,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Text(
-                  formatServings(part.servings),
-                  style: theme.text.body15Semi.copyWith(color: c.ink),
-                  textAlign: TextAlign.center,
-                ),
-                if (part.amount.isNotEmpty)
-                  Text(
-                    part.amount,
-                    style: theme.text.body14.copyWith(color: c.mute2),
-                    textAlign: TextAlign.center,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-              ],
+            child: Text(
+              formatServings(part.servings),
+              style: theme.text.body15Semi.copyWith(color: c.ink),
+              textAlign: TextAlign.center,
             ),
           ),
           _StepButton(

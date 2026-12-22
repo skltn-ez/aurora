@@ -8,6 +8,7 @@ import 'package:aurora/agent/local/local_agent.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/matching.dart';
+import 'package:aurora/assistant/photo_foods.dart';
 import 'package:aurora/assistant/runner.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 
@@ -103,8 +104,9 @@ class PhotoFlow {
     if (meal.items.isEmpty) {
       return const PhotoProblem('No food was found. Try another photo.');
     }
+    final foods = eachFoodOnce(meal.items);
     final unknown = [
-      for (final i in meal.items)
+      for (final i in foods)
         if (!i.isKnown) i.name,
     ];
     if (unknown.isNotEmpty) {
@@ -114,15 +116,15 @@ class PhotoFlow {
       );
     }
     return FoodFound(
-      name: meal.items.map((i) => i.name).join(', '),
+      name: mealTitle([for (final i in foods) i.name]),
       parts: [
-        for (var i = 0; i < meal.items.length; i++)
+        for (var i = 0; i < foods.length; i++)
           FoodPart(
-            name: meal.items[i].name,
-            kcal: meal.items[i].kcal!,
-            proteinG: meal.items[i].protein ?? 0,
-            carbsG: meal.items[i].carbs ?? 0,
-            fatG: meal.items[i].fat ?? 0,
+            name: foods[i].name,
+            kcal: foods[i].kcal!,
+            proteinG: foods[i].protein ?? 0,
+            carbsG: foods[i].carbs ?? 0,
+            fatG: foods[i].fat ?? 0,
             amount: i == 0 ? portion : '',
           ),
       ],
