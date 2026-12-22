@@ -257,15 +257,16 @@ class ReminderSync {
     final occurrences = await taskRepo.occurrencesBetween(fromDay, toDay);
     final tasks = [
       for (final o in occurrences)
-        TaskReminderItem(
-          id: o.task.id,
-          title: o.task.title,
-          day: o.day,
-          timeMinutes: o.timeMinutes,
-          timeZone: o.timeZone,
-          leadMinutes: o.task.reminderLeadMinutes,
-          done: o.done,
-        ),
+        if (!isSampleId(o.task.id))
+          TaskReminderItem(
+            id: o.task.id,
+            title: o.task.title,
+            day: o.day,
+            timeMinutes: o.timeMinutes,
+            timeZone: o.timeZone,
+            leadMinutes: o.task.reminderLeadMinutes,
+            done: o.done,
+          ),
     ];
 
     // One reminder per real event: copies in several calendars merge here.
@@ -279,7 +280,7 @@ class ReminderSync {
 
     final habitRows = await db.select(db.habits).get();
     final remindedHabits = habitRows
-        .where((h) => h.reminderMinutes != null)
+        .where((h) => h.reminderMinutes != null && !isSampleId(h.id))
         .toList();
     final habitIds = {for (final h in remindedHabits) h.id};
     final entryRows = habitIds.isEmpty

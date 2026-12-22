@@ -76,6 +76,7 @@ extension CalendarSyncTasks on CalendarSync {
     final tasks = await (db.select(db.tasks)).get();
     final desired = <String, _TaskMirror>{};
     for (final task in tasks) {
+      if (isSampleId(task.id)) continue;
       if (task.timeMinutes == null) continue;
       final rule = repeatFromString(task.repeat);
       final occurs = rule == RepeatRule.never

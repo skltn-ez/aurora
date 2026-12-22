@@ -52,6 +52,7 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 38 groups in the chat | OpenCode, iceman-free | logic | yes, with fixes | never connected to the real app (only its own tests had it), "finish the essay in Study" and "5pm" not handled, "go to study group" misread | - |
 | 22 Dec | 39 own services in "Your own keys" | OpenCode, iceman-free | screen | yes, with fixes | tangled pick rules, Undo needed the page to stay open, five wrong test set-ups. The file split was exact | - |
 | 22 Dec | 40 group filter on Today and What's next | OpenCode, iceman-free | screen | yes, with fixes | the filter could stay on with no way back, a second copy of the groups provider, several wrong test set-ups | - |
+| 22 Dec | 41 sample data to add and remove | OpenCode, iceman-free | data, screen | yes, with fixes | clean removal and good tests, but check-ins would have sent notifications about made-up rows, spending notes did not match their categories, habits looked newer than their entries | 14 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

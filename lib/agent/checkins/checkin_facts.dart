@@ -129,7 +129,7 @@ class CheckInFacts {
       db.calendarEvents,
     )..where((e) => e.day.equals(tomorrow) & e.allDay.equals(false))).get();
     final timedTasks = tomorrowOccurrences
-        .where((o) => o.timeMinutes != null)
+        .where((o) => o.timeMinutes != null && !isSampleId(o.task.id))
         .length;
     final timedEvents = tomorrowEvents
         .where((e) => e.startMinutes != null)
@@ -139,25 +139,31 @@ class CheckInFacts {
     final byKey = {for (final s in settings) s.key: s.value};
     bool flag(String key) => byKey[key] != 'false';
 
+    // Sample data never leads to a suggestion, a notification or a memory.
+    List<T> real<T>(List<T> rows, String Function(T) id) => [
+      for (final row in rows)
+        if (!isSampleId(id(row))) row,
+    ];
+
     return CheckInFacts(
       now: now.toUtc(),
       today: today,
       zone: zone,
       zones: zones,
-      tasks: tasks,
-      completions: completions,
+      tasks: real(tasks, (t) => t.id),
+      completions: real(completions, (c) => c.taskId),
       taskChanges: changes,
-      habits: habits,
+      habits: real(habits, (h) => h.id),
       habitSteps: {
         for (final h in habits)
           h.id: steps.where((s) => s.habitId == h.id).length,
       },
-      habitEntries: entries,
-      bills: bills,
+      habitEntries: real(entries, (e) => e.habitId),
+      bills: real(bills, (b) => b.id),
       categories: categories,
-      monthExpenses: expenses,
-      meals: meals,
-      mealItems: items,
+      monthExpenses: real(expenses, (t) => t.id),
+      meals: real(meals, (m) => m.id),
+      mealItems: real(items, (i) => i.mealId),
       tomorrowTimedCount: timedTasks + timedEvents,
       kcalGoal: int.tryParse(byKey[SettingKeys.kcalGoal] ?? '') ?? 2100,
       switches: {

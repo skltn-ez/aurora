@@ -8,6 +8,7 @@ export 'event_identity.dart';
 export 'export.dart';
 export 'ids.dart';
 export 'models.dart';
+export 'sample_data.dart';
 export 'repositories/calendar_repository.dart';
 export 'repositories/chat_repository.dart';
 export 'repositories/food_repository.dart';
