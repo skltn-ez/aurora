@@ -7,7 +7,8 @@ Claude reviews every piece and fills in this file from what the review found, no
 - New package with clear rules (data, reminders, updates): Devin, swe-2-flash-medium. Fast, and can run several at once.
 - Screens from the design: Devin for the first version. OpenCode, deepseek-v4.1-flash-free, does good shared UI but slowly.
 - Hard fixes, safety work and joining parts together: Haiku, so far. The others have not been tried on this yet.
-- Antigravity and Freepi: not tried yet.
+- Tidying code without changing behavior: Antigravity, gemini-4-hydrogen-medium. Quick and exact in its first task.
+- Freepi: only through OpenCode in a separate copy of the public code. Not tried yet.
 
 Everyone's reports say "done" too early. Always run the tests again and read the code.
 
@@ -32,3 +33,4 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 13 check-ins | Haiku | logic | no | background notification missing | 9 + 2 min |
 | 22 Dec | 18 release setup | Haiku | build | yes | nothing in review, first release still open | 3 min |
 | 22 Dec | 19 joining all screens | Haiku | integration | no | chosen AI agent ignored, settings needed a restart | 30 + 14 min |
+| 22 Dec | 20 split the Insights files (trial) | Antigravity, gemini-4-hydrogen-medium | tidying | yes | nothing. It needs a list of allowed commands, one refused command ends its run | 4 min |

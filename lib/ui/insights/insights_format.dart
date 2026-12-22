@@ -48,3 +48,16 @@ String insightWeekLabel(String from, String to) {
   return 'Last week, ${a.day} ${monthNames[a.month - 1]} to '
       '${b.day} ${monthNames[b.month - 1]}';
 }
+
+/// `Mon 2, Tue 0, ...` summary for screen-reader chart descriptions.
+String insightWeekSummary(
+  List<String> days,
+  List<num> values, {
+  bool group = true,
+}) {
+  return <String>[
+    for (var i = 0; i < days.length; i++)
+      '${insightWeekdayShortName(days[i])} '
+          '${group ? groupedNum(values[i]) : '${values[i]}'}',
+  ].join(', ');
+}
