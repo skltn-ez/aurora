@@ -18,6 +18,7 @@ export 'repositories/memory_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/suggestion_repository.dart';
 export 'repositories/task_repository.dart';
+export 'repositories/group_repository.dart';
 export 'settings_keys.dart';
 export 'snapshots.dart';
 export 'tables.dart';

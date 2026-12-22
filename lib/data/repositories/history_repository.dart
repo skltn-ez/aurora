@@ -81,7 +81,9 @@ class HistoryRepository {
       final isFact = t.target.startsWith('memory:');
       if (!jsonEquals(
         isFact ? _withoutLastUsed(current) : current,
-        isFact ? _withoutLastUsed(expected) : expected,
+        isFact
+            ? _withoutLastUsed(expected)
+            : _staleSnapshot(t.target, expected),
       )) {
         return UndoConflict(changeId, '${t.target} changed again after this');
       }
@@ -290,6 +292,23 @@ Map<String, Object?>? _keepLastUsed(
   };
 }
 
+/// A task snapshot saved before this version has no groupId key, while a
+/// fresh snapshot has `groupId: null`. Normalize the saved "after" so the
+/// undo safety check treats a missing groupId and a null one as equal.
+Map<String, Object?>? _staleSnapshot(
+  String target,
+  Map<String, Object?>? expected,
+) {
+  if (expected == null) return null;
+  if (!target.startsWith('task:')) return expected;
+  final data = expected['data'];
+  if (data is! Map || data.containsKey('groupId')) return expected;
+  return {
+    ...expected,
+    'data': {...Map<String, Object?>.from(data), 'groupId': null},
+  };
+}
+
 /// Revert phases in foreign-key-safe order: recreate parents before
 /// children, update, then delete children before parents.
 enum _Phase { insert, update, delete }
@@ -298,16 +317,17 @@ enum _Phase { insert, update, delete }
 /// a category, a bill at a task), so deletes run the rank backwards.
 const _kindRank = {
   'category': 0,
-  'task': 1,
-  'habit': 2,
-  'meal': 3,
-  'event': 4,
-  'suggestion': 5,
-  'setting': 6,
-  'transaction': 7,
-  'bill': 8,
-  'memory': 9,
-  'memoryProposal': 10,
+  'group': 1,
+  'task': 2,
+  'habit': 3,
+  'meal': 4,
+  'event': 5,
+  'suggestion': 6,
+  'setting': 7,
+  'transaction': 8,
+  'bill': 9,
+  'memory': 10,
+  'memoryProposal': 11,
 };
 
 class _Revert {

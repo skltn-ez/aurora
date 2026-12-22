@@ -34,7 +34,7 @@ class TaskRepository {
 
   /// Create a task. [day] is `yyyy-MM-dd`; [timeMinutes] is wall-clock minute
   /// of day in [timeZone] (null = no time). [repeat] is '', 'day', 'weekday'
-  /// or 'week'.
+  /// or 'week'. [groupId] optionally places the new task in a group.
   Future<Task> createTask({
     required String title,
     required String day,
@@ -44,10 +44,12 @@ class TaskRepository {
     String repeat = '',
     String source = 'user',
     String who = 'user',
+    String? groupId,
   }) => db.transaction(() async {
     final id = newId();
     final now = ctx.clock().toUtc().toIso8601String();
     final zone = await _zoneFor(timeZone);
+    if (groupId != null) await _requireGroup(groupId);
     await db
         .into(db.tasks)
         .insert(
@@ -63,6 +65,7 @@ class TaskRepository {
             source: source,
             createdAtUtc: now,
             updatedAtUtc: now,
+            groupId: groupId,
           ),
         );
     final after = {'task:$id': await _snap.task(id)};
@@ -76,6 +79,22 @@ class TaskRepository {
     return (await _byId(id))!;
   });
 
+  /// Throw [ArgumentError] when [groupId] names no group.
+  Future<void> _requireGroup(String groupId) async {
+    final row = await (db.select(
+      db.taskGroups,
+    )..where((g) => g.id.equals(groupId))).getSingleOrNull();
+    if (row == null) throw ArgumentError.value(groupId, 'groupId');
+  }
+
+  Future<String?> _groupName(String? groupId) async {
+    if (groupId == null) return null;
+    final row = await (db.select(
+      db.taskGroups,
+    )..where((g) => g.id.equals(groupId))).getSingleOrNull();
+    return row?.name;
+  }
+
   Future<Task?> _byId(String id) =>
       (db.select(db.tasks)..where((t) => t.id.equals(id))).getSingleOrNull();
 
@@ -85,7 +104,10 @@ class TaskRepository {
         final before = {'task:${task.id}': await _snap.task(task.id)};
         final existing = await _byId(task.id);
         if (existing == null) throw StateError('task ${task.id} is gone');
-        final summary = _describeUpdate(existing, task);
+        if (task.groupId != existing.groupId && task.groupId != null) {
+          await _requireGroup(task.groupId!);
+        }
+        final summary = await _describeUpdate(existing, task);
         await (db.update(db.tasks)..where((t) => t.id.equals(task.id))).write(
           task
               .copyWith(updatedAtUtc: ctx.clock().toUtc().toIso8601String())
@@ -101,8 +123,58 @@ class TaskRepository {
         );
       });
 
+  /// Put a task in [groupId], or take it out when null. Writes one change row
+  /// with the "Moved"/"Took out" summary, and nothing at all when the task is
+  /// already there. A nonexistent [groupId] throws [ArgumentError].
+  Future<void> setGroup(
+    String taskId,
+    String? groupId, {
+    String who = 'user',
+  }) => db.transaction(() async {
+    final task = await _byId(taskId);
+    if (task == null) throw StateError('task $taskId is gone');
+    if (groupId != null) await _requireGroup(groupId);
+    if (task.groupId == groupId) return;
+    final fromName = await _groupName(task.groupId);
+    final toName = await _groupName(groupId);
+    final before = {'task:$taskId': await _snap.task(taskId)};
+    await (db.update(db.tasks)..where((t) => t.id.equals(taskId))).write(
+      task
+          .copyWith(
+            groupId: Value<String?>(groupId),
+            updatedAtUtc: ctx.clock().toUtc().toIso8601String(),
+          )
+          .toCompanion(false),
+    );
+    final after = {'task:$taskId': await _snap.task(taskId)};
+    await _recorder.record(
+      who: who,
+      kind: 'task',
+      summary: _describeGroupMove(
+        task.title,
+        fromName: fromName,
+        toName: toName,
+        toGroupId: groupId,
+      ),
+      before: before,
+      after: after,
+    );
+  });
+
+  String _describeGroupMove(
+    String title, {
+    required String? fromName,
+    required String? toName,
+    required String? toGroupId,
+  }) {
+    if (toGroupId == null) {
+      return 'Took $title out of ${fromName ?? 'its group'}';
+    }
+    return 'Moved $title to ${toName ?? ''}';
+  }
+
   /// The readable Analytics sentence for a task edit, mirroring the design.
-  String _describeUpdate(Task o, Task n) {
+  Future<String> _describeUpdate(Task o, Task n) async {
     if (o.done != n.done) {
       return '${n.done ? 'Finished' : 'Reopened'} ${n.title}';
     }
@@ -114,6 +186,14 @@ class TaskRepository {
       // day is stored yyyy-MM-dd; the design shows friendly names, the repo
       // keeps the exact day so nothing is lost.
       return 'Moved ${n.title} to $at';
+    }
+    if (o.groupId != n.groupId) {
+      return _describeGroupMove(
+        n.title,
+        fromName: await _groupName(o.groupId),
+        toName: await _groupName(n.groupId),
+        toGroupId: n.groupId,
+      );
     }
     if (o.reminderLeadMinutes != n.reminderLeadMinutes) {
       return 'Reminder for ${n.title} set to '

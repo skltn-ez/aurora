@@ -124,6 +124,13 @@ class Snapshots {
     return row == null ? null : {'data': row.toJson()};
   }
 
+  Future<Map<String, Object?>?> group(String id) async {
+    final row = await (db.select(
+      db.taskGroups,
+    )..where((g) => g.id.equals(id))).getSingleOrNull();
+    return row == null ? null : {'data': row.toJson()};
+  }
+
   /// Snapshot for a `kind:id` target string, or null when unknown/missing.
   Future<Map<String, Object?>?> capture(String target) {
     final sep = target.indexOf(':');
@@ -142,6 +149,7 @@ class Snapshots {
       'memory' => memoryFact(id),
       'memoryProposal' => memoryProposal(id),
       'setting' => setting(id),
+      'group' => group(id),
       _ => Future.value(null),
     };
   }

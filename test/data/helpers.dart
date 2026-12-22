@@ -53,6 +53,7 @@ class Env {
   late final AppClock ctx = clock.ctx;
   late final SettingsRepository settings = SettingsRepository(db, ctx);
   late final TaskRepository tasks = TaskRepository(db, ctx);
+  late final GroupRepository groups = GroupRepository(db, ctx);
   late final HabitRepository habits = HabitRepository(db, ctx);
   late final FoodRepository food = FoodRepository(db, ctx);
   late final MoneyRepository money = MoneyRepository(db, ctx, settings);
@@ -80,6 +81,7 @@ Future<T> nextEmission<T>(Stream<T> stream, Future<void> Function() act) async {
 Future<Map<String, int>> tableCounts(AuroraDatabase db) async => {
   'settings': (await db.select(db.settings).get()).length,
   'categories': (await db.select(db.categories).get()).length,
+  'taskGroups': (await db.select(db.taskGroups).get()).length,
   'tasks': (await db.select(db.tasks).get()).length,
   'taskCompletions': (await db.select(db.taskCompletions).get()).length,
   'habits': (await db.select(db.habits).get()).length,

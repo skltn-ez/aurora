@@ -122,6 +122,8 @@ class ChangeApplier {
         )..where((p) => p.id.equals(id))).go();
       case 'setting':
         await (db.delete(db.settings)..where((s) => s.key.equals(id))).go();
+      case 'group':
+        await (db.delete(db.taskGroups)..where((g) => g.id.equals(id))).go();
     }
   }
 
@@ -198,6 +200,8 @@ class ChangeApplier {
             .insert(MemoryProposal.fromJson(_data(snap)));
       case 'setting':
         await db.into(db.settings).insert(Setting.fromJson(_data(snap)));
+      case 'group':
+        await db.into(db.taskGroups).insert(TaskGroup.fromJson(_data(snap)));
       default:
         return;
     }
@@ -250,6 +254,10 @@ class ChangeApplier {
       case 'memoryProposal':
         await (db.update(db.memoryProposals)..where((p) => p.id.equals(id)))
             .write(MemoryProposal.fromJson(_data(snap)).toCompanion(false));
+      case 'group':
+        await (db.update(db.taskGroups)..where((g) => g.id.equals(id))).write(
+          TaskGroup.fromJson(_data(snap)).toCompanion(false),
+        );
       case 'setting':
         final existing = await (db.select(
           db.settings,
