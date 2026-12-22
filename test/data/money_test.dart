@@ -1,4 +1,5 @@
 import 'package:aurora/data/data.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -150,6 +151,91 @@ void main() {
       expect(taskAfter.done, isFalse);
     },
   );
+
+  test(
+    'updateTransaction edits in place, keeping id, source and createdAt',
+    () async {
+      final tx = await env.money.addTransaction(
+        day: '2025-12-10',
+        kind: 'expense',
+        amountMinor: 45000,
+        note: 'Lunch',
+        source: 'bill',
+      );
+      final changesBefore =
+          (await env.db.select(env.db.changeLogs).get()).length;
+
+      await env.money.updateTransaction(
+        tx.copyWith(
+          amountMinor: 125050,
+          note: 'Lunch with friends',
+          categoryId: const Value<String?>('out'),
+        ),
+      );
+
+      // One logged change for the whole edit.
+      final changes = await env.db.select(env.db.changeLogs).get();
+      expect(changes, hasLength(changesBefore + 1));
+
+      final after = await (env.db.select(
+        env.db.transactions,
+      )..where((t) => t.id.equals(tx.id))).getSingle();
+      expect(after.id, tx.id);
+      expect(after.amountMinor, 125050);
+      expect(after.note, 'Lunch with friends');
+      expect(after.categoryId, 'out');
+      // The bill link and creation time survive the edit.
+      expect(after.source, 'bill');
+      expect(after.createdAtUtc, tx.createdAtUtc);
+      expect(after.day, tx.day);
+
+      // Undo restores the original row, links included.
+      final result = await env.history.undoLatest();
+      expect(result, isA<UndoApplied>());
+      final reverted = await (env.db.select(
+        env.db.transactions,
+      )..where((t) => t.id.equals(tx.id))).getSingle();
+      expect(reverted.amountMinor, 45000);
+      expect(reverted.note, 'Lunch');
+      expect(reverted.categoryId, isNull);
+      expect(reverted.source, 'bill');
+      expect(reverted.createdAtUtc, tx.createdAtUtc);
+    },
+  );
+
+  test('updateTransaction on a missing row throws', () async {
+    final tx = await env.money.addTransaction(
+      day: '2025-12-10',
+      kind: 'expense',
+      amountMinor: 100,
+    );
+    await env.money.deleteTransaction(tx.id);
+    await expectLater(
+      env.money.updateTransaction(tx.copyWith(amountMinor: 200)),
+      throwsStateError,
+    );
+  });
+
+  test('undo works while change tracking is switched off', () async {
+    await env.settings.setBool(SettingKeys.trackChanges, false);
+    final tx = await env.money.addTransaction(
+      day: '2025-12-10',
+      kind: 'expense',
+      amountMinor: 45000,
+      note: 'Lunch',
+    );
+
+    final UndoableAction action = await env.history.runUndoable(
+      () => env.money.deleteTransaction(tx.id),
+    );
+    expect((await env.money.watchTransactions().first), isEmpty);
+
+    final UndoResult result = await env.history.undoAction(action);
+    expect(result, isA<UndoApplied>());
+    final restored = await env.money.watchTransactions().first;
+    expect(restored.single.id, tx.id);
+    expect(restored.single.note, 'Lunch');
+  });
 
   test('paying an already-settled bill is a no-op', () async {
     final bill = await env.money.addBill(

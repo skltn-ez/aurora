@@ -262,6 +262,41 @@ class MoneyRepository {
     )..where((t) => t.id.equals(id))).getSingle());
   });
 
+  /// Update a transaction in place. The row keeps its id, `source` (the
+  /// bill link) and `createdAtUtc`, and the change log gets one row, so
+  /// Undo restores exactly this edit.
+  Future<void> updateTransaction(
+    MoneyTransaction transaction, {
+    String who = 'user',
+  }) => db.transaction(() async {
+    final target = 'transaction:${transaction.id}';
+    final before = <String, Object?>{
+      target: await _snap.transaction(transaction.id),
+    };
+    if (before[target] == null) {
+      throw StateError('transaction ${transaction.id} is gone');
+    }
+    await (db.update(db.transactions)
+          ..where((t) => t.id.equals(transaction.id)))
+        .write(transaction.toCompanion(false));
+    final cat = transaction.categoryId == null
+        ? null
+        : await categoryById(transaction.categoryId!);
+    final label = transaction.kind == 'income'
+        ? (cat?.name ?? 'Income')
+        : (cat?.name ?? 'Spending');
+    final after = <String, Object?>{
+      target: await _snap.transaction(transaction.id),
+    };
+    await _recorder.record(
+      who: who,
+      kind: 'money',
+      summary: '$label changed, ${await cash(transaction.amountMinor)}',
+      before: before,
+      after: after,
+    );
+  });
+
   Future<void> deleteTransaction(String id, {String who = 'user'}) =>
       db.transaction(() async {
         final tx = await (db.select(

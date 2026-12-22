@@ -1,0 +1,341 @@
+/// The top cards on the Money page: the month summary and spending by
+/// category against its limits. Bills, Latest and the tip live in
+/// money_lists.dart.
+library;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../data/data.dart';
+import '../shared/shared.dart';
+import 'money_format.dart';
+
+/// Opens the month card: what is left, the per-day amount, and the bar.
+class MoneySummaryCard extends StatelessWidget {
+  const MoneySummaryCard({
+    super.key,
+    required this.budget,
+    required this.incomeMinor,
+    required this.currency,
+    required this.today,
+    required this.onAddExpense,
+    required this.onScanReceipt,
+  });
+
+  final MonthBudget budget;
+  final int incomeMinor;
+  final String currency;
+  final String today;
+  final VoidCallback onAddExpense;
+  final VoidCallback? onScanReceipt;
+
+  String _fmt(int minor) => formatMinor(minor, currency: currency);
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    final int left = budget.leftMinor;
+    final bool over = left < 0;
+    final String headline = over
+        ? '${_fmt(-left)} over budget'
+        : '${_fmt(left)} left';
+    final String sub = budget.budgetMinor == 0
+        ? 'Set a monthly limit on a category to see what is left.'
+        : left > 0
+        ? 'About ${formatWhole(budget.perDayMinor, currency: currency)} a day until ${endOfMonthLabel(today)}'
+        : 'Your budget is ${_fmt(budget.budgetMinor)} a month';
+    final double fraction = budget.budgetMinor <= 0
+        ? 0
+        : budget.spentMinor / budget.budgetMinor;
+
+    return AuroraCard(
+      radius: theme.radii.r28,
+      padding: const EdgeInsets.all(20),
+      child: Semantics(
+        container: true,
+        label: '$headline. $sub',
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                headline,
+                style: theme.text.stat26.copyWith(color: over ? c.red : c.ink),
+              ),
+              const SizedBox(height: 4),
+              Text(sub, style: theme.text.body16.copyWith(color: c.mute)),
+              const SizedBox(height: 18),
+              AuroraProgressBar(
+                value: fraction,
+                height: 36,
+                color: over ? c.red : c.lime,
+                trackColor: c.track,
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        style: theme.text.body15.copyWith(color: c.mute),
+                        children: <InlineSpan>[
+                          const TextSpan(text: 'Expense '),
+                          TextSpan(
+                            text: _fmt(budget.spentMinor),
+                            style: TextStyle(
+                              color: c.ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        style: theme.text.body15.copyWith(color: c.mute),
+                        children: <InlineSpan>[
+                          const TextSpan(text: 'Income '),
+                          TextSpan(
+                            text: _fmt(incomeMinor),
+                            style: TextStyle(
+                              color: c.ink,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      textAlign: TextAlign.right,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: AuroraPillButton(
+                      label: 'Add expense',
+                      minHeight: 52,
+                      expanded: true,
+                      onPressed: onAddExpense,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: AuroraPillButton(
+                      label: 'Scan a receipt',
+                      kind: AuroraPillButtonKind.soft,
+                      minHeight: 52,
+                      expanded: true,
+                      onPressed: onScanReceipt,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Spending by category against each monthly limit. Tapping a row opens its
+/// sheet, where the limit is changed.
+class CategoriesCard extends StatelessWidget {
+  const CategoriesCard({
+    super.key,
+    required this.categories,
+    required this.currency,
+    required this.onOpenCategory,
+    required this.onAddCategory,
+  });
+
+  final List<CategorySpend> categories;
+  final String currency;
+  final ValueChanged<String> onOpenCategory;
+  final VoidCallback onAddCategory;
+
+  String _fmt(int minor) => formatMinor(minor, currency: currency);
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return AuroraCard(
+      radius: theme.radii.r28,
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  'Where it goes',
+                  style: theme.text.title18.copyWith(color: c.ink),
+                ),
+              ),
+              AuroraPressable(
+                onTap: onAddCategory,
+                semanticLabel: 'Add a category',
+                child: SizedBox(
+                  height: 48,
+                  child: Center(
+                    child: Text(
+                      'Add',
+                      style: theme.text.link.copyWith(color: c.link),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (categories.isEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'No categories yet. Add one to set a monthly limit.',
+                style: theme.text.body15.copyWith(color: c.mute),
+              ),
+            ),
+          for (final CategorySpend row in categories) ...<Widget>[
+            const SizedBox(height: 16),
+            _CategoryRow(
+              row: row,
+              fmt: _fmt,
+              onTap: () => onOpenCategory(row.category.id),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({
+    required this.row,
+    required this.fmt,
+    required this.onTap,
+  });
+
+  final CategorySpend row;
+  final String Function(int) fmt;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    final int? limit = row.limitMinor;
+    final bool over = limit != null && row.spentMinor > limit;
+    final String amount = limit == null
+        ? '${fmt(row.spentMinor)} spent'
+        : over
+        ? 'Over by ${fmt(row.spentMinor - limit)}'
+        : '${fmt(row.spentMinor)} of ${fmt(limit)}';
+    final String spokenLimit = limit == null
+        ? 'no limit set'
+        : over
+        ? 'over its limit of ${fmt(limit)}'
+        : 'limit ${fmt(limit)}';
+    final double fraction = limit == null || limit <= 0
+        ? 0
+        : row.spentMinor / limit;
+    return AuroraPressable(
+      onTap: onTap,
+      semanticLabel:
+          '${row.category.name}, ${fmt(row.spentMinor)} spent, $spokenLimit',
+      child: ExcludeSemantics(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // The amount keeps its natural width and always ends at the
+            // row's right edge; the name gives way first. Flex cannot size
+            // one child to its content and give the rest to the other, so
+            // the amount's width is measured here.
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final TextStyle nameStyle = theme.text.body16.copyWith(
+                  color: c.ink,
+                  fontWeight: FontWeight.w600,
+                );
+                final TextStyle amountStyle = theme.text.body15.copyWith(
+                  color: over ? c.red : c.mute,
+                );
+                double widthOf(String text, TextStyle style) => (TextPainter(
+                  text: TextSpan(text: text, style: style),
+                  textDirection: TextDirection.ltr,
+                  textScaler: MediaQuery.textScalerOf(context),
+                )..layout()).width;
+                var amountWidth = widthOf(amount, amountStyle);
+                if (amountWidth > constraints.maxWidth) {
+                  amountWidth = constraints.maxWidth;
+                }
+                final double nameWidth =
+                    constraints.maxWidth - 12 - amountWidth;
+                // The amount alone needs the row (very large text): the
+                // name keeps its own line and the amount drops under it,
+                // still right-aligned, like the bill rows do.
+                if (nameWidth < 64) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        row.category.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: nameStyle,
+                      ),
+                      const SizedBox(height: 2),
+                      SizedBox(
+                        width: constraints.maxWidth,
+                        child: Text(
+                          amount,
+                          textAlign: TextAlign.right,
+                          style: amountStyle,
+                        ),
+                      ),
+                    ],
+                  );
+                }
+                return Row(
+                  children: <Widget>[
+                    SizedBox(
+                      width: nameWidth,
+                      child: Text(
+                        row.category.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: nameStyle,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: amountWidth,
+                      child: Text(
+                        amount,
+                        textAlign: TextAlign.right,
+                        style: amountStyle,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 8),
+            AuroraProgressBar(
+              value: fraction,
+              height: 8,
+              color: over ? c.red : c.lime,
+              trackColor: c.track,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
