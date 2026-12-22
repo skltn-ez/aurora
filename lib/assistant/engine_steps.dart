@@ -1,0 +1,148 @@
+part of 'engine.dart';
+
+/// Applies the steps of a send inside the write lane: chat answers, cards
+/// that ask first, direct writes with their Undo data, and Undo itself.
+extension _StepRunner on AssistantEngine {
+  Future<void> _applySteps(List<Step> steps, int gen) => _writes.run(() async {
+    if (gen != _generation) return;
+    final askOn = await settings.getBool(SettingKeys.askBeforeAdding);
+    for (final step in steps) {
+      switch (step) {
+        case SayStep(:final text, :final action):
+          await _store.addText(text, action);
+        case AskTitleStep():
+          _pendingTitle = step;
+          _pendingAt = ctx.now();
+          await _store.addText('What should I remind you about?', null);
+        case UndoLastStep():
+          await _undoNewest();
+        case ActStep(:final action, :final fromService):
+          await _doAction(action, fromService: fromService, askOn: askOn);
+      }
+    }
+    _changes.add(null);
+  });
+
+  Future<void> _doAction(
+    AssistantAction action, {
+    required bool fromService,
+    required bool askOn,
+  }) async {
+    final asks =
+        action.alwaysAsks ||
+        askOn ||
+        (fromService && action.asksWhenFromService);
+    if (asks) {
+      await _store.addCard(await _askingCard(action));
+      return;
+    }
+    // The change and its card row are one write: both or neither.
+    String? cardId;
+    final result = await _runner.run(
+      action,
+      inSameWrite: (targetId) async {
+        final card = (await _askingCard(action))
+            .withState(CardState.added, target: targetId);
+        cardId = await _store.addCard(card);
+      },
+    );
+    switch (result) {
+      case RunDone(:final handle):
+        if (cardId != null && handle.changeIds.isNotEmpty) {
+          _handles[cardId!] = handle;
+        }
+        await _noticeSpending(action);
+      case RunFailed(:final reason):
+        await _store.addText(_failure(action, reason), null);
+    }
+  }
+
+  Future<CardPayload> _askingCard(AssistantAction action) async =>
+      CardPayload.asking(
+        action,
+        today: ctx.today(),
+        currency: await _currency(),
+      );
+
+  Future<String> _currency() async =>
+      await settings.getString(SettingKeys.currency) ?? 'Rs';
+
+  String _failure(AssistantAction action, String reason) {
+    final title = describe(action, today: ctx.today(), currency: 'Rs').$1;
+    return 'I couldn\'t save "$title": $reason.';
+  }
+
+  /// After a third spending in one category within two weeks, the pattern is
+  /// offered on a card. [MemoryRepository.propose] saves nothing by itself.
+  Future<void> _noticeSpending(AssistantAction action) async {
+    if (action is! AddSpendingAction || action.income) return;
+    final categoryId = action.categoryId;
+    if (categoryId == null) return;
+    final today = ctx.today();
+    final from = addDays(today, -13);
+    final rows =
+        await (db.select(db.transactions)..where(
+              (t) =>
+                  t.kind.equals('expense') &
+                  t.categoryId.equals(categoryId) &
+                  (t.day.isBiggerThanValue(from) | t.day.equals(from)) &
+                  (t.day.isSmallerThanValue(today) | t.day.equals(today)),
+            ))
+            .get();
+    if (rows.length < 3) return;
+    final offer = await memory.propose(
+      text: 'Often spends on ${action.categoryName}',
+      topic: 'money',
+    );
+    if (offer is MemoryProposalReady) {
+      await _store.addCard(
+        await _askingCard(
+          PatternAction(
+            proposalId: offer.proposal.id,
+            text: offer.proposal.content,
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<UndoAnswer> _undoHandle(String key, UndoableAction handle) async {
+    final result = await history.undoAction(handle);
+    switch (result) {
+      case UndoApplied():
+        _handles.remove(key);
+        final card = await _store.card(key);
+        if (card != null) {
+          await _store.updateCard(key, card.withState(CardState.undone));
+        }
+        _changes.add(null);
+        return UndoAnswer.done;
+      case UndoConflict():
+        return UndoAnswer.changedSince;
+      default:
+        _handles.remove(key);
+        _changes.add(null);
+        return UndoAnswer.gone;
+    }
+  }
+
+  /// "Undo" as a chat command: takes back the newest card still held here.
+  Future<void> _undoNewest() async {
+    final rows = await chat.watchRecent().first;
+    for (final row in rows.reversed) {
+      if (row.who != 'card' || !_handles.containsKey(row.id)) continue;
+      final card = await _store.card(row.id);
+      final title = card?.title ?? '';
+      final result = await _undoHandle(row.id, _handles[row.id]!);
+      final said = switch (result) {
+        UndoAnswer.done => 'Undone: $title.',
+        UndoAnswer.changedSince =>
+          '"$title" changed after that, so I left it as it is.',
+        UndoAnswer.gone => 'There is nothing recent I can undo.',
+      };
+      await _store.addText(said, null);
+      return;
+    }
+    await _store.addText('There is nothing recent I can undo.', null);
+  }
+}

@@ -1,0 +1,399 @@
+/// What the engine can write, as plain values.
+///
+/// An asking card keeps its action as versioned JSON in the chat row, so
+/// "Add it" still works after a restart. Unreadable payloads are ignored.
+library;
+
+import 'package:aurora/assistant/assistant.dart';
+
+/// Version of the JSON written into chat rows.
+const int payloadVersion = 1;
+
+sealed class AssistantAction {
+  const AssistantAction();
+
+  CardKind get cardKind;
+
+  /// The JSON "t" value.
+  String get type;
+
+  /// The existing task, habit or fact this action changes, if any.
+  String? get existingId => null;
+
+  /// Always asks first, whatever the setting says.
+  bool get alwaysAsks => false;
+
+  /// Asks first when the request came from an AI service.
+  bool get asksWhenFromService => false;
+
+  Map<String, Object?> toJson();
+}
+
+/// A repeating task is written as its own row; [repeat] is '', 'day',
+/// 'weekday' or 'week' (the repository's own words).
+final class AddTaskAction extends AssistantAction {
+  const AddTaskAction({
+    required this.title,
+    required this.day,
+    this.timeMinutes,
+    this.leadMinutes = 0,
+    this.repeat = '',
+  });
+
+  final String title;
+  final String day;
+  final int? timeMinutes;
+  final int leadMinutes;
+  final String repeat;
+
+  @override
+  CardKind get cardKind => CardKind.task;
+
+  @override
+  String get type => 'addTask';
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'title': title,
+    'day': day,
+    'time': timeMinutes,
+    'lead': leadMinutes,
+    'repeat': repeat,
+  };
+}
+
+final class AddHabitAction extends AssistantAction {
+  const AddHabitAction({
+    required this.name,
+    required this.kind,
+    required this.weekdays,
+    this.goal,
+    this.unit = '',
+    this.reminderMinutes,
+  });
+
+  final String name;
+
+  /// 'check', 'count' or 'steps'.
+  final String kind;
+
+  /// ISO weekdays, 0 = Monday.
+  final List<int> weekdays;
+  final int? goal;
+  final String unit;
+  final int? reminderMinutes;
+
+  @override
+  CardKind get cardKind => CardKind.habit;
+
+  @override
+  String get type => 'addHabit';
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'name': name,
+    'kind': kind,
+    'weekdays': weekdays,
+    'goal': goal,
+    'unit': unit,
+    'reminder': reminderMinutes,
+  };
+}
+
+final class LogHabitAction extends AssistantAction {
+  const LogHabitAction({
+    required this.habitId,
+    required this.name,
+    required this.amount,
+  });
+
+  final String habitId;
+  final String name;
+  final int amount;
+
+  @override
+  CardKind get cardKind => CardKind.habit;
+
+  @override
+  String get type => 'logHabit';
+
+  @override
+  String get existingId => habitId;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'id': habitId,
+    'name': name,
+    'amount': amount,
+  };
+}
+
+final class CompleteTaskAction extends AssistantAction {
+  const CompleteTaskAction({
+    required this.taskId,
+    required this.title,
+    required this.day,
+  });
+
+  final String taskId;
+  final String title;
+
+  /// The occurrence that is marked done (only that day for a repeat).
+  final String day;
+
+  @override
+  CardKind get cardKind => CardKind.change;
+
+  @override
+  String get type => 'complete';
+
+  @override
+  String get existingId => taskId;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'id': taskId,
+    'title': title,
+    'day': day,
+  };
+}
+
+final class ChangeTaskAction extends AssistantAction {
+  const ChangeTaskAction({
+    required this.taskId,
+    required this.title,
+    this.newTitle,
+    this.day,
+    this.timeMinutes,
+    this.leadMinutes,
+  });
+
+  final String taskId;
+
+  /// The title as it is now.
+  final String title;
+  final String? newTitle;
+  final String? day;
+  final int? timeMinutes;
+  final int? leadMinutes;
+
+  @override
+  CardKind get cardKind => CardKind.change;
+
+  @override
+  String get type => 'change';
+
+  @override
+  String get existingId => taskId;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'id': taskId,
+    'title': title,
+    'newTitle': newTitle,
+    'day': day,
+    'time': timeMinutes,
+    'lead': leadMinutes,
+  };
+}
+
+final class DeleteTaskAction extends AssistantAction {
+  const DeleteTaskAction({required this.taskId, required this.title});
+
+  final String taskId;
+  final String title;
+
+  @override
+  CardKind get cardKind => CardKind.change;
+
+  @override
+  String get type => 'delete';
+
+  @override
+  String get existingId => taskId;
+
+  @override
+  bool get alwaysAsks => true;
+
+  @override
+  Map<String, Object?> toJson() => {'t': type, 'id': taskId, 'title': title};
+}
+
+/// "Delete the most recently added task": always asks.
+final class DeleteLastTaskAction extends AssistantAction {
+  const DeleteLastTaskAction({required this.taskId, required this.title});
+
+  final String taskId;
+  final String title;
+
+  @override
+  CardKind get cardKind => CardKind.change;
+
+  @override
+  String get type => 'deleteLast';
+
+  @override
+  String get existingId => taskId;
+
+  @override
+  bool get alwaysAsks => true;
+
+  @override
+  Map<String, Object?> toJson() => {'t': type, 'id': taskId, 'title': title};
+}
+
+/// One food line of a meal. Values are for the eaten quantity.
+final class MealLine {
+  const MealLine({
+    required this.name,
+    required this.kcal,
+    this.protein = 0,
+    this.carbs = 0,
+    this.fat = 0,
+  });
+
+  final String name;
+  final int kcal;
+  final double protein;
+  final double carbs;
+  final double fat;
+
+  Map<String, Object?> toJson() => {
+    'name': name,
+    'kcal': kcal,
+    'p': protein,
+    'c': carbs,
+    'f': fat,
+  };
+}
+
+final class AddMealAction extends AssistantAction {
+  const AddMealAction({required this.mealType, required this.lines});
+
+  /// 'breakfast', 'lunch', 'dinner' or 'snack'.
+  final String mealType;
+  final List<MealLine> lines;
+
+  @override
+  CardKind get cardKind => CardKind.meal;
+
+  @override
+  String get type => 'meal';
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'type': mealType,
+    'items': [for (final l in lines) l.toJson()],
+  };
+}
+
+final class AddSpendingAction extends AssistantAction {
+  const AddSpendingAction({
+    required this.income,
+    required this.amountMinor,
+    required this.categoryName,
+    required this.day,
+    this.categoryId,
+    this.note = '',
+    this.currency = 'Rs',
+  });
+
+  final bool income;
+  final int amountMinor;
+  final String categoryName;
+  final String? categoryId;
+  final String note;
+  final String day;
+  final String currency;
+
+  @override
+  CardKind get cardKind => CardKind.money;
+
+  @override
+  String get type => 'spend';
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'income': income,
+    'minor': amountMinor,
+    'category': categoryName,
+    'categoryId': categoryId,
+    'note': note,
+    'day': day,
+    'currency': currency,
+  };
+}
+
+final class RememberAction extends AssistantAction {
+  const RememberAction({required this.text, required this.topic});
+
+  final String text;
+
+  /// 'routine', 'food', 'money' or 'talk'.
+  final String topic;
+
+  @override
+  CardKind get cardKind => CardKind.memory;
+
+  @override
+  String get type => 'remember';
+
+  @override
+  bool get asksWhenFromService => true;
+
+  @override
+  Map<String, Object?> toJson() => {'t': type, 'text': text, 'topic': topic};
+}
+
+final class ForgetAction extends AssistantAction {
+  const ForgetAction({required this.factId, required this.text});
+
+  final String factId;
+  final String text;
+
+  @override
+  CardKind get cardKind => CardKind.memory;
+
+  @override
+  String get type => 'forget';
+
+  @override
+  String get existingId => factId;
+
+  @override
+  bool get asksWhenFromService => true;
+
+  @override
+  Map<String, Object?> toJson() => {'t': type, 'id': factId, 'text': text};
+}
+
+/// A noticed pattern waiting for "Yes" or "No". Only ever shown on a card.
+final class PatternAction extends AssistantAction {
+  const PatternAction({required this.proposalId, required this.text});
+
+  final String proposalId;
+  final String text;
+
+  @override
+  CardKind get cardKind => CardKind.memory;
+
+  @override
+  String get type => 'pattern';
+
+  @override
+  bool get alwaysAsks => true;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'proposal': proposalId,
+    'text': text,
+  };
+}

@@ -1,0 +1,364 @@
+/// Cards and rows: what a chat row says, and what the screen shows for it.
+///
+/// A card row keeps its state, its labels and its action as versioned JSON.
+/// Rows that cannot be read are skipped, never guessed at.
+library;
+
+import 'dart:convert';
+
+import 'package:aurora/assistant/actions.dart';
+import 'package:aurora/assistant/action_json.dart';
+import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/data/data.dart' hide MealItem;
+
+/// One card row: its state and the words shown on it.
+final class CardPayload {
+  const CardPayload({
+    required this.kind,
+    required this.state,
+    required this.label,
+    required this.title,
+    required this.action,
+    this.detail = '',
+    this.target,
+  });
+
+  final CardKind kind;
+  final CardState state;
+  final String label;
+  final String title;
+  final String detail;
+  final String? target;
+  final AssistantAction action;
+
+  /// A new asking card for [action], with the words for "Should I add this?".
+  factory CardPayload.asking(
+    AssistantAction action, {
+    required String today,
+    String currency = 'Rs',
+  }) {
+    final words = describe(action, today: today, currency: currency);
+    return CardPayload(
+      kind: action.cardKind,
+      state: CardState.asking,
+      label: labelFor(action, CardState.asking),
+      title: words.$1,
+      detail: words.$2,
+      target: action.existingId,
+      action: action,
+    );
+  }
+
+  CardPayload withState(CardState next, {String? target}) => CardPayload(
+    kind: kind,
+    state: next,
+    label: labelFor(action, next),
+    title: title,
+    detail: detail,
+    target: target ?? this.target,
+    action: action,
+  );
+
+  Map<String, Object?> toJson() => {
+    'v': payloadVersion,
+    'kind': kind.name,
+    'state': state.name,
+    'label': label,
+    'title': title,
+    'detail': detail,
+    'target': target,
+    'action': action.toJson(),
+  };
+
+  /// Null when the payload is not a version this build can read.
+  static CardPayload? fromJson(Object? raw) {
+    if (raw is! Map || raw['v'] != payloadVersion) return null;
+    final action = actionFromJson(raw['action']);
+    final kind = _enumNamed(CardKind.values, raw['kind']);
+    final state = _enumNamed(CardState.values, raw['state']);
+    if (action == null || kind == null || state == null) return null;
+    return CardPayload(
+      kind: kind,
+      state: state,
+      label: _text(raw['label']),
+      title: _text(raw['title']),
+      detail: _text(raw['detail']),
+      target: raw['target'] is String ? raw['target'] as String : null,
+      action: action,
+    );
+  }
+
+  static String encode(CardPayload p) => jsonEncode(p.toJson());
+}
+
+T? _enumNamed<T extends Enum>(List<T> values, Object? name) {
+  for (final v in values) {
+    if (v.name == name) return v;
+  }
+  return null;
+}
+
+String _text(Object? v) => v is String ? v : '';
+
+/// The small grey line on a card.
+String labelFor(AssistantAction a, CardState state) => switch (state) {
+  CardState.asking => switch (a) {
+    RememberAction() => "Should I remember this?",
+    ForgetAction() => 'Should I forget this?',
+    PatternAction() => 'Should I remember this pattern?',
+    DeleteTaskAction() || DeleteLastTaskAction() => 'Should I delete this?',
+    ChangeTaskAction() => 'Should I change this?',
+    CompleteTaskAction() => 'Should I mark this done?',
+    _ => 'Should I add this?',
+  },
+  CardState.added => switch (a) {
+    AddTaskAction(:final timeMinutes) =>
+      timeMinutes == null ? 'Task added' : 'Reminder set',
+    AddHabitAction() => 'Habit added',
+    LogHabitAction() => 'Logged',
+    AddMealAction() => 'Meal added',
+    AddSpendingAction(:final income) =>
+      income ? 'Income added' : 'Spending added',
+    RememberAction() || PatternAction() => "I'll remember",
+    ForgetAction() => 'Forgotten',
+    CompleteTaskAction() => 'Done',
+    ChangeTaskAction() => 'Task changed',
+    DeleteTaskAction() || DeleteLastTaskAction() => 'Task deleted',
+  },
+  CardState.undone => 'Undone',
+  CardState.declined => switch (a) {
+    RememberAction() || PatternAction() => 'Not remembered',
+    DeleteTaskAction() || DeleteLastTaskAction() => 'Kept',
+    ChangeTaskAction() || CompleteTaskAction() => 'Not changed',
+    _ => 'Not added',
+  },
+};
+
+/// The title and the second line of a card, from the action alone.
+(String, String) describe(
+  AssistantAction a, {
+  required String today,
+  required String currency,
+}) => switch (a) {
+  AddTaskAction(:final title, :final day, :final timeMinutes, :final repeat) =>
+    (
+      title,
+      [
+        dayLabel(day, today),
+        if (timeMinutes != null) clockText(timeMinutes),
+        if (repeat == 'day') 'every day',
+        if (repeat == 'weekday') 'weekdays',
+        if (repeat == 'week') 'every ${weekdayName(day)}',
+      ].join(', '),
+    ),
+  AddHabitAction(:final name, :final kind, :final goal, :final unit) => (
+    name,
+    switch (kind) {
+      'count' => 'Goal ${goal ?? 1} $unit'.trim(),
+      'steps' => 'Steps',
+      _ => 'Check off each day',
+    },
+  ),
+  LogHabitAction(:final name, :final amount) => (name, 'Logged $amount'),
+  CompleteTaskAction(:final title, :final day) => (title, dayLabel(day, today)),
+  ChangeTaskAction(
+    :final title,
+    :final newTitle,
+    :final day,
+    :final timeMinutes,
+  ) =>
+    (
+      newTitle ?? title,
+      [
+        if (day != null) dayLabel(day, today),
+        if (timeMinutes != null) clockText(timeMinutes),
+      ].join(', ').ifEmpty('Changed'),
+    ),
+  DeleteTaskAction(:final title) => (title, 'Removes the task'),
+  DeleteLastTaskAction(:final title) => (title, 'The newest task'),
+  AddMealAction(:final mealType, :final lines) => (
+    lines.map((l) => l.name).join(', '),
+    '${lines.fold<int>(0, (s, l) => s + l.kcal)} kcal, $mealType',
+  ),
+  AddSpendingAction(
+    :final income,
+    :final amountMinor,
+    :final categoryName,
+    :final note,
+    currency: final ownCurrency,
+  ) =>
+    (
+      note.isEmpty ? categoryName : note,
+      '${formatMinor(amountMinor, ownCurrency)}, '
+          '${income ? 'income' : categoryName}',
+    ),
+  RememberAction(:final text, :final topic) => (text, topicLabel(topic)),
+  ForgetAction(:final text) => (text, 'From memory'),
+  PatternAction(:final text) => (text, 'Noticed from your history'),
+};
+
+extension _Fallback on String {
+  String ifEmpty(String other) => isEmpty ? other : this;
+}
+
+String topicLabel(String topic) => switch (topic) {
+  'routine' => 'Routine',
+  'food' => 'Food',
+  'money' => 'Money',
+  _ => 'How to talk to you',
+};
+
+/// "Today", "Tomorrow" or "Wed 24 Dec".
+String dayLabel(String day, String today) {
+  if (day == today) return 'Today';
+  if (day == addDays(today, 1)) return 'Tomorrow';
+  final p = parseDay(day);
+  final d = DateTime.utc(p.year, p.month, p.day);
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${names[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
+}
+
+String weekdayName(String day) {
+  const names = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  return names[weekdayOf(day)];
+}
+
+/// Money as the Money screen writes it: "Rs 1,450" or "Rs 12.50".
+String formatMinor(int minor, String currency) {
+  final negative = minor < 0;
+  final abs = minor.abs();
+  final major = abs ~/ 100;
+  final rest = abs % 100;
+  final grouped = major.toString().replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (m) => ',',
+  );
+  final amount = rest == 0
+      ? grouped
+      : '$grouped.${rest.toString().padLeft(2, '0')}';
+  return '${negative ? '-' : ''}$currency $amount';
+}
+
+/// The chat row kind for a card, as the chat table stores it.
+String cardRowKind(CardKind kind) => kind.name;
+
+/// Chat rows to screen entries. [canUndo] says whether this session still
+/// holds the Undo data for a card, which is never true after a restart.
+List<ChatEntry> entriesFrom(
+  List<ChatMessage> rows, {
+  required bool Function(String id) canUndo,
+}) {
+  final out = <ChatEntry>[];
+  for (final row in rows) {
+    final entry = _entryFor(row, canUndo);
+    if (entry != null) out.add(entry);
+  }
+  return out;
+}
+
+ChatEntry? _entryFor(ChatMessage row, bool Function(String) canUndo) {
+  final body = row.body ?? '';
+  final payload = _decodeMap(row.payload);
+  switch (row.who) {
+    case 'me':
+      return UserEntry(
+        id: row.id,
+        text: body,
+        marks: _marks(payload?['marks'], body.length),
+      );
+    case 'text' || 'aurora':
+      return TextEntry(
+        id: row.id,
+        text: body,
+        action: _textAction(payload?['action']),
+      );
+    case 'card':
+      final p = CardPayload.fromJson(payload);
+      if (p == null) return null;
+      final added = p.state == CardState.added;
+      return CardEntry(
+        id: row.id,
+        kind: p.kind,
+        state: p.state,
+        label: p.label,
+        title: p.title,
+        detail: p.detail,
+        targetId: p.target,
+        canUndo: added && canUndo(row.id),
+        canEdit: added && p.target != null,
+      );
+  }
+  return null;
+}
+
+Map<String, Object?>? _decodeMap(String? text) {
+  if (text == null) return null;
+  try {
+    final v = jsonDecode(text);
+    return v is Map ? Map<String, Object?>.from(v) : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+List<TextMark> _marks(Object? raw, int length) {
+  if (raw is! List) return const [];
+  final out = <TextMark>[];
+  var last = 0;
+  for (final e in raw) {
+    if (e is! Map) return const [];
+    final s = e['s'];
+    final en = e['e'];
+    final k = e['k'];
+    if (s is! int || en is! int || s < last || en <= s || en > length) {
+      return const [];
+    }
+    final kind = switch (k) {
+      'title' => MarkKind.title,
+      'time' => MarkKind.time,
+      'amount' => MarkKind.amount,
+      _ => null,
+    };
+    if (kind == null) return const [];
+    out.add(TextMark(s, en, kind));
+    last = en;
+  }
+  return out;
+}
+
+TextAction? _textAction(Object? raw) => switch (raw) {
+  'openCamera' => TextAction.openCamera,
+  'openKeys' => TextAction.openKeys,
+  'openMemory' => TextAction.openMemory,
+  _ => null,
+};
+
+/// The JSON for a user row's marks.
+Map<String, Object?> marksPayload(List<TextMark> marks) => {
+  'v': payloadVersion,
+  'marks': [
+    for (final m in marks) {'s': m.start, 'e': m.end, 'k': m.kind.name},
+  ],
+};

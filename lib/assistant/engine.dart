@@ -1,0 +1,363 @@
+/// The assistant engine: reads what the user said, asks the built-in parser
+/// first, asks an AI service only when it is needed and a key is saved, and
+/// writes through the repositories with Undo for every change.
+///
+/// Two lanes keep things in order. Turns (one send at a time) wait for the
+/// earlier turn. Writes (what changes data: Add it, Don't add, Undo, and the
+/// steps of a send) run one at a time, so a second tap writes nothing new.
+library;
+
+import 'dart:async';
+
+import 'package:aurora/agent/local/local_agent.dart';
+import 'package:aurora/agent/remote/remote_agent.dart';
+import 'package:aurora/assistant/actions.dart';
+import 'package:aurora/assistant/answers.dart';
+import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/assistant/cards.dart';
+import 'package:aurora/assistant/chat_store.dart';
+import 'package:aurora/assistant/hints.dart';
+import 'package:aurora/assistant/photos.dart';
+import 'package:aurora/assistant/planner.dart';
+import 'package:aurora/assistant/request.dart';
+import 'package:aurora/assistant/runner.dart';
+import 'package:aurora/data/data.dart' hide MealItem;
+import 'package:drift/drift.dart';
+
+part 'engine_service.dart';
+part 'engine_steps.dart';
+part 'engine_followup.dart';
+
+/// Runs its jobs one after another, whatever happened to the one before.
+class _Lane {
+  Future<void> _tail = Future<void>.value();
+
+  Future<T> run<T>(Future<T> Function() body) {
+    final result = _tail.then((_) => body());
+    _tail = result.then<void>((_) {}, onError: (Object e, StackTrace st) {});
+    return result;
+  }
+}
+
+class AssistantEngine implements Assistant {
+  AssistantEngine({
+    required this.db,
+    required this.ctx,
+    required this.remote,
+    required this.settings,
+    required this.chat,
+    required this.tasks,
+    required this.habits,
+    required this.food,
+    required this.money,
+    required this.calendar,
+    required this.memory,
+    required this.history,
+  }) {
+    _store = ChatStore(db, chat);
+    _runner = ActionRunner(
+      db: db,
+      ctx: ctx,
+      history: history,
+      tasks: tasks,
+      habits: habits,
+      food: food,
+      money: money,
+      memory: memory,
+    );
+    _answers = Answers(
+      db: db,
+      ctx: ctx,
+      tasks: tasks,
+      food: food,
+      money: money,
+      calendar: calendar,
+      settings: settings,
+    );
+    _requests = RequestBuilder(
+      db: db,
+      ctx: ctx,
+      tasks: tasks,
+      memory: memory,
+      settings: settings,
+      money: money,
+    );
+    _photos = PhotoFlow(
+      remote: remote,
+      settings: settings,
+      ctx: ctx,
+      runner: _runner,
+      money: money,
+      food: food,
+    );
+    _hints = HintSource(db: db, ctx: ctx, tasks: tasks);
+  }
+
+  final AuroraDatabase db;
+  final AppClock ctx;
+  final RemoteAgent remote;
+  final SettingsRepository settings;
+  final ChatRepository chat;
+  final TaskRepository tasks;
+  final HabitRepository habits;
+  final FoodRepository food;
+  final MoneyRepository money;
+  final CalendarRepository calendar;
+  final MemoryRepository memory;
+  final HistoryRepository history;
+
+  late final ChatStore _store;
+  late final ActionRunner _runner;
+  late final Answers _answers;
+  late final RequestBuilder _requests;
+  late final PhotoFlow _photos;
+  late final HintSource _hints;
+
+  final _Lane _turns = _Lane();
+  final _Lane _writes = _Lane();
+  final StreamController<void> _changes = StreamController<void>.broadcast();
+  final StreamController<bool> _thinkingChanges =
+      StreamController<bool>.broadcast();
+  final Set<int> _activeTurns = <int>{};
+  bool _lastThinking = false;
+  int _turnSeq = 0;
+
+  /// Bumped by [cancel]. A turn answers only while the value it started with
+  /// is still current.
+  int _generation = 0;
+  AiCancelToken? _remoteToken;
+
+  /// Undo data, held only in memory, keyed by card row id or photo add id.
+  final Map<String, UndoableAction> _handles = <String, UndoableAction>{};
+
+  /// "Remind me tonight" waiting for its title.
+  AskTitleStep? _pendingTitle;
+  DateTime? _pendingAt;
+
+  // ------------------------------------------------------------------
+  // Streams
+  // ------------------------------------------------------------------
+
+  @override
+  Stream<List<ChatEntry>> watchChat() => Stream.multi((out) {
+    List<ChatMessage>? rows;
+    void emit() {
+      final current = rows;
+      if (current != null) {
+        out.add(entriesFrom(current, canUndo: _handles.containsKey));
+      }
+    }
+
+    final rowsSub = chat.watchRecent().listen((r) {
+      rows = r;
+      emit();
+    }, onError: out.addError);
+    final changesSub = _changes.stream.listen((_) => emit());
+    out.onCancel = () {
+      rowsSub.cancel();
+      changesSub.cancel();
+    };
+  });
+
+  @override
+  Stream<bool> watchThinking() => Stream.multi((out) {
+    out.add(_activeTurns.isNotEmpty);
+    final sub = _thinkingChanges.stream.listen(out.add);
+    out.onCancel = () => sub.cancel();
+  });
+
+  @override
+  Stream<List<String>> watchHints() => watchTables(db, [
+    db.tasks,
+    db.taskCompletions,
+    db.meals,
+    db.habits,
+    db.habitEntries,
+    db.transactions,
+  ], () => _hints.compute());
+
+  // ------------------------------------------------------------------
+  // Send and cancel
+  // ------------------------------------------------------------------
+
+  @override
+  Future<void> send(String text) async {
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    final gen = _generation;
+    final turn = ++_turnSeq;
+    _activeTurns.add(turn);
+    _emitThinking();
+    try {
+      await _turns.run(() => _runTurn(clean, gen));
+    } finally {
+      _activeTurns.remove(turn);
+      _emitThinking();
+    }
+  }
+
+  @override
+  Future<void> cancel() async {
+    _generation++;
+    _remoteToken?.cancel();
+    _remoteToken = null;
+    _activeTurns.clear();
+    _emitThinking();
+  }
+
+  void _emitThinking() {
+    final now = _activeTurns.isNotEmpty;
+    if (now == _lastThinking) return;
+    _lastThinking = now;
+    _thinkingChanges.add(now);
+  }
+
+  Future<void> _runTurn(String text, int gen) async {
+    try {
+      final localCtx = await _localContext();
+      final parsed = LocalAgent.parse(text, ctx.now(), localCtx);
+      final pending = _takePending();
+
+      // A secret is never stored, sent or kept as a title.
+      if (_containsSecret(parsed)) {
+        await _writes.run(() => _store.addUser(privateNote, null));
+        await _applySteps(await _planner(localCtx.currency).plan(parsed), gen);
+        return;
+      }
+
+      final marks = _marksFor(parsed, text);
+      await _writes.run(() => _store.addUser(text, marks));
+
+      if (pending != null) {
+        if (_isCancel(text)) {
+          await _writes.run(() => _store.addText(cancelledAnswer, null));
+          return;
+        }
+        if (_isPlainTitle(parsed, ctx.today())) {
+          await _applySteps([
+            ActStep(
+              AddTaskAction(
+                title: _titleFrom(parsed, text),
+                day: pending.day,
+                timeMinutes: pending.timeMinutes,
+                leadMinutes: localCtx.defaultLeadMinutes,
+              ),
+            ),
+          ], gen);
+          return;
+        }
+      }
+
+      if (parsed is NotUnderstood || _unknownFood(parsed)) {
+        await _answerWithService(text, gen, parsed, localCtx.currency);
+        return;
+      }
+      final steps = await _planner(localCtx.currency).plan(parsed);
+      await _applySteps(steps, gen);
+    } catch (_) {
+      if (gen == _generation) {
+        await _writes.run(
+          () => _store.addText(
+            'I stopped before finishing that. Check the cards above.',
+            null,
+          ),
+        );
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Card buttons
+  // ------------------------------------------------------------------
+
+  @override
+  Future<void> confirm(String cardId) => _writes.run(() async {
+    final card = await _store.card(cardId);
+    if (card == null || card.state != CardState.asking) return;
+    final action = card.action;
+    final result = await _runner.run(
+      action,
+      inSameWrite: (targetId) => _store.updateCard(
+        cardId,
+        card.withState(CardState.added, target: targetId),
+      ),
+    );
+    switch (result) {
+      case RunDone(:final handle):
+        if (handle.changeIds.isNotEmpty) _handles[cardId] = handle;
+        _changes.add(null);
+        await _noticeSpending(action);
+      case RunFailed(:final reason):
+        await _store.addText(_failure(action, reason), null);
+    }
+  });
+
+  @override
+  Future<void> reject(String cardId) => _writes.run(() async {
+    final card = await _store.card(cardId);
+    if (card == null || card.state != CardState.asking) return;
+    final action = card.action;
+    if (action is PatternAction) {
+      await memory.decline(action.proposalId);
+    }
+    await _store.updateCard(cardId, card.withState(CardState.declined));
+    _changes.add(null);
+  });
+
+  @override
+  Future<UndoAnswer> undo(String cardId) => _writes.run(() async {
+    final handle = _handles[cardId];
+    if (handle == null) return UndoAnswer.gone;
+    return _undoHandle(cardId, handle);
+  });
+
+  @override
+  Future<UndoAnswer> undoAdded(AddedHandle handle) => _writes.run(() async {
+    final held = _handles[handle.id];
+    if (held == null) return UndoAnswer.gone;
+    return _undoHandle(handle.id, held);
+  });
+
+  @override
+  Future<void> clearChat() => _writes.run(() async {
+    _handles.clear();
+    _pendingTitle = null;
+    _pendingAt = null;
+    await _store.clear();
+    _changes.add(null);
+  });
+
+  // ------------------------------------------------------------------
+  // Photos
+  // ------------------------------------------------------------------
+
+  @override
+  Future<PhotoReadiness> photoReadiness() => _photos.readiness();
+
+  @override
+  Future<PhotoAnswer> readPhoto(Uint8List bytes, PhotoSubject subject) =>
+      _photos.read(bytes, subject);
+
+  @override
+  void cancelPhoto() => _photos.cancel();
+
+  @override
+  Future<AddedHandle> addMeal(FoodFound found, MealSlot slot) =>
+      _writes.run(() async => _addedFrom(await _photos.addMeal(found, slot)));
+
+  @override
+  Future<AddedHandle> addReceipt(ReceiptFound receipt) =>
+      _writes.run(() async => _addedFrom(await _photos.addReceipt(receipt)));
+
+  AddedHandle _addedFrom(RunResult result) {
+    switch (result) {
+      case RunDone(:final handle, :final targetId):
+        final id = newId();
+        if (handle.changeIds.isNotEmpty) _handles[id] = handle;
+        _changes.add(null);
+        return AddedHandle(id, targetId ?? '');
+      case RunFailed(:final reason):
+        throw StateError(reason);
+    }
+  }
+}

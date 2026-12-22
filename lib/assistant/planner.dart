@@ -1,0 +1,309 @@
+/// Turns one parsed result into steps: actions to run or answers to show.
+///
+/// Reads the database to match names, but writes nothing. Words the user
+/// said, and stored titles, are compared as data only.
+library;
+
+import 'package:aurora/agent/local/local_agent.dart';
+import 'package:aurora/assistant/actions.dart';
+import 'package:aurora/assistant/answers.dart';
+import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/assistant/matching.dart';
+import 'package:aurora/data/data.dart' hide MealItem;
+import 'package:drift/drift.dart';
+
+part 'planner_tasks.dart';
+
+sealed class Step {
+  const Step();
+}
+
+/// A plain answer, with an optional button.
+final class SayStep extends Step {
+  const SayStep(this.text, {this.action});
+
+  final String text;
+  final TextAction? action;
+}
+
+/// A write, or a card that asks first.
+final class ActStep extends Step {
+  const ActStep(this.action, {this.fromService = false});
+
+  final AssistantAction action;
+  final bool fromService;
+}
+
+/// "Undo the last change": takes back the newest card still held here.
+final class UndoLastStep extends Step {
+  const UndoLastStep();
+}
+
+/// "Remind me tonight": asks for the title and keeps the time for the answer.
+final class AskTitleStep extends Step {
+  const AskTitleStep({required this.day, this.timeMinutes});
+
+  final String day;
+  final int? timeMinutes;
+}
+
+const String suggestionText =
+    'Try "remind me to ...", "I had ...", "spent ... on ...", '
+    '"every day ..." or "remember that ...".';
+
+class Planner {
+  Planner({
+    required this.db,
+    required this.ctx,
+    required this.tasks,
+    required this.money,
+    required this.memory,
+    required this.calendar,
+    required this.answers,
+    required this.currency,
+  });
+
+  final AuroraDatabase db;
+  final AppClock ctx;
+  final TaskRepository tasks;
+  final MoneyRepository money;
+  final MemoryRepository memory;
+  final CalendarRepository calendar;
+  final Answers answers;
+  final String currency;
+
+  String get _today => ctx.today();
+
+  Future<List<Step>> plan(
+    LocalAgentResult result, {
+    bool fromService = false,
+  }) async {
+    final out = <Step>[];
+    await _add(out, result, fromService);
+    return out;
+  }
+
+  Future<void> _add(
+    List<Step> out,
+    LocalAgentResult r,
+    bool fromService,
+  ) async {
+    switch (r) {
+      case Several(:final results):
+        for (final child in results) {
+          await _add(out, child, fromService);
+        }
+      case AddTask():
+        out.addAll(_addTask(r, fromService));
+      case AddHabit():
+        out.add(
+          ActStep(
+            AddHabitAction(
+              name: r.name,
+              kind: r.kind.name,
+              weekdays: _habitDays(r.repeat),
+              goal: r.kind == HabitKind.count ? r.goal.round() : null,
+              unit: r.unit,
+              reminderMinutes: r.time?.minutesSinceMidnight,
+            ),
+            fromService: fromService,
+          ),
+        );
+      case LogHabit():
+        final habit = await findHabit(db, r.habit);
+        out.add(
+          habit == null
+              ? SayStep(
+                  'There is no habit called "${r.habit}" yet. '
+                  'Add it first, such as "every day ...".',
+                )
+              : ActStep(
+                  LogHabitAction(
+                    habitId: habit.id,
+                    name: habit.name,
+                    amount: r.amount.round(),
+                  ),
+                  fromService: fromService,
+                ),
+        );
+      case CompleteTask():
+        final candidates = await openTasks(db, tasks, _today);
+        final m = matchTask(r.words, candidates);
+        out.add(switch (m) {
+          FoundTask(:final open) => ActStep(
+            CompleteTaskAction(
+              taskId: open.task.id,
+              title: open.task.title,
+              day: open.day,
+            ),
+            fromService: fromService,
+          ),
+          _ => _noMatch(r.words, m),
+        });
+      case ChangeTask():
+        out.add(await _change(r, fromService));
+      case DeleteTask():
+        final candidates = await openTasks(db, tasks, _today);
+        final m = matchTask(r.words, candidates);
+        out.add(switch (m) {
+          FoundTask(:final open) => ActStep(
+            DeleteTaskAction(taskId: open.task.id, title: open.task.title),
+            fromService: fromService,
+          ),
+          _ => _noMatch(r.words, m),
+        });
+      case DeleteLast():
+        final rows =
+            await (db.select(db.tasks)
+                  ..orderBy([(t) => OrderingTerm.desc(t.createdAtUtc)])
+                  ..limit(1))
+                .get();
+        out.add(
+          rows.isEmpty
+              ? const SayStep('There are no tasks to delete.')
+              : ActStep(
+                  DeleteLastTaskAction(
+                    taskId: rows.single.id,
+                    title: rows.single.title,
+                  ),
+                  fromService: fromService,
+                ),
+        );
+      case UndoLast():
+        out.add(const UndoLastStep());
+      case NeedsTitle():
+        out.add(
+          AskTitleStep(
+            day: dayKey(r.day),
+            timeMinutes: r.time?.minutesSinceMidnight,
+          ),
+        );
+      case AddMeal():
+        out.add(_meal(r, fromService));
+      case AddSpending():
+        out.add(await _money(r, fromService));
+      case AddIncome():
+        out.add(await _money(r, fromService));
+      case RememberFact():
+        out.add(
+          await memory.memoryOn()
+              ? ActStep(
+                  RememberAction(text: r.text, topic: r.topic.name),
+                  fromService: fromService,
+                )
+              : _memoryOff,
+        );
+      case ForgetFact():
+        if (!await memory.memoryOn()) {
+          out.add(_memoryOff);
+        } else {
+          final fact = await memory.closestMatch(r.text);
+          out.add(
+            fact == null
+                ? const SayStep(
+                    "I don't have that in memory. You can see everything "
+                    'in Settings, under Memory.',
+                  )
+                : ActStep(
+                    ForgetAction(factId: fact.id, text: fact.content),
+                    fromService: fromService,
+                  ),
+          );
+        }
+      case ListFacts():
+        out.add(await _listFacts());
+      case RefusedSecret():
+        out.add(SayStep(r.message));
+      case Question():
+        out.add(SayStep(await answers.answer(r.kind)));
+      case SmallTalk():
+        out.add(SayStep(_smallTalk(r.kind)));
+      case NotUnderstood():
+        out.add(SayStep(r.suggestion));
+      // Kept for result types added later; every current one is handled above.
+      // ignore: unreachable_switch_default
+      default:
+        out.add(const SayStep("I can't do that yet. $suggestionText"));
+    }
+  }
+
+  Step _meal(AddMeal r, bool fromService) {
+    final unknown = [
+      for (final i in r.items)
+        if (!i.isKnown) i.name,
+    ];
+    if (unknown.isNotEmpty) {
+      return SayStep(
+        "I don't know the calories for ${unknown.join(', ')}. "
+        'Take a photo of it, or type the calories.',
+        action: TextAction.openCamera,
+      );
+    }
+    return ActStep(
+      AddMealAction(
+        mealType: r.mealType.name,
+        lines: [
+          for (final i in r.items)
+            MealLine(
+              name: i.name,
+              kcal: i.kcal!.round(),
+              protein: i.protein ?? 0,
+              carbs: i.carbs ?? 0,
+              fat: i.fat ?? 0,
+            ),
+        ],
+      ),
+      fromService: fromService,
+    );
+  }
+
+  Future<Step> _money(MoneyResult r, bool fromService) async {
+    final income = r is AddIncome;
+    final kind = income ? 'income' : 'expense';
+    final cats = (await money.categories())
+        .where((c) => c.kind == kind)
+        .toList();
+    final cat =
+        closestCategory(cats, r.category) ?? fallbackCategory(cats, kind);
+    return ActStep(
+      AddSpendingAction(
+        income: income,
+        amountMinor: r.amountMinorUnits,
+        categoryId: cat?.id,
+        categoryName: cat?.name ?? (income ? 'Income' : 'Spending'),
+        note: r.note.trim(),
+        day: dayKey(r.day),
+        currency: r.currency.isEmpty ? currency : r.currency,
+      ),
+      fromService: fromService,
+    );
+  }
+
+  static const SayStep _memoryOff = SayStep(
+    'Memory is off. You can turn it on in Settings, under Memory.',
+    action: TextAction.openMemory,
+  );
+
+  Future<Step> _listFacts() async {
+    if (!await memory.memoryOn()) return _memoryOff;
+    final facts = await memory.watchFacts().first;
+    if (facts.isEmpty) {
+      return const SayStep(
+        "I don't know anything about you yet. Say \"remember that ...\" "
+        'to tell me something.',
+      );
+    }
+    final shown = facts.take(10).map((f) => f.content).join('; ');
+    return SayStep('Here is what I know: $shown.');
+  }
+
+  String _smallTalk(SmallTalkKind kind) => switch (kind) {
+    SmallTalkKind.greeting =>
+      'Hi. Tell me a task, a meal, something you spent, or ask what is next.',
+    SmallTalkKind.thanks => "You're welcome.",
+    SmallTalkKind.capabilities =>
+      'I can add tasks and habits, log food and spending, answer what is '
+          'next, and remember things you tell me.',
+    SmallTalkKind.farewell => 'Bye for now.',
+  };
+}
