@@ -24,7 +24,7 @@ extension CalendarSyncRun on CalendarSync {
     final ids = await _selectionIds();
     final selected = [
       for (final c in calendars)
-        if (ids == null || ids.contains(c.id)) c,
+        if (ids == null ? c.visible : ids.contains(c.id)) c,
     ];
     if (selected.isEmpty) {
       r.mode = 'empty';
@@ -35,22 +35,7 @@ extension CalendarSyncRun on CalendarSync {
     final today = ctx.today();
     final fromDay = addDays(today, -_backDays);
     final toDay = addDays(today, _aheadDays);
-    final fromMs =
-        DateTime.utc(
-              parseDay(fromDay).year,
-              parseDay(fromDay).month,
-              parseDay(fromDay).day,
-            )
-            .subtract(const Duration(days: _pullStartPaddingDays))
-            .millisecondsSinceEpoch;
-    final toMs =
-        DateTime.utc(
-              parseDay(toDay).year,
-              parseDay(toDay).month,
-              parseDay(toDay).day,
-            )
-            .add(const Duration(days: _pullStartPaddingDays + 1))
-            .millisecondsSinceEpoch;
+    final (fromMs, toMs) = CalendarSyncFields.pullWindowMs(fromDay, toDay);
 
     // ---- pull ------------------------------------------------------------
     final pulled = <String, NativeEventInstance>{};
@@ -103,10 +88,13 @@ extension CalendarSyncRun on CalendarSync {
           );
           continue;
         }
-        final orig = CalendarSync._copyMarkerRe.firstMatch(desc)?.group(1);
-        final key = orig != null
-            ? CalendarSync.copyKey(orig, cal.id, inst.eventId, inst.beginMs)
-            : CalendarSync.eventKey(cal.id, inst.eventId, inst.beginMs);
+        final key = CalendarSyncFields.pulledKey(
+          desc,
+          cal.id,
+          inst.eventId,
+          inst.beginMs,
+          selectedIds,
+        );
         pulled[key] = inst;
       }
     }

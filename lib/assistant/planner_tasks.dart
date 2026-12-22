@@ -7,12 +7,14 @@ extension _TaskSteps on Planner {
     if (title.isEmpty) {
       return const [SayStep('What should the task be called?')];
     }
-    final clean = title.length > 200 ? title.substring(0, 200) : title;
+    final clean = sentenceCase(
+      title.length > 200 ? title.substring(0, 200) : title,
+    );
     final day = dayKey(r.day);
     final time = r.time?.minutesSinceMidnight;
     final lead = r.leadMinutes < 0
         ? 0
-        : (r.leadMinutes > 1440 ? 1440 : r.leadMinutes);
+        : (r.leadMinutes > maxLeadMinutes ? maxLeadMinutes : r.leadMinutes);
     AddTaskAction one(String at, String repeat) => AddTaskAction(
       title: clean,
       day: at,

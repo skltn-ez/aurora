@@ -46,6 +46,40 @@ extension CalendarSyncFields on CalendarSync {
   /// The explicit zone of a row or provider event. Null for all-day events
   /// and for the device zone, so an event Aurora pushed with the device zone
   /// does not come back as a change on the next pull.
+  /// The provider read window, in epoch ms, for the days [fromDay]..[toDay].
+  static (int, int) pullWindowMs(String fromDay, String toDay) {
+    final from = parseDay(fromDay);
+    final to = parseDay(toDay);
+    final fromMs = DateTime.utc(from.year, from.month, from.day)
+        .subtract(const Duration(days: _pullStartPaddingDays))
+        .millisecondsSinceEpoch;
+    final toMs = DateTime.utc(to.year, to.month, to.day)
+        .add(const Duration(days: _pullStartPaddingDays + 1))
+        .millisecondsSinceEpoch;
+    return (fromMs, toMs);
+  }
+
+  /// The sync key of a pulled instance. A copy (its [orig] marker names the
+  /// original) keeps its copy key only while the original's calendar is chosen.
+  /// Otherwise it is an ordinary event: keyed as a copy it would be an orphan,
+  /// and an orphan is deleted from the phone; as an ordinary event it is read.
+  static String pulledKey(
+    String desc,
+    String calId,
+    int eventId,
+    int beginMs,
+    Set<String> selectedIds,
+  ) {
+    final String? orig = CalendarSync._copyMarkerRe.firstMatch(desc)?.group(1);
+    final String? origCal = orig == null
+        ? null
+        : CalendarSync.parseEventKey(orig)?.$1;
+    if (orig != null && origCal != null && selectedIds.contains(origCal)) {
+      return CalendarSync.copyKey(orig, calId, eventId, beginMs);
+    }
+    return CalendarSync.eventKey(calId, eventId, beginMs);
+  }
+
   static String? _zoneKey(String? tz, bool allDay, String zone) =>
       allDay || tz == null || tz.isEmpty || tz == zone ? null : tz;
 

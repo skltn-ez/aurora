@@ -50,6 +50,11 @@ final savedKeysProvider = FutureProvider<Map<String, String>>(
   (ref) => ref.watch(keyStoreProvider).savedKeys(),
 );
 
+/// The Calendar pane's whole state, re-read when settings change.
+final calendarPaneProvider = StreamProvider<CalendarPaneState>(
+  (ref) => ref.watch(calendarsPortProvider).watchPane(),
+);
+
 /// Connected calendar provider ids.
 final calendarConnectedProvider = StreamProvider<List<String>>(
   (ref) => ref.watch(calendarsPortProvider).watchConnected(),

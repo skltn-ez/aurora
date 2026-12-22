@@ -54,7 +54,7 @@ void main() {
         for (final r in await rig.rows()) 'row:${r.who}:${r.body}',
       ].join(' | ');
       expect(leaks, isEmpty, reason: detail);
-      expect((await tasks()).map((Task t) => t.title), ['call mum']);
+      expect((await tasks()).map((Task t) => t.title), ['Call mum']);
     });
   });
 
@@ -67,7 +67,7 @@ void main() {
       await rig.engine.send('call mum');
 
       final task = (await tasks()).single;
-      expect(task.title, 'call mum');
+      expect(task.title, 'Call mum');
       expect(task.timeMinutes, 1200, reason: 'tonight is 20:00');
       expect(task.reminderLeadMinutes, 15);
     });
@@ -91,7 +91,7 @@ void main() {
       await rig.engine.send('call mum at 7 am');
 
       final task = (await tasks()).single;
-      expect(task.title, 'call mum');
+      expect(task.title, 'Call mum');
       expect(task.timeMinutes, 420);
     });
 

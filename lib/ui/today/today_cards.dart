@@ -224,7 +224,7 @@ class TaskListCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.only(left: 6, bottom: 4),
+            padding: const EdgeInsets.only(bottom: 4),
             child: Text(
               title,
               style: theme.text.title18.copyWith(color: c.ink),
@@ -245,7 +245,7 @@ class TaskListCard extends StatelessWidget {
               )
           else if (emptyText != null)
             Padding(
-              padding: const EdgeInsets.only(left: 8, bottom: 8),
+              padding: const EdgeInsets.only(bottom: 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[

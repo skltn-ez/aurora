@@ -267,7 +267,10 @@ class _CategoryRow extends StatelessWidget {
                   color: over ? c.red : c.mute,
                 );
                 double widthOf(String text, TextStyle style) => (TextPainter(
-                  text: TextSpan(text: text, style: style),
+                  text: TextSpan(
+                    text: text,
+                    style: DefaultTextStyle.of(context).style.merge(style),
+                  ),
                   textDirection: TextDirection.ltr,
                   textScaler: MediaQuery.textScalerOf(context),
                 )..layout()).width;

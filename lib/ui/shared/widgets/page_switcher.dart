@@ -4,18 +4,30 @@ import '../aurora_motion.dart';
 
 /// Keeps one page visible and slides a newly selected page in from the side
 /// that was tapped over 380 ms.
+///
+/// By default only the selected page is built. With [keepAlive], all
+/// [itemCount] pages stay built: hidden pages keep their state, take no taps
+/// and are hidden from screen readers.
 class AuroraPageSwitcher extends StatefulWidget {
   const AuroraPageSwitcher({
     super.key,
     required this.index,
     required this.itemBuilder,
+    this.keepAlive = false,
+    this.itemCount = 0,
     this.duration = AuroraMotion.pageSlide,
     this.curve = AuroraMotion.pageSlideCurve,
     this.distance = AuroraMotion.pageSlideDistance,
-  });
+  }) : assert(!keepAlive || itemCount > 0, 'keep-alive needs itemCount');
 
   final int index;
   final IndexedWidgetBuilder itemBuilder;
+
+  /// Builds every page and keeps them all alive.
+  final bool keepAlive;
+
+  /// How many pages there are. Used by [keepAlive].
+  final int itemCount;
   final Duration duration;
   final Curve curve;
   final double distance;
@@ -63,16 +75,39 @@ class _AuroraPageSwitcherState extends State<AuroraPageSwitcher>
     super.dispose();
   }
 
+  Widget _single(BuildContext context) => KeyedSubtree(
+    key: ValueKey<int>(widget.index),
+    child: Builder(
+      builder: (BuildContext context) =>
+          widget.itemBuilder(context, widget.index),
+    ),
+  );
+
+  /// Every page built; only the selected one is shown, animated and active.
+  Widget _kept(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: <Widget>[
+      for (int i = 0; i < widget.itemCount; i++)
+        Offstage(
+          offstage: i != widget.index,
+          child: TickerMode(
+            enabled: i == widget.index,
+            child: KeyedSubtree(
+              key: ValueKey<int>(i),
+              child: Builder(
+                builder: (BuildContext context) =>
+                    widget.itemBuilder(context, i),
+              ),
+            ),
+          ),
+        ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     _reduceMotion = AuroraMotion.reduced(context);
-    final Widget child = KeyedSubtree(
-      key: ValueKey<int>(widget.index),
-      child: Builder(
-        builder: (BuildContext context) =>
-            widget.itemBuilder(context, widget.index),
-      ),
-    );
+    final Widget child = widget.keepAlive ? _kept(context) : _single(context);
     if (_reduceMotion) {
       return child;
     }

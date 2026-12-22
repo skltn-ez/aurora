@@ -120,7 +120,7 @@ class CalendarChannel(private val context: Context) : MethodChannel.MethodCallHa
                 CalendarContract.Calendars.VISIBLE,
                 CalendarContract.Calendars.IS_PRIMARY,
             ),
-            "${CalendarContract.Calendars.VISIBLE}=1",
+            null,
             null,
             null,
         )?.use { c ->
@@ -131,6 +131,7 @@ class CalendarChannel(private val context: Context) : MethodChannel.MethodCallHa
             val iColor = c.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_COLOR)
             val iAccess = c.getColumnIndexOrThrow(CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL)
             val iPrimary = c.getColumnIndexOrThrow(CalendarContract.Calendars.IS_PRIMARY)
+            val iVisible = c.getColumnIndexOrThrow(CalendarContract.Calendars.VISIBLE)
             while (c.moveToNext()) {
                 val access = c.getInt(iAccess)
                 out += mapOf(
@@ -141,6 +142,7 @@ class CalendarChannel(private val context: Context) : MethodChannel.MethodCallHa
                     "color" to if (c.isNull(iColor)) null else c.getInt(iColor),
                     "writable" to (access >= CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR),
                     "primary" to (c.getInt(iPrimary) == 1),
+                    "visible" to (c.getInt(iVisible) == 1),
                 )
             }
         }

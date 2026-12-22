@@ -64,7 +64,10 @@ class FoodRepository {
           Meal(
             id: id,
             day: day,
-            mealType: mealType,
+            // Screens match on 'Lunch', whoever adds the meal.
+            mealType: mealType.isEmpty
+                ? mealType
+                : mealType[0].toUpperCase() + mealType.substring(1),
             note: note,
             source: source,
             createdAtUtc: now,

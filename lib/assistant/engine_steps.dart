@@ -20,7 +20,7 @@ extension _StepRunner on AssistantEngine {
           await _doAction(action, fromService: fromService, askOn: askOn);
       }
     }
-    _changes.add(null);
+    if (!_changes.isClosed) _changes.add(null);
   });
 
   Future<void> _doAction(
@@ -115,13 +115,13 @@ extension _StepRunner on AssistantEngine {
         if (card != null) {
           await _store.updateCard(key, card.withState(CardState.undone));
         }
-        _changes.add(null);
+        if (!_changes.isClosed) _changes.add(null);
         return UndoAnswer.done;
       case UndoConflict():
         return UndoAnswer.changedSince;
       default:
         _handles.remove(key);
-        _changes.add(null);
+        if (!_changes.isClosed) _changes.add(null);
         return UndoAnswer.gone;
     }
   }

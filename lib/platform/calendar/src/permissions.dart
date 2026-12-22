@@ -12,6 +12,9 @@ abstract interface class CalendarPermissionSource {
 
   /// Shows the system prompt and returns the answer: 'granted' or 'denied'.
   Future<String> request();
+
+  /// Opens this app's permission page in the phone's settings.
+  Future<void> openSettings();
 }
 
 /// permission_handler's calendar permission.
@@ -25,6 +28,11 @@ class PermissionHandlerCalendar implements CalendarPermissionSource {
   @override
   Future<String> request() async =>
       _stateOf(await Permission.calendarFullAccess.request());
+
+  @override
+  Future<void> openSettings() async {
+    await openAppSettings();
+  }
 
   static String _stateOf(PermissionStatus status) =>
       status.isGranted ? 'granted' : 'denied';
@@ -44,4 +52,8 @@ class CalendarPermissions {
   /// Asks for the permission and returns the answer. A dismissed prompt is
   /// 'denied'.
   Future<String> requestAccess() => _source.request();
+
+  /// Opens the app's permission page, where a refused permission can be
+  /// turned on.
+  Future<void> openSettings() => _source.openSettings();
 }

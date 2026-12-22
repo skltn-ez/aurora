@@ -28,7 +28,7 @@ void main() {
       expect(card.canUndo, isTrue);
       expect(card.canEdit, isTrue);
       expect(card.label, 'Reminder set');
-      expect((await tasks()).map((Task t) => t.title), ['call mum']);
+      expect((await tasks()).map((Task t) => t.title), ['Call mum']);
 
       expect(await rig.engine.undo(card.id), UndoAnswer.done);
       expect(await tasks(), isEmpty);

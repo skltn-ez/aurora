@@ -61,17 +61,15 @@ final class RemoteCancelled<T> extends RemoteOutcome<T> {
   const RemoteCancelled();
 }
 
-final class RemoteAgent {
-  RemoteAgent({
-    required this.vault,
-    required this.transport,
+/// The settings the agent needs for one message. Read again for every
+/// message, so a change in Settings applies at the next message.
+final class RemoteOptions {
+  const RemoteOptions({
     this.quality = AnswerQuality.mid,
     this.keyFallback = true,
     this.preferred,
+    this.builtIn = false,
   });
-
-  final KeyVault vault;
-  final AiTransport transport;
 
   /// From the `answerQuality` setting.
   final AnswerQuality quality;
@@ -82,6 +80,32 @@ final class RemoteAgent {
   /// The provider the user picked, if any. Tried first when its key is saved.
   final AiService? preferred;
 
+  /// "Built in" was chosen: no service is called, even when a key is saved.
+  final bool builtIn;
+}
+
+final class RemoteAgent {
+  RemoteAgent({
+    required this.vault,
+    required this.transport,
+    AnswerQuality quality = AnswerQuality.mid,
+    bool keyFallback = true,
+    AiService? preferred,
+    Future<RemoteOptions> Function()? options,
+  }) : _options =
+           options ??
+           (() async => RemoteOptions(
+             quality: quality,
+             keyFallback: keyFallback,
+             preferred: preferred,
+           ));
+
+  final KeyVault vault;
+  final AiTransport transport;
+
+  /// Read at the start of every message.
+  final Future<RemoteOptions> Function() _options;
+
   static const List<AiService> _defaultOrder = <AiService>[
     AiService.claude,
     AiService.openai,
@@ -91,11 +115,15 @@ final class RemoteAgent {
   Future<RemoteOutcome<AiUnderstanding>> understand(
     AiRequest request, {
     AiCancelToken? cancel,
-  }) => _run<AiUnderstanding>(
-    cancel,
-    (AiProvider provider, AiCancelToken? token) =>
-        provider.understand(request, quality: quality, cancel: token),
-  );
+  }) async {
+    final RemoteOptions o = await _options();
+    return _run<AiUnderstanding>(
+      o,
+      cancel,
+      (AiProvider provider, AiCancelToken? token) =>
+          provider.understand(request, quality: o.quality, cancel: token),
+    );
+  }
 
   /// Reads a food or receipt photo. The bytes are scaled and stripped first.
   Future<RemoteOutcome<PhotoReading>> readPhoto(
@@ -105,6 +133,8 @@ final class RemoteAgent {
     String currency = 'Rs',
     AiCancelToken? cancel,
   }) async {
+    final RemoteOptions o = await _options();
+    if (o.builtIn) return _noKey<PhotoReading>();
     final PreparedPhoto photo;
     try {
       // Decoding and scaling a large photo is slow; keep it off the UI
@@ -117,11 +147,12 @@ final class RemoteAgent {
       );
     }
     return _run<PhotoReading>(
+      o,
       cancel,
       (AiProvider provider, AiCancelToken? token) => provider.readPhoto(
         photo,
         kind,
-        quality: quality,
+        quality: o.quality,
         today: today,
         currency: currency,
         cancel: token,
@@ -129,11 +160,13 @@ final class RemoteAgent {
     );
   }
 
-  /// Saved services in the order they are tried.
-  Future<List<AiService>> order() async {
+  /// Saved services in the order they are tried. Empty for "Built in".
+  Future<List<AiService>> order([RemoteOptions? options]) async {
+    final RemoteOptions o = options ?? await _options();
+    if (o.builtIn) return const <AiService>[];
     final Set<AiService> saved = await vault.saved();
     final List<AiService> out = <AiService>[];
-    final AiService? first = preferred;
+    final AiService? first = o.preferred;
     if (first != null && saved.contains(first)) {
       out.add(first);
     }
@@ -145,19 +178,22 @@ final class RemoteAgent {
     return out;
   }
 
+  RemoteUnavailable<T> _noKey<T>() => RemoteUnavailable<T>(
+    RemoteUnavailableReason.noKey,
+    AiError(AiErrorKind.notConfigured).userMessage,
+  );
+
   Future<RemoteOutcome<T>> _run<T>(
+    RemoteOptions o,
     AiCancelToken? cancel,
     Future<T> Function(AiProvider provider, AiCancelToken? token) call,
   ) async {
     if (cancel?.isCancelled ?? false) {
       return RemoteCancelled<T>();
     }
-    final List<AiService> services = await order();
+    final List<AiService> services = await order(o);
     if (services.isEmpty) {
-      return RemoteUnavailable<T>(
-        RemoteUnavailableReason.noKey,
-        AiError(AiErrorKind.notConfigured).userMessage,
-      );
+      return _noKey<T>();
     }
 
     AiError? last;
@@ -184,17 +220,14 @@ final class RemoteAgent {
         }
         last = e;
         lastService = service;
-        if (!(keyFallback && e.fallbackable)) {
+        if (!(o.keyFallback && e.fallbackable)) {
           break;
         }
       }
     }
 
     if (last == null) {
-      return RemoteUnavailable<T>(
-        RemoteUnavailableReason.noKey,
-        AiError(AiErrorKind.notConfigured).userMessage,
-      );
+      return _noKey<T>();
     }
     final RemoteUnavailableReason reason = switch (last.kind) {
       AiErrorKind.offline => RemoteUnavailableReason.offline,

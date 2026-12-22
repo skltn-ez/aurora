@@ -3,6 +3,8 @@
 /// providers from this object, so screens never construct services.
 library;
 
+import 'dart:async';
+
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/assistant/assistant.dart';
@@ -17,6 +19,7 @@ import 'package:aurora/shell/ports/reminders_port.dart';
 import 'package:aurora/shell/ports/updates_port.dart';
 import 'package:aurora/shell/ports/voice_switch.dart';
 import 'package:aurora/shell/services.dart';
+import 'package:aurora/ui/settings/keys_pane.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
@@ -35,7 +38,10 @@ final class ShellEnv {
     required this.calendars,
     required this.reminders,
     required this.data,
-  });
+    StreamController<void>? zoneChanges,
+    this.clients = const <http.Client>[],
+    this.switchingVoice,
+  }) : _zoneChanges = zoneChanges ?? StreamController<void>.broadcast();
 
   final AuroraDatabase db;
   final AppClock clock;
@@ -48,6 +54,34 @@ final class ShellEnv {
   final RemindersPort reminders;
   final DataPort data;
 
+  final StreamController<void> _zoneChanges;
+  final List<http.Client> clients;
+  final SwitchingVoice? switchingVoice;
+  bool _disposed = false;
+
+  /// True once [dispose] has run.
+  bool get isDisposed => _disposed;
+
+  /// Fires once when the device's time zone changes. The app then builds a
+  /// new environment with the new zone and closes this one.
+  Stream<void> get zoneChanges => _zoneChanges.stream;
+
+  /// Stops the background work and closes the database, the HTTP clients and
+  /// the voice client. Safe to call twice. Nothing writes after this.
+  Future<void> dispose() async {
+    if (_disposed) return;
+    _disposed = true;
+    await services.dispose();
+    final Assistant engine = assistant;
+    if (engine is AssistantEngine) await engine.dispose();
+    switchingVoice?.dispose();
+    for (final http.Client client in clients) {
+      client.close();
+    }
+    await _zoneChanges.close();
+    await db.close();
+  }
+
   /// The real wiring: keys in secure storage, the phone's voice, the
   /// assistant engine over the repositories, and the device's time zone.
   static Future<ShellEnv> create({
@@ -57,27 +91,28 @@ final class ShellEnv {
   }) async {
     final SettingsRepository settings = SettingsRepository(db, clock);
     final AuroraUpdatesPort updates = AuroraUpdatesPort();
+    final StreamController<void> zoneChanges =
+        StreamController<void>.broadcast();
     final AuroraServices services = AuroraServices(
       db: db,
       ctx: clock,
       updates: updates,
       deviceZone: deviceZone,
+      onZoneChanged: () {
+        if (!zoneChanges.isClosed) zoneChanges.add(null);
+      },
     );
+    final http.Client aiClient = http.Client();
+    final AiTransport aiTransport = AiTransport(client: aiClient);
     final KeyVault vault = KeyVault(
       store: FlutterSecretStore(),
-      transport: AiTransport(client: http.Client()),
+      transport: aiTransport,
     );
     final AuroraKeyStore keys = AuroraKeyStore(vault);
     final RemoteAgent remote = RemoteAgent(
       vault: vault,
-      transport: AiTransport(client: http.Client()),
-      quality: answerQualityFromSetting(
-        await settings.getString(SettingKeys.answerQuality),
-      ),
-      keyFallback: await settings.getBool(
-        SettingKeys.keyFallback,
-        fallback: true,
-      ),
+      transport: aiTransport,
+      options: () => remoteOptionsFrom(settings),
     );
     final AssistantEngine assistant = AssistantEngine(
       db: db,
@@ -114,8 +149,33 @@ final class ShellEnv {
       ),
       reminders: AuroraRemindersPort(),
       data: AuroraDataPort(db: db, ctx: clock, keys: keys),
+      zoneChanges: zoneChanges,
+      clients: <http.Client>[aiClient],
+      switchingVoice: voice,
     );
   }
+}
+
+/// Reads the agent settings as they are now. "Built in" (or no choice) means
+/// no service is called at all.
+Future<RemoteOptions> remoteOptionsFrom(SettingsRepository settings) async {
+  final String agent =
+      await settings.getString(kPreferredAgentSetting) ?? 'builtin';
+  AiService? service;
+  for (final AiService s in AiService.values) {
+    if (s.name == agent) service = s;
+  }
+  return RemoteOptions(
+    quality: answerQualityFromSetting(
+      await settings.getString(SettingKeys.answerQuality),
+    ),
+    keyFallback: await settings.getBool(
+      SettingKeys.keyFallback,
+      fallback: true,
+    ),
+    preferred: service,
+    builtIn: service == null,
+  );
 }
 
 /// The wired [ShellEnv]. Overridden at the root of the app.

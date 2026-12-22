@@ -55,15 +55,18 @@ void main() {
     expect(await port.keys.test('deepgram'), isTrue);
   });
 
-  test('a refused voice key is not kept and its text does not echo it', () async {
-    final port = _port(status: 401);
+  test(
+    'a refused voice key is not kept and its text does not echo it',
+    () async {
+      final port = _port(status: 401);
 
-    final KeySaveResult result = await port.keys.save('eleven', _voiceKey);
+      final KeySaveResult result = await port.keys.save('eleven', _voiceKey);
 
-    expect(result, isA<KeyRejected>());
-    expect((result as KeyRejected).message, isNot(contains(_voiceKey)));
-    expect(port.secrets.data, isEmpty);
-  });
+      expect(result, isA<KeyRejected>());
+      expect((result as KeyRejected).message, isNot(contains(_voiceKey)));
+      expect(port.secrets.data, isEmpty);
+    },
+  );
 
   test('a saved voice key never becomes an AI agent choice', () async {
     final port = _port();

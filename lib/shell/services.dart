@@ -39,6 +39,7 @@ final class AuroraServices {
     this.permissions = const ReminderPermissions(),
     this.createUpdates,
     DeviceZone? deviceZone,
+    this.onZoneChanged,
     this.calendarEvery = const Duration(minutes: 5),
   }) : reminders = reminders ?? ReminderSync(db: db, ctx: ctx),
        calendar =
@@ -67,6 +68,11 @@ final class AuroraServices {
 
   /// Minimum gap between calendar syncs on resume.
   final Duration calendarEvery;
+
+  /// Called when the device's time zone changes. The shell then builds a new
+  /// environment with the new zone; that environment replans reminders once
+  /// when it starts. Without it, reminders are replanned here.
+  final void Function()? onZoneChanged;
 
   final CheckInScheduler _scheduler;
   final ReminderPermissions permissions;
@@ -110,6 +116,11 @@ final class AuroraServices {
     await _guard('calendar', () => syncCalendar(force: true));
     await _guard('check-ins', _startCheckIns);
     await _guard('updates', _attachUpdates);
+    // A cold start does what a resume does, so nothing waits for the next
+    // return to the app.
+    await _guard('steps', syncStepsIfHabit);
+    await _guard('updates', _dailyUpdateCheck);
+    await _guard('app open', () => recordAppOpen(db, ctx));
   }
 
   /// Runs on every return to the app.
@@ -194,7 +205,13 @@ final class AuroraServices {
     if (previous == zone) return;
     await _settings.setString(ShellKeys.reminderZone, zone);
     await _settings.setString(SettingKeys.timeZone, zone);
-    if (previous != null) await syncReminders();
+    if (previous == null) return;
+    final void Function()? changed = onZoneChanged;
+    if (changed != null) {
+      changed();
+    } else {
+      await syncReminders();
+    }
   }
 
   Future<void> _startCheckIns() async {

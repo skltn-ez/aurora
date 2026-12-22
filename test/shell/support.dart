@@ -2,6 +2,7 @@
 /// clock, and every port replaced by a fake that records what it was asked.
 library;
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:aurora/agent/checkins/checkin_scheduler.dart';
@@ -229,8 +230,10 @@ ShellEnv buildShellEnv(
   FakePermissions? permissions,
   void Function(String where, Object error)? onError,
   Duration calendarEvery = const Duration(minutes: 5),
+  DeviceZone? deviceZone,
 }) {
   final AppClock clock = data.ctx;
+  final StreamController<void> zoneChanges = StreamController<void>.broadcast();
   final FakeGateway alarms = gateway ?? FakeGateway();
   final AuroraUpdatesPort port = updates ?? AuroraUpdatesPort();
   final FakePermissions perms = permissions ?? FakePermissions();
@@ -259,11 +262,13 @@ ShellEnv buildShellEnv(
     scheduler: CheckInScheduler(host: FakeJobHost()),
     permissions: perms,
     createUpdates: () async => throw StateError('no update check in tests'),
-    deviceZone: () async => 'UTC',
+    deviceZone: deviceZone ?? () async => 'UTC',
     calendarEvery: calendarEvery,
+    onZoneChanged: () => zoneChanges.add(null),
   );
   final MemoryKeys store = keys ?? MemoryKeys();
   return ShellEnv(
+    zoneChanges: zoneChanges,
     db: data.db,
     clock: clock,
     services: services,

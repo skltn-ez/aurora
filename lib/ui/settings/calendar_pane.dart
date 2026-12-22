@@ -1,5 +1,7 @@
-/// Settings > Calendar: connect/disconnect accounts, the sync pickers that
-/// appear once something is connected, and Sync now.
+/// Settings > Calendar: connect/disconnect accounts, the calendars each
+/// connected account has (with a switch each), where new events go, and Sync
+/// now. Everything shown comes from [calendarPaneProvider], which only says
+/// "connected" when the phone agrees.
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,26 +37,41 @@ class CalendarPane extends ConsumerWidget {
         'and ${names.last}';
   }
 
+  /// "9:20 am" for a time today, otherwise the usual "yesterday, 9:00 pm".
+  static String lastGoodText(DateTime t, DateTime now) {
+    final DateTime local = t.toLocal();
+    final DateTime n = now.toLocal();
+    final bool today =
+        local.year == n.year && local.month == n.month && local.day == n.day;
+    if (today) {
+      return settingsClock(local.hour * 60 + local.minute);
+    }
+    return agoLabel(t, now);
+  }
+
+  /// The "Last synced" sub line: a failed sync says so, with the last good one.
+  static String syncSub(CalendarPaneState s, DateTime now) {
+    if (s.syncFailed) {
+      final DateTime? good = s.lastGoodSync;
+      return good == null
+          ? "Sync failed. No sync has worked yet."
+          : 'Sync failed. Last good sync ${lastGoodText(good, now)}.';
+    }
+    return s.lastGoodSync == null ? 'Never' : agoLabel(s.lastGoodSync, now);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final CalendarsPort port = ref.watch(calendarsPortProvider);
-    final List<String> connected =
-        ref.watch(calendarConnectedProvider).value ?? const <String>[];
-    final DateTime? lastSync = ref.watch(calendarLastSyncProvider).value;
+    final CalendarPaneState s =
+        ref.watch(calendarPaneProvider).value ?? CalendarPaneState.empty;
     final AppClock clock = ref.watch(appClockProvider);
-    final bool wayBoth =
-        v.stringOf(SettingKeys.calendarSyncWay, fallback: 'both') == 'both';
-    final bool inStep =
-        connected.length > 1 &&
-        wayBoth &&
-        v.boolOf(SettingKeys.calendarSyncBetween);
-    final String homeSetting = v.stringOf(
-      SettingKeys.calendarHome,
-      fallback: '',
-    );
-    final String home = connected.contains(homeSetting)
-        ? homeSetting
-        : (connected.isEmpty ? '' : connected.first);
+    final bool wayBoth = s.way == 'both';
+    final List<String> connected = s.connected;
+    final List<CalendarChoice> writable = <CalendarChoice>[
+      for (final CalendarChoice c in s.calendars)
+        if (c.writable && s.selected.contains(c.id)) c,
+    ];
 
     final List<Widget> rows = <Widget>[
       for (final CalendarProviderInfo p in port.providers)
@@ -73,15 +90,17 @@ class CalendarPane extends ConsumerWidget {
                   context,
                   provider: p,
                   port: port,
-                  way: v.stringOf(
-                    SettingKeys.calendarSyncWay,
-                    fallback: 'both',
-                  ),
-                  onWayChanged: (String way) =>
-                      v.setString(SettingKeys.calendarSyncWay, way),
+                  way: s.way,
                 ),
               ),
       if (connected.isNotEmpty) ...<Widget>[
+        for (final CalendarChoice c in s.calendars)
+          SettingsSwitchRow(
+            label: c.name,
+            sub: c.visible ? c.account : '${c.account} · hidden on the phone',
+            value: s.selected.contains(c.id),
+            onChanged: (bool on) => port.setCalendarOn(c.id, on),
+          ),
         SettingsPickRow<String>(
           label: 'Sync',
           options: const <AuroraSegmentedOption<String>>[
@@ -91,9 +110,8 @@ class CalendarPane extends ConsumerWidget {
               label: 'Only show my events',
             ),
           ],
-          selected: v.stringOf(SettingKeys.calendarSyncWay, fallback: 'both'),
-          onSelected: (String way) =>
-              v.setString(SettingKeys.calendarSyncWay, way),
+          selected: s.way,
+          onSelected: (String way) => port.setWay(way),
         ),
         if (connected.length > 1 && wayBoth)
           SettingsSwitchRow(
@@ -104,19 +122,15 @@ class CalendarPane extends ConsumerWidget {
             onChanged: (bool x) =>
                 v.setBool(SettingKeys.calendarSyncBetween, x),
           ),
-        if (connected.length > 1 && wayBoth && !inStep)
+        if (wayBoth && writable.isNotEmpty)
           SettingsPickRow<String>(
-            label: 'Put my tasks in',
+            label: 'New events go to',
             options: <AuroraSegmentedOption<String>>[
-              for (final String id in connected)
-                AuroraSegmentedOption<String>(
-                  value: id,
-                  label: port.providers.firstWhere((p) => p.id == id).name,
-                ),
+              for (final CalendarChoice c in writable)
+                AuroraSegmentedOption<String>(value: c.id, label: c.name),
             ],
-            selected: home,
-            onSelected: (String id) =>
-                v.setString(SettingKeys.calendarHome, id),
+            selected: s.home ?? '',
+            onSelected: (String id) => port.setHome(id),
           ),
         SettingsSwitchRow(
           label: "Show what's next on Today",
@@ -125,7 +139,7 @@ class CalendarPane extends ConsumerWidget {
         ),
         SettingsActionRow(
           label: 'Last synced',
-          sub: lastSync == null ? 'Never' : agoLabel(lastSync, clock.now()),
+          sub: syncSub(s, clock.now()),
           cta: 'Sync now',
           onTap: () async {
             final bool ok = await port.syncNow();
@@ -165,7 +179,7 @@ class CalendarPane extends ConsumerWidget {
     showSettingsToast(
       messenger,
       ok
-          ? '${p.name} disconnected'
+          ? '${p.name} disconnected. Events stay in your calendars.'
           : port.isAvailable
           ? "Couldn't disconnect ${p.name}. Try again."
           : "Calendar connections aren't available yet.",

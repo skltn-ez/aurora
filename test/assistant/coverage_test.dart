@@ -63,7 +63,7 @@ void main() {
       DateTime.monday,
       DateTime.wednesday,
     });
-    expect(rows.every((Task t) => t.title == 'water plants'), isTrue);
+    expect(rows.every((Task t) => t.title == 'Water plants'), isTrue);
   });
 
   test('a service "remember" asks first and saves only after Add it', () async {

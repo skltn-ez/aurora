@@ -397,3 +397,15 @@ final class PatternAction extends AssistantAction {
     'text': text,
   };
 }
+
+/// The longest "remind me before" the assistant accepts: 30 days.
+const int maxLeadMinutes = 30 * 1440;
+
+/// [text] with its first letter as a capital. Words with their own capitals,
+/// such as "iPhone", stay as typed.
+String sentenceCase(String text) {
+  if (text.isEmpty) return text;
+  final first = text.split(' ').first;
+  if (first != first.toLowerCase()) return text;
+  return text[0].toUpperCase() + text.substring(1);
+}

@@ -46,7 +46,7 @@ void main() {
     // Setup the sentences need: a habit to log and a fact to forget.
     await env.habits.createHabit(name: 'Stretch', kind: 'check');
     await env.tasks.createTask(
-      title: 'call mum',
+      title: 'Call mum',
       day: '2025-12-22',
       timeMinutes: 1080,
     );
@@ -56,7 +56,7 @@ void main() {
       (
         'remind me to call sam at 3 pm tomorrow',
         (f) {
-          _card(f, CardKind.task, CardState.added, title: 'call sam');
+          _card(f, CardKind.task, CardState.added, title: 'Call sam');
         },
       ),
       (

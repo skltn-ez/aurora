@@ -2,10 +2,13 @@
 /// database, logs, exports or error text.
 library;
 
+import 'dart:async';
+
 import 'package:aurora/agent/remote/src/ai_common.dart';
 import 'package:aurora/agent/remote/src/providers.dart';
 import 'package:aurora/agent/remote/src/transport.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
 
 /// The storage the vault needs. Tests use an in-memory copy.
 abstract interface class SecretStore {
@@ -110,5 +113,88 @@ final class KeyVault {
       throw const AiError(AiErrorKind.invalidKey);
     }
     return key;
+  }
+}
+
+/// Voice services whose keys the app keeps. They are never AI agents: their
+/// keys live under their own storage names and are never read by the agent.
+enum VoiceKeyProvider {
+  eleven,
+  deepgram;
+
+  /// The probe for this service: a read-only, free account call. Sent with
+  /// the key in a header only.
+  Uri get probeUri => switch (this) {
+    eleven => Uri.https('api.elevenlabs.io', '/v1/user'),
+    deepgram => Uri.https('api.deepgram.com', '/v1/projects'),
+  };
+
+  /// The header that carries the key for [probeUri].
+  String headerFor(String key) => switch (this) {
+    eleven => 'xi-api-key',
+    deepgram => 'Authorization',
+  };
+
+  String valueFor(String key) => switch (this) {
+    eleven => key,
+    deepgram => 'Token $key',
+  };
+
+  static VoiceKeyProvider? byId(String id) => switch (id) {
+    'eleven' => VoiceKeyProvider.eleven,
+    'deepgram' => VoiceKeyProvider.deepgram,
+    _ => null,
+  };
+}
+
+/// Voice keys, kept in the same secure storage and checked the same way.
+extension VoiceKeys on KeyVault {
+  static String storageKeyFor(VoiceKeyProvider p) =>
+      'aurora.voice.key.${p.name}';
+
+  Future<String?> readVoice(VoiceKeyProvider p) => store.read(storageKeyFor(p));
+
+  Future<String?> voiceLast4(VoiceKeyProvider p) async {
+    final String? key = await readVoice(p);
+    if (key == null || key.length < 8) return null;
+    return key.substring(key.length - 4);
+  }
+
+  /// Tests a voice key with its probe. Throws [AiError]; never echoes the key.
+  Future<void> testVoice(VoiceKeyProvider p, String rawKey) async {
+    final String key = _normalise(rawKey);
+    await _probe(p, key);
+  }
+
+  /// Saves a voice key only when its probe passes.
+  Future<void> testAndSaveVoice(VoiceKeyProvider p, String rawKey) async {
+    final String key = _normalise(rawKey);
+    await _probe(p, key);
+    await store.write(storageKeyFor(p), key);
+  }
+
+  Future<void> deleteVoice(VoiceKeyProvider p) =>
+      store.delete(storageKeyFor(p));
+
+  Future<void> _probe(VoiceKeyProvider p, String key) async {
+    final http.Response response;
+    try {
+      response = await transport.client
+          .get(
+            p.probeUri,
+            headers: <String, String>{p.headerFor(key): p.valueFor(key)},
+          )
+          .timeout(transport.timeout);
+    } on TimeoutException {
+      throw const AiError(AiErrorKind.timeout);
+    } catch (_) {
+      throw const AiError(AiErrorKind.offline);
+    }
+    final int status = response.statusCode;
+    if (status == 200) return;
+    if (status == 401 || status == 403) throw const AiError(AiErrorKind.badKey);
+    if (status == 429) throw const AiError(AiErrorKind.rateLimited);
+    if (status >= 500) throw const AiError(AiErrorKind.server);
+    throw const AiError(AiErrorKind.badResponse);
   }
 }

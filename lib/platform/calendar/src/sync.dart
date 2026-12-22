@@ -30,6 +30,7 @@ part 'sync_run.dart';
 part 'sync_writes.dart';
 part 'sync_copies.dart';
 part 'sync_tasks.dart';
+part 'sync_forget.dart';
 
 /// Settings key (JSON list of calendar ids) for the chosen calendars.
 /// Missing or empty means nothing is chosen: Aurora only reads then, and
@@ -201,7 +202,8 @@ class CalendarSync {
   Future<List<NativeCalendar>> selectedCalendars() async {
     final all = await native.listCalendars();
     final ids = await _selectionIds();
-    if (ids == null) return all;
+    // Nothing chosen reads the visible calendars only, never the hidden ones.
+    if (ids == null) return all.where((c) => c.visible).toList();
     final wanted = ids.toSet();
     return all.where((c) => wanted.contains(c.id)).toList();
   }

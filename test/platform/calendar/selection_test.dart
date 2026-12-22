@@ -67,6 +67,42 @@ void main() {
     },
   );
 
+  test('with nothing chosen, hidden calendars are not read either', () async {
+    native.calendars
+      ..clear()
+      ..addAll([
+        native.cal('1'),
+        NativeCalendar(
+          id: '3',
+          accountName: 'test',
+          accountType: 'test',
+          displayName: 'Hidden',
+          color: null,
+          writable: true,
+          primary: false,
+          visible: false,
+        ),
+      ]);
+    native.addEvent(
+      calendarId: '1',
+      title: 'Shown',
+      startMs: utcMs(2025, 12, 23, 10),
+      endMs: utcMs(2025, 12, 23, 11),
+      timeZone: 'Europe/London',
+    );
+    native.addEvent(
+      calendarId: '3',
+      title: 'Hidden one',
+      startMs: utcMs(2025, 12, 23, 12),
+      endMs: utcMs(2025, 12, 23, 13),
+      timeZone: 'Europe/London',
+    );
+
+    await sync.sync();
+
+    expect((await allEvents(env)).map((e) => e.title), ['Shown']);
+  });
+
   test('with a chosen home, the mirror goes there', () async {
     await env.settings.setString(calendarSelectionKey, '["1","2"]');
     await env.settings.setString(SettingKeys.calendarHome, '2');

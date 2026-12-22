@@ -58,6 +58,7 @@ class _AuroraBootState extends State<AuroraBoot> {
   ShellEnv? _env;
   bool _failed = false;
   bool _opening = false;
+  StreamSubscription<void>? _zoneSub;
 
   @override
   void initState() {
@@ -66,18 +67,73 @@ class _AuroraBootState extends State<AuroraBoot> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _open());
   }
 
+  @override
+  void dispose() {
+    unawaited(_zoneSub?.cancel());
+    unawaited(_env?.dispose());
+    super.dispose();
+  }
+
   Future<void> _open() async {
     if (_opening) return;
     _opening = true;
     setState(() => _failed = false);
     try {
       final ShellEnv env = await widget.opener();
-      if (!mounted) return;
+      if (!mounted) {
+        await env.dispose();
+        return;
+      }
       setState(() => _env = env);
+      _listenForZone(env);
       enableEdgeToEdge();
     } catch (_) {
       if (!mounted) return;
       setState(() => _failed = true);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  void _listenForZone(ShellEnv env) {
+    unawaited(_zoneSub?.cancel());
+    _zoneSub = env.zoneChanges.listen((_) => unawaited(_rebuild()));
+  }
+
+  /// The time zone changed: open a new environment with the new zone, show a
+  /// blank frame so nothing reads the old database, close the old one, then
+  /// show the new one. The new environment starts its work (reminders are
+  /// planned once) when its screens mount.
+  Future<void> _rebuild() async {
+    final ShellEnv? old = _env;
+    if (old == null || _opening) return;
+    _opening = true;
+    try {
+      final ShellEnv next = await widget.opener();
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      await _zoneSub?.cancel();
+      _zoneSub = null;
+      setState(() => _env = null);
+      await WidgetsBinding.instance.endOfFrame;
+      try {
+        await old.dispose();
+      } catch (_) {
+        // The old environment is closed as far as it can be; the new one
+        // must still come up.
+      }
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      setState(() => _env = next);
+      _listenForZone(next);
+    } catch (_) {
+      // Opening the new environment failed: the old one keeps running.
+      if (mounted && _env == null) setState(() => _env = old);
+      _listenForZone(old);
     } finally {
       _opening = false;
     }

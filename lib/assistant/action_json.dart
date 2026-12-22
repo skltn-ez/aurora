@@ -15,7 +15,7 @@ AssistantAction? actionFromJson(Object? raw) {
         title: _str(m, 'title', 200),
         day: _day(m, 'day'),
         timeMinutes: _intOrNull(m, 'time', 0, 1439),
-        leadMinutes: _int(m, 'lead', 0, 1440),
+        leadMinutes: _int(m, 'lead', 0, maxLeadMinutes),
         repeat: _choice(m, 'repeat', const ['', 'day', 'weekday', 'week']),
       ),
       'addHabit' => AddHabitAction(
@@ -42,7 +42,7 @@ AssistantAction? actionFromJson(Object? raw) {
         newTitle: _strOrNull(m, 'newTitle', 200),
         day: m['day'] == null ? null : _day(m, 'day'),
         timeMinutes: _intOrNull(m, 'time', 0, 1439),
-        leadMinutes: _intOrNull(m, 'lead', 0, 1440),
+        leadMinutes: _intOrNull(m, 'lead', 0, maxLeadMinutes),
       ),
       'delete' => DeleteTaskAction(
         taskId: _str(m, 'id', 80),

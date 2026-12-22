@@ -42,6 +42,7 @@ class ShellScreen extends ConsumerWidget {
               bottom: 0,
               child: SafeArea(
                 top: false,
+                minimum: const EdgeInsets.only(bottom: 12),
                 child: AuroraDock(
                   selectedIndex: tab,
                   onTabSelected: actions.selectTab,
@@ -66,18 +67,13 @@ class ShellTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: <Widget>[
-        for (int i = 0; i < pages.length; i++)
-          Offstage(
-            offstage: i != index,
-            child: TickerMode(
-              enabled: i == index,
-              child: KeyedSubtree(key: ValueKey<int>(i), child: pages[i]),
-            ),
-          ),
-      ],
+    // The same slide as the other switchers, from the tapped side, with every
+    // page kept alive.
+    return AuroraPageSwitcher(
+      index: index,
+      keepAlive: true,
+      itemCount: pages.length,
+      itemBuilder: (BuildContext context, int i) => pages[i],
     );
   }
 }

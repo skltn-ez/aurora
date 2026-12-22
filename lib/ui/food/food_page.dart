@@ -101,7 +101,12 @@ class FoodPage extends ConsumerWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 56, 16, 112),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        MediaQuery.paddingOf(context).top + 12,
+        16,
+        112 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: <Widget>[
         for (int i = 0; i < children.length; i++) ...<Widget>[
           if (i > 0) const SizedBox(height: 14),

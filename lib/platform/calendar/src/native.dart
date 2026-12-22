@@ -17,6 +17,7 @@ class NativeCalendar {
     required this.color,
     required this.writable,
     required this.primary,
+    this.visible = true,
   });
 
   /// `Calendars._id`, the stable key used everywhere else.
@@ -31,6 +32,10 @@ class NativeCalendar {
   /// True when this app may create/update/delete events in it.
   final bool writable;
   final bool primary;
+
+  /// The phone shows this calendar. Hidden ones are listed with their switch
+  /// off.
+  final bool visible;
 }
 
 /// One occurrence of an event inside the queried window. Recurring events
@@ -201,7 +206,8 @@ abstract interface class CalendarNative {
   /// 'granted' or 'denied' for read+write calendar permission.
   Future<String> permissionState();
 
-  /// Every visible calendar on the phone, whatever account it belongs to.
+  /// Every calendar on the phone, whatever account it belongs to (hidden ones
+  /// included, with visible false).
   Future<List<NativeCalendar>> listCalendars();
 
   /// Event instances overlapping [fromMs]..[toMs] (UTC millis) in the
@@ -289,6 +295,7 @@ class MethodChannelCalendarNative implements CalendarNative {
           color: m['color'] as int?,
           writable: m['writable'] == true,
           primary: m['primary'] == true,
+          visible: m['visible'] != false,
         ),
     ];
   }

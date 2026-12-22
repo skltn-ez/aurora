@@ -52,6 +52,6 @@ extension _FollowUps on AssistantEngine {
 
   String _titleFrom(LocalAgentResult r, String text) {
     final title = r is AddTask ? r.title : text.trim();
-    return title.length > 200 ? title.substring(0, 200) : title;
+    return sentenceCase(title.length > 200 ? title.substring(0, 200) : title);
   }
 }

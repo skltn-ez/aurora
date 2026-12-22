@@ -297,9 +297,101 @@ const List<CalendarProviderInfo> calendarProviderCatalog =
       ),
     ];
 
+/// Whether Aurora may read the phone's calendars.
+enum CalendarAccess { granted, denied }
+
+/// The answer to the calendar prompt.
+enum CalendarAccessResult { granted, refused }
+
+/// One calendar on the phone, of an account the user can connect.
+class CalendarChoice {
+  const CalendarChoice({
+    required this.id,
+    required this.providerId,
+    required this.name,
+    required this.account,
+    required this.writable,
+    required this.primary,
+    required this.visible,
+  });
+
+  /// The provider's calendar id, the key the sync settings use.
+  final String id;
+
+  /// 'google', 'outlook' or 'phone'.
+  final String providerId;
+
+  /// The calendar's own name, e.g. 'Work'.
+  final String name;
+
+  /// The account it belongs to, e.g. 'me@example.com'.
+  final String account;
+
+  /// Whether Aurora may create events in it.
+  final bool writable;
+
+  /// The account's main calendar.
+  final bool primary;
+
+  /// Whether the phone shows it. Hidden ones are listed with their switch
+  /// off.
+  final bool visible;
+}
+
+/// The Calendar pane's state, read fresh from settings and the phone.
+class CalendarPaneState {
+  const CalendarPaneState({
+    required this.access,
+    required this.connected,
+    required this.calendars,
+    required this.selected,
+    required this.home,
+    required this.way,
+    required this.lastGoodSync,
+    required this.syncFailed,
+  });
+
+  /// Nothing connected, nothing chosen, and no access.
+  static const CalendarPaneState empty = CalendarPaneState(
+    access: CalendarAccess.denied,
+    connected: <String>[],
+    calendars: <CalendarChoice>[],
+    selected: <String>{},
+    home: null,
+    way: 'both',
+    lastGoodSync: null,
+    syncFailed: false,
+  );
+
+  final CalendarAccess access;
+
+  /// Connected provider ids. Only providers that are stored as connected,
+  /// with access granted and an account still on the phone.
+  final List<String> connected;
+
+  /// The calendars of the connected providers, in display order.
+  final List<CalendarChoice> calendars;
+
+  /// The chosen calendar ids.
+  final Set<String> selected;
+
+  /// The calendar new events go to, or null when there is none (read only,
+  /// or no writable chosen calendar).
+  final String? home;
+
+  /// `calendarSyncWay`: 'both' or 'read'.
+  final String way;
+
+  /// When the last sync that finished without error ran.
+  final DateTime? lastGoodSync;
+
+  /// True when the latest sync failed.
+  final bool syncFailed;
+}
+
 /// Calendar accounts and sync, as the Calendar pane and connect sheet need
-/// them. Connected provider ids stream in; [way] is the `calendarSyncWay`
-/// setting ('both' or 'read').
+/// them. Connection, the chosen calendars and the home calendar all go to the
+/// same settings keys the sync reads.
 abstract class CalendarsPort {
   /// False until calendar sync is wired in.
   bool get isAvailable;
@@ -307,20 +399,51 @@ abstract class CalendarsPort {
   /// The connectable providers, in display order.
   List<CalendarProviderInfo> get providers;
 
+  /// The pane's state, re-read when settings change.
+  Stream<CalendarPaneState> watchPane();
+
   /// Ids of the connected providers.
   Stream<List<String>> watchConnected();
 
-  /// When the last sync finished, for "Last synced …".
+  /// When the last sync finished without error, for "Last synced …".
   Stream<DateTime?> watchLastSync();
 
-  /// Run the connect flow for [providerId]. Returns false when it did not
-  /// connect (cancelled, refused or unavailable).
-  Future<bool> connect(String providerId, {required String way});
+  /// Asks the phone for calendar access.
+  Future<CalendarAccessResult> requestAccess();
 
-  /// Disconnect [providerId]. Events already synced stay in Aurora.
+  /// Opens the app's permission page, where a refused access can be turned on.
+  Future<void> openSettings();
+
+  /// The calendars on the phone that belong to [providerId]'s accounts.
+  /// Empty when the phone has no such account.
+  Future<List<CalendarChoice>> accountsOf(String providerId);
+
+  /// Connects [providerId] with the calendars in [selected] (only the ones of
+  /// its accounts count). Returns false, connecting nothing, when there is no
+  /// such account or access is missing. [home] is the calendar for new events
+  /// when [way] is 'both'.
+  Future<bool> connect(
+    String providerId, {
+    required String way,
+    required Set<String> selected,
+    String? home,
+  });
+
+  /// Disconnects [providerId] and forgets all its calendars in Aurora. Events
+  /// stay on the phone and the user's tasks stay.
   Future<bool> disconnect(String providerId);
 
-  /// Sync connected calendars now.
+  /// Chooses or unchooses one calendar. Unchoosing forgets its events in
+  /// Aurora (never on the phone).
+  Future<void> setCalendarOn(String calendarId, bool on);
+
+  /// Makes [calendarId] the calendar new events go to.
+  Future<void> setHome(String calendarId);
+
+  /// Sets `calendarSyncWay`. 'both' makes sure a home calendar is chosen.
+  Future<void> setWay(String way);
+
+  /// Sync connected calendars now. A failed sync is recorded for the pane.
   Future<bool> syncNow();
 }
 
@@ -336,6 +459,10 @@ class UnavailableCalendarsPort implements CalendarsPort {
   List<CalendarProviderInfo> get providers => calendarProviderCatalog;
 
   @override
+  Stream<CalendarPaneState> watchPane() =>
+      Stream<CalendarPaneState>.value(CalendarPaneState.empty);
+
+  @override
   Stream<List<String>> watchConnected() =>
       Stream<List<String>>.value(const <String>[]);
 
@@ -343,10 +470,35 @@ class UnavailableCalendarsPort implements CalendarsPort {
   Stream<DateTime?> watchLastSync() => Stream<DateTime?>.value(null);
 
   @override
-  Future<bool> connect(String providerId, {required String way}) async => false;
+  Future<CalendarAccessResult> requestAccess() async =>
+      CalendarAccessResult.refused;
+
+  @override
+  Future<void> openSettings() async {}
+
+  @override
+  Future<List<CalendarChoice>> accountsOf(String providerId) async =>
+      const <CalendarChoice>[];
+
+  @override
+  Future<bool> connect(
+    String providerId, {
+    required String way,
+    required Set<String> selected,
+    String? home,
+  }) async => false;
 
   @override
   Future<bool> disconnect(String providerId) async => false;
+
+  @override
+  Future<void> setCalendarOn(String calendarId, bool on) async {}
+
+  @override
+  Future<void> setHome(String calendarId) async {}
+
+  @override
+  Future<void> setWay(String way) async {}
 
   @override
   Future<bool> syncNow() async => false;

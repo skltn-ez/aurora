@@ -205,7 +205,16 @@ class AssistantEngine implements Assistant {
     _emitThinking();
   }
 
+  /// Stops the open request and closes the streams, when the app shuts this
+  /// environment down.
+  Future<void> dispose() async {
+    await cancel();
+    await _changes.close();
+    await _thinkingChanges.close();
+  }
+
   void _emitThinking() {
+    if (_thinkingChanges.isClosed) return;
     final now = _activeTurns.isNotEmpty;
     if (now == _lastThinking) return;
     _lastThinking = now;
@@ -285,7 +294,7 @@ class AssistantEngine implements Assistant {
     switch (result) {
       case RunDone(:final handle):
         if (handle.changeIds.isNotEmpty) _handles[cardId] = handle;
-        _changes.add(null);
+        if (!_changes.isClosed) _changes.add(null);
         await _noticeSpending(action);
       case RunFailed(:final reason):
         await _store.addText(_failure(action, reason), null);
@@ -301,7 +310,7 @@ class AssistantEngine implements Assistant {
       await memory.decline(action.proposalId);
     }
     await _store.updateCard(cardId, card.withState(CardState.declined));
-    _changes.add(null);
+    if (!_changes.isClosed) _changes.add(null);
   });
 
   @override
@@ -324,7 +333,7 @@ class AssistantEngine implements Assistant {
     _pendingTitle = null;
     _pendingAt = null;
     await _store.clear();
-    _changes.add(null);
+    if (!_changes.isClosed) _changes.add(null);
   });
 
   // ------------------------------------------------------------------
@@ -354,7 +363,7 @@ class AssistantEngine implements Assistant {
       case RunDone(:final handle, :final targetId):
         final id = newId();
         if (handle.changeIds.isNotEmpty) _handles[id] = handle;
-        _changes.add(null);
+        if (!_changes.isClosed) _changes.add(null);
         return AddedHandle(id, targetId ?? '');
       case RunFailed(:final reason):
         throw StateError(reason);

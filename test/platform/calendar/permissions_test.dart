@@ -23,6 +23,11 @@ class FakePermissionSource implements CalendarPermissionSource {
     state = answer;
     return answer;
   }
+
+  int settingsOpened = 0;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
 }
 
 void main() {
