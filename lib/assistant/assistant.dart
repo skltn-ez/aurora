@@ -13,6 +13,10 @@ final assistantProvider = Provider<Assistant>(
   (ref) => throw UnimplementedError('override assistantProvider'),
 );
 
+/// What became of a send. Only a correction can be [kept] (nothing changed,
+/// the old message stays) or [stopped] (the user cancelled).
+enum SendOutcome { answered, kept, stopped }
+
 abstract interface class Assistant {
   /// The conversation, oldest first. It is stored, so it is still there after
   /// the app restarts.
@@ -27,7 +31,11 @@ abstract interface class Assistant {
   /// Send what the user typed or said. Finishes when the answer is in the
   /// chat. Never throws: a problem becomes a [TextEntry]. A second call while
   /// one is running waits for its turn.
-  Future<void> send(String text);
+  ///
+  /// [heard] marks words that came from the microphone. [replaces] is the id
+  /// of a heard message that [text] corrects: its answer and what that added
+  /// are swapped for the new ones in one step, or nothing changes at all.
+  Future<SendOutcome> send(String text, {bool heard = false, String? replaces});
 
   /// Stop waiting for the answer that is on its way. Nothing is added.
   Future<void> cancel();
@@ -84,10 +92,18 @@ final class UserEntry extends ChatEntry {
     required super.id,
     required this.text,
     this.marks = const <TextMark>[],
+    this.heard = false,
+    this.canFix = false,
   });
 
   final String text;
   final List<TextMark> marks;
+
+  /// It came from the microphone.
+  final bool heard;
+
+  /// It can still be corrected with everything its answer added.
+  final bool canFix;
 }
 
 enum MarkKind { title, time, amount }

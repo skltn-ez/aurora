@@ -62,9 +62,14 @@ class FakeAssistant implements Assistant {
   Stream<List<String>> watchHints() => _hints.stream;
 
   @override
-  Future<void> send(String text) async {
+  Future<SendOutcome> send(
+    String text, {
+    bool heard = false,
+    String? replaces,
+  }) async {
     sent.add(text);
     onSend?.call(text);
+    return SendOutcome.answered;
   }
 
   @override

@@ -270,15 +270,44 @@ List<ChatEntry> entriesFrom(
   List<ChatMessage> rows, {
   required bool Function(String id) canUndo,
 }) {
+  final canFixById = <String, bool>{};
+  String? currentUserId;
+  var currentFixable = false;
+  void finishTurn() {
+    final id = currentUserId;
+    if (id != null) canFixById[id] = currentFixable;
+  }
+
+  for (final row in rows) {
+    if (row.who == 'me') {
+      finishTurn();
+      currentUserId = row.id;
+      final payload = _decodeMap(row.payload);
+      currentFixable = payload?['heard'] == true;
+      continue;
+    }
+    if (currentUserId != null && row.who == 'card') {
+      final p = CardPayload.fromJson(_decodeMap(row.payload));
+      if (p != null && p.state == CardState.added && !canUndo(row.id)) {
+        currentFixable = false;
+      }
+    }
+  }
+  finishTurn();
+
   final out = <ChatEntry>[];
   for (final row in rows) {
-    final entry = _entryFor(row, canUndo);
+    final entry = _entryFor(row, canUndo, canFixById[row.id] ?? false);
     if (entry != null) out.add(entry);
   }
   return out;
 }
 
-ChatEntry? _entryFor(ChatMessage row, bool Function(String) canUndo) {
+ChatEntry? _entryFor(
+  ChatMessage row,
+  bool Function(String) canUndo,
+  bool canFix,
+) {
   final body = row.body ?? '';
   final payload = _decodeMap(row.payload);
   switch (row.who) {
@@ -287,6 +316,8 @@ ChatEntry? _entryFor(ChatMessage row, bool Function(String) canUndo) {
         id: row.id,
         text: body,
         marks: _marks(payload?['marks'], body.length),
+        heard: payload?['heard'] == true,
+        canFix: canFix,
       );
     case 'text' || 'aurora':
       return TextEntry(
@@ -356,9 +387,11 @@ TextAction? _textAction(Object? raw) => switch (raw) {
 };
 
 /// The JSON for a user row's marks.
-Map<String, Object?> marksPayload(List<TextMark> marks) => {
-  'v': payloadVersion,
-  'marks': [
-    for (final m in marks) {'s': m.start, 'e': m.end, 'k': m.kind.name},
-  ],
-};
+Map<String, Object?> marksPayload(List<TextMark> marks, {bool heard = false}) =>
+    {
+      'v': payloadVersion,
+      if (heard) 'heard': true,
+      'marks': [
+        for (final m in marks) {'s': m.start, 'e': m.end, 'k': m.kind.name},
+      ],
+    };

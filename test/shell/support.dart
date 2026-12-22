@@ -123,7 +123,11 @@ class QuietAssistant implements Assistant {
   Stream<List<String>> watchHints() => Stream.value(const <String>[]);
 
   @override
-  Future<void> send(String text) async {}
+  Future<SendOutcome> send(
+    String text, {
+    bool heard = false,
+    String? replaces,
+  }) async => SendOutcome.answered;
 
   @override
   Future<void> cancel() async {}

@@ -3,8 +3,16 @@ part of 'engine.dart';
 /// Applies the steps of a send inside the write lane: chat answers, cards
 /// that ask first, direct writes with their Undo data, and Undo itself.
 extension _StepRunner on AssistantEngine {
-  Future<void> _applySteps(List<Step> steps, int gen) => _writes.run(() async {
-    if (gen != _generation) return;
+  Future<void> _applySteps(List<Step> steps, int gen, {String? ownerRowId}) =>
+      _writes.run(() => _applyStepsInner(steps, gen, ownerRowId: ownerRowId));
+
+  Future<void> _applyStepsInner(
+    List<Step> steps,
+    int gen, {
+    String? ownerRowId,
+    bool replacing = false,
+  }) async {
+    if (!replacing && gen != _generation) return;
     final askOn = await settings.getBool(SettingKeys.askBeforeAdding);
     for (final step in steps) {
       switch (step) {
@@ -13,20 +21,27 @@ extension _StepRunner on AssistantEngine {
         case AskTitleStep():
           _pendingTitle = step;
           _pendingAt = ctx.now();
+          _pendingOwnerRowId = ownerRowId;
           await _store.addText('What should I remind you about?', null);
         case UndoLastStep():
           await _undoNewest();
         case ActStep(:final action, :final fromService):
-          await _doAction(action, fromService: fromService, askOn: askOn);
+          await _doAction(
+            action,
+            fromService: fromService,
+            askOn: askOn,
+            replacing: replacing,
+          );
       }
     }
     if (!_changes.isClosed) _changes.add(null);
-  });
+  }
 
   Future<void> _doAction(
     AssistantAction action, {
     required bool fromService,
     required bool askOn,
+    bool replacing = false,
   }) async {
     final asks =
         action.alwaysAsks ||
@@ -53,6 +68,8 @@ extension _StepRunner on AssistantEngine {
         }
         await _noticeSpending(action);
       case RunFailed(:final reason):
+        // The old answer must not go when the new one could not be saved.
+        if (replacing) throw const _ReplaceAborted();
         await _store.addText(_failure(action, reason), null);
     }
   }

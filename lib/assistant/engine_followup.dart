@@ -25,8 +25,15 @@ extension _FollowUps on AssistantEngine {
     final at = _pendingAt;
     _pendingTitle = null;
     _pendingAt = null;
+    _pendingOwnerRowId = null;
     if (step == null || at == null) return null;
     return ctx.now().difference(at) <= pendingLife ? step : null;
+  }
+
+  void _clearPending() {
+    _pendingTitle = null;
+    _pendingAt = null;
+    _pendingOwnerRowId = null;
   }
 
   /// True for a refused secret, also when it is one part of several.

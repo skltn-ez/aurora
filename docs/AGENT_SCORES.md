@@ -9,6 +9,7 @@ Claude reviews every piece and fills in this file from what the review found, no
 - Hard fixes, safety work and joining parts together: Haiku, so far. The others have not been tried on this yet.
 - Tidying code without changing behavior: Antigravity, gemini-4-hydrogen-medium. Quick and exact in its first task.
 - Free models through OpenCode, one equal trial task: coarena deepseek-v4-1-flash was the most exact but has a small daily limit. tokenharbour deepseek-v4.1-flash is the everyday choice: fast, no limit met so far.
+- iceman-free (OpenCode): new on 22 December. Fast, follows a precise brief well and can do several at once. Its logic needs a careful review.
 - Freepi: only through OpenCode in a separate copy of the public code. Not tried yet.
 
 Everyone's reports say "done" too early. Always run the tests again and read the code.
@@ -40,6 +41,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 21c own voice services | Haiku | logic | mostly | a key could go to a changed address, fixed in review | 8 min |
 | 22 Dec | 27 photo reading in every screen | OpenCode, tokenharbour deepseek-v4.1-flash | integration | yes | nothing in review, all tests passed at once | - |
 | 22 Dec | 28 picking the right heard word | OpenCode, tokenharbour deepseek-v4.1-flash | logic | no | word list far too broad, it changed correct sentences ("mail the doctor"); fixed in review. Its free usage ran out near the end | - |
+| 22 Dec | 32 own services in Settings, no screens | OpenCode, iceman-free | integration | mostly | one small rule fixed, and it noticed that the voice setting had two names | 7 min |
+| 22 Dec | 31 correcting a misheard message, engine | OpenCode, iceman-free | logic | no | a waiting question could be lost or used wrongly, a failed save lost the old answer, three tests set up wrong; fixed in review | 11 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

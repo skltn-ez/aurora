@@ -18,13 +18,23 @@ class ChatStore {
   final ChatRepository chat;
 
   /// A user message. Null [marks] means nothing is kept about the text (secrets).
-  Future<String> addUser(String text, List<TextMark>? marks) async {
+  Future<String> addUser(
+    String text,
+    List<TextMark>? marks, {
+    bool heard = false,
+  }) async {
     final row = await chat.addMessage(
       who: 'me',
       body: text,
-      payload: marks == null ? null : marksPayload(marks),
+      payload: marks == null ? null : marksPayload(marks, heard: heard),
     );
     return row.id;
+  }
+
+  /// Deletes chat rows by id.
+  Future<void> deleteRows(List<String> ids) async {
+    if (ids.isEmpty) return;
+    await (db.delete(db.chatMessages)..where((m) => m.id.isIn(ids))).go();
   }
 
   Future<String> addText(String text, TextAction? action) async {

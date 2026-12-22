@@ -7,8 +7,9 @@ extension _ServiceAnswers on AssistantEngine {
     String text,
     int gen,
     LocalAgentResult parsed,
-    String currency,
-  ) async {
+    String currency, {
+    String? ownerRowId,
+  }) async {
     if (gen != _generation) return;
     final request = await _requests.build(text);
     final token = AiCancelToken();
@@ -27,7 +28,7 @@ extension _ServiceAnswers on AssistantEngine {
     if (gen != _generation) return;
     final steps = await _stepsFor(outcome, parsed, currency);
     if (steps == null) return;
-    await _applySteps(steps, gen);
+    await _applySteps(steps, gen, ownerRowId: ownerRowId);
   }
 
   /// Steps for a service's answer, or null when the user cancelled.

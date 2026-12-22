@@ -8,6 +8,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:aurora/agent/local/local_agent.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
@@ -27,6 +28,7 @@ import 'package:drift/drift.dart';
 part 'engine_service.dart';
 part 'engine_steps.dart';
 part 'engine_followup.dart';
+part 'engine_replace.dart';
 
 /// Runs its jobs one after another, whatever happened to the one before.
 class _Lane {
@@ -133,6 +135,10 @@ class AssistantEngine implements Assistant {
   /// "Remind me tonight" waiting for its title.
   AskTitleStep? _pendingTitle;
   DateTime? _pendingAt;
+  String? _pendingOwnerRowId;
+
+  /// The title question each user row answered, for when that row is corrected.
+  final Map<String, AskTitleStep> _titleAnswers = <String, AskTitleStep>{};
 
   // ------------------------------------------------------------------
   // Streams
@@ -181,15 +187,23 @@ class AssistantEngine implements Assistant {
   // ------------------------------------------------------------------
 
   @override
-  Future<void> send(String text) async {
+  Future<SendOutcome> send(
+    String text, {
+    bool heard = false,
+    String? replaces,
+  }) async {
     final clean = text.trim();
-    if (clean.isEmpty) return;
+    if (clean.isEmpty) return SendOutcome.answered;
     final gen = _generation;
     final turn = ++_turnSeq;
     _activeTurns.add(turn);
     _emitThinking();
     try {
-      await _turns.run(() => _runTurn(clean, gen));
+      if (replaces != null) {
+        return await _turns.run(() => _runReplace(clean, replaces, gen));
+      }
+      await _turns.run(() => _runTurn(clean, gen, heard: heard));
+      return SendOutcome.answered;
     } finally {
       _activeTurns.remove(turn);
       _emitThinking();
@@ -221,7 +235,7 @@ class AssistantEngine implements Assistant {
     _thinkingChanges.add(now);
   }
 
-  Future<void> _runTurn(String text, int gen) async {
+  Future<void> _runTurn(String text, int gen, {bool heard = false}) async {
     try {
       final localCtx = await _localContext();
       final parsed = LocalAgent.parse(text, ctx.now(), localCtx);
@@ -229,40 +243,59 @@ class AssistantEngine implements Assistant {
 
       // A secret is never stored, sent or kept as a title.
       if (_containsSecret(parsed)) {
-        await _writes.run(() => _store.addUser(privateNote, null));
-        await _applySteps(await _planner(localCtx.currency).plan(parsed), gen);
+        final rowId = await _writes.run(
+          () => _store.addUser(privateNote, null),
+        );
+        await _applySteps(
+          await _planner(localCtx.currency).plan(parsed),
+          gen,
+          ownerRowId: rowId,
+        );
         return;
       }
 
       final marks = _marksFor(parsed, text);
-      await _writes.run(() => _store.addUser(text, marks));
+      final rowId = await _writes.run(
+        () => _store.addUser(text, marks, heard: heard),
+      );
 
       if (pending != null) {
+        _titleAnswers[rowId] = pending;
         if (_isCancel(text)) {
           await _writes.run(() => _store.addText(cancelledAnswer, null));
           return;
         }
         if (_isPlainTitle(parsed, ctx.today())) {
-          await _applySteps([
-            ActStep(
-              AddTaskAction(
-                title: _titleFrom(parsed, text),
-                day: pending.day,
-                timeMinutes: pending.timeMinutes,
-                leadMinutes: localCtx.defaultLeadMinutes,
+          await _applySteps(
+            [
+              ActStep(
+                AddTaskAction(
+                  title: _titleFrom(parsed, text),
+                  day: pending.day,
+                  timeMinutes: pending.timeMinutes,
+                  leadMinutes: localCtx.defaultLeadMinutes,
+                ),
               ),
-            ),
-          ], gen);
+            ],
+            gen,
+            ownerRowId: rowId,
+          );
           return;
         }
       }
 
       if (parsed is NotUnderstood || _unknownFood(parsed)) {
-        await _answerWithService(text, gen, parsed, localCtx.currency);
+        await _answerWithService(
+          text,
+          gen,
+          parsed,
+          localCtx.currency,
+          ownerRowId: rowId,
+        );
         return;
       }
       final steps = await _planner(localCtx.currency).plan(parsed);
-      await _applySteps(steps, gen);
+      await _applySteps(steps, gen, ownerRowId: rowId);
     } catch (_) {
       if (gen == _generation) {
         await _writes.run(
@@ -332,6 +365,8 @@ class AssistantEngine implements Assistant {
     _handles.clear();
     _pendingTitle = null;
     _pendingAt = null;
+    _pendingOwnerRowId = null;
+    _titleAnswers.clear();
     await _store.clear();
     if (!_changes.isClosed) _changes.add(null);
   });
