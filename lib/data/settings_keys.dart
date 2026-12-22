@@ -45,6 +45,10 @@ abstract final class SettingKeys {
   static const calendarSyncBetween = 'calendarSyncBetween';
   static const showWhatsNext = 'showWhatsNext';
 
+  // Memory (settings > memory).
+  static const useMemory = 'useMemory';
+  static const noticePatterns = 'noticePatterns';
+
   // Updates.
   static const updateAutoCheck = 'updateAutoCheck';
   static const updateWifiOnly = 'updateWifiOnly';

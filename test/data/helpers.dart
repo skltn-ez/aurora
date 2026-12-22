@@ -59,6 +59,7 @@ class Env {
   late final CalendarRepository calendar = CalendarRepository(db, ctx);
   late final ChatRepository chat = ChatRepository(db, ctx);
   late final SuggestionRepository suggestions = SuggestionRepository(db, ctx);
+  late final MemoryRepository memory = MemoryRepository(db, ctx);
   late final HistoryRepository history = HistoryRepository(db, ctx);
   late final ExportService export = ExportService(db, ctx);
 
@@ -91,6 +92,8 @@ Future<Map<String, int>> tableCounts(AuroraDatabase db) async => {
   'calendarEvents': (await db.select(db.calendarEvents).get()).length,
   'chatMessages': (await db.select(db.chatMessages).get()).length,
   'suggestions': (await db.select(db.suggestions).get()).length,
+  'memoryFacts': (await db.select(db.memoryFacts).get()).length,
+  'memoryProposals': (await db.select(db.memoryProposals).get()).length,
   'changeLogs': (await db.select(db.changeLogs).get()).length,
   'changeTargets': (await db.select(db.changeTargets).get()).length,
 };

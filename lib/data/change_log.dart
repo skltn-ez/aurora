@@ -114,6 +114,12 @@ class ChangeApplier {
         )..where((e) => e.id.equals(id))).go();
       case 'suggestion':
         await (db.delete(db.suggestions)..where((s) => s.id.equals(id))).go();
+      case 'memory':
+        await (db.delete(db.memoryFacts)..where((f) => f.id.equals(id))).go();
+      case 'memoryProposal':
+        await (db.delete(
+          db.memoryProposals,
+        )..where((p) => p.id.equals(id))).go();
       case 'setting':
         await (db.delete(db.settings)..where((s) => s.key.equals(id))).go();
     }
@@ -184,6 +190,12 @@ class ChangeApplier {
             .insert(CalendarEvent.fromJson(_data(snap)));
       case 'suggestion':
         await db.into(db.suggestions).insert(Suggestion.fromJson(_data(snap)));
+      case 'memory':
+        await db.into(db.memoryFacts).insert(MemoryFact.fromJson(_data(snap)));
+      case 'memoryProposal':
+        await db
+            .into(db.memoryProposals)
+            .insert(MemoryProposal.fromJson(_data(snap)));
       case 'setting':
         await db.into(db.settings).insert(Setting.fromJson(_data(snap)));
       default:
@@ -231,6 +243,13 @@ class ChangeApplier {
         await (db.update(db.suggestions)..where((s) => s.id.equals(id))).write(
           Suggestion.fromJson(_data(snap)).toCompanion(false),
         );
+      case 'memory':
+        await (db.update(db.memoryFacts)..where((f) => f.id.equals(id))).write(
+          MemoryFact.fromJson(_data(snap)).toCompanion(false),
+        );
+      case 'memoryProposal':
+        await (db.update(db.memoryProposals)..where((p) => p.id.equals(id)))
+            .write(MemoryProposal.fromJson(_data(snap)).toCompanion(false));
       case 'setting':
         final existing = await (db.select(
           db.settings,

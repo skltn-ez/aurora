@@ -199,7 +199,7 @@ class ChangeEntry {
   /// 'user' or 'aurora'.
   final String who;
 
-  /// 'task', 'habit', 'food', 'money', 'calendar' or 'settings'.
+  /// 'task', 'habit', 'food', 'money', 'calendar', 'settings' or 'memory'.
   final String kind;
   final String summary;
   final bool undone;

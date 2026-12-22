@@ -37,6 +37,8 @@ const Map<String, String> settingLabels = {
   SettingKeys.calendarHome: 'Calendar for tasks',
   SettingKeys.calendarSyncBetween: 'Sync between calendars',
   SettingKeys.showWhatsNext: "What's next on Today",
+  SettingKeys.useMemory: 'Memory',
+  SettingKeys.noticePatterns: 'Noticing patterns',
   SettingKeys.updateAutoCheck: 'Automatic update checks',
   SettingKeys.updateWifiOnly: 'Wi-Fi only downloads',
   SettingKeys.timeZone: 'Time zone',

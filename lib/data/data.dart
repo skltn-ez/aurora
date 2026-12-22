@@ -13,6 +13,7 @@ export 'repositories/food_repository.dart';
 export 'repositories/habit_repository.dart';
 export 'repositories/history_repository.dart';
 export 'repositories/money_repository.dart';
+export 'repositories/memory_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/suggestion_repository.dart';
 export 'repositories/task_repository.dart';

@@ -9,6 +9,7 @@ import '../models.dart';
 import '../snapshots.dart';
 import '../time.dart';
 import '../watch.dart';
+import 'memory_repository.dart';
 
 class HistoryRepository {
   HistoryRepository(this.db, this.ctx);
@@ -70,10 +71,18 @@ class HistoryRepository {
 
     // Safety: the entity must still look exactly like the change left it.
     // If anything moved it since, undo would destroy that later work.
+    // lastUsedAtUtc is use-tracking, not a change, so it stays out of the
+    // comparison for memory facts: using a fact must not block Undo.
+    final currents = <String, Map<String, Object?>?>{};
     for (final t in targets) {
       final expected = snapshotAtTarget(after, t.target);
       final current = await _snap.capture(t.target);
-      if (!jsonEquals(current, expected)) {
+      currents[t.target] = current;
+      final isFact = t.target.startsWith('memory:');
+      if (!jsonEquals(
+        isFact ? _withoutLastUsed(current) : current,
+        isFact ? _withoutLastUsed(expected) : expected,
+      )) {
         return UndoConflict(changeId, '${t.target} changed again after this');
       }
     }
@@ -87,7 +96,7 @@ class HistoryRepository {
       reverts.add(
         _Revert(
           t.target,
-          prior,
+          _keepLastUsed(t.target, prior, currents[t.target]),
           expected,
           prior == null
               ? _Phase.delete
@@ -107,6 +116,30 @@ class HistoryRepository {
     });
     for (final r in reverts) {
       await _applier.revert(r.target, r.prior, r.after);
+    }
+
+    // Undoing a memory accept can leave its proposal pending while another
+    // proposal already waits; at most one may be pending, so the undone one
+    // goes back to a state that is neither pending nor declined (its key
+    // stays re-proposable). The recorded undo state is adjusted to match.
+    for (final t in targets) {
+      if (!t.target.startsWith('memoryProposal:')) continue;
+      final prior = snapshotAtTarget(before, t.target);
+      final data = prior?['data'];
+      if (data is! Map || data['state'] != MemoryProposalStates.pending) {
+        continue;
+      }
+      final id = t.target.substring(t.target.indexOf(':') + 1);
+      final pending = await (db.select(
+        db.memoryProposals,
+      )..where((p) => p.state.equals(MemoryProposalStates.pending))).get();
+      if (pending.length <= 1 || !pending.any((p) => p.id == id)) continue;
+      await (db.update(
+        db.memoryProposals,
+      )..where((p) => p.id.equals(id))).write(
+        MemoryProposalsCompanion(state: Value(MemoryProposalStates.reverted)),
+      );
+      data['state'] = MemoryProposalStates.reverted;
     }
 
     await (db.update(db.changeLogs)..where((c) => c.id.equals(changeId))).write(
@@ -184,6 +217,41 @@ class HistoryRepository {
   });
 }
 
+/// Snapshot copy without a memory fact's lastUsedAtUtc, for the undo
+/// safety comparison. Other kinds pass through unchanged.
+Map<String, Object?>? _withoutLastUsed(Map<String, Object?>? snap) {
+  if (snap == null) return null;
+  final data = snap['data'];
+  if (data is! Map) return snap;
+  return {
+    ...snap,
+    'data': Map<String, Object?>.from(data)..remove('lastUsedAtUtc'),
+  };
+}
+
+/// For a memory fact being restored by an undo, keep the live
+/// lastUsedAtUtc: rewinding "when it was last used" would lose real use
+/// history. Every other target (and every delete/insert) passes through.
+Map<String, Object?>? _keepLastUsed(
+  String target,
+  Map<String, Object?>? prior,
+  Map<String, Object?>? current,
+) {
+  if (prior == null ||
+      current == null ||
+      !target.startsWith('memory:') ||
+      prior['data'] is! Map ||
+      current['data'] is! Map) {
+    return prior;
+  }
+  final used = (current['data']! as Map)['lastUsedAtUtc'];
+  return {
+    ...prior,
+    'data': Map<String, Object?>.from(prior['data']! as Map)
+      ..['lastUsedAtUtc'] = used,
+  };
+}
+
 /// Revert phases in foreign-key-safe order: recreate parents before
 /// children, update, then delete children before parents.
 enum _Phase { insert, update, delete }
@@ -200,6 +268,8 @@ const _kindRank = {
   'setting': 6,
   'transaction': 7,
   'bill': 8,
+  'memory': 9,
+  'memoryProposal': 10,
 };
 
 class _Revert {

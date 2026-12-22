@@ -33,6 +33,8 @@ class ExportService {
       'calendarEvents': await db.select(db.calendarEvents).get(),
       'chatMessages': await db.select(db.chatMessages).get(),
       'suggestions': await db.select(db.suggestions).get(),
+      'memoryFacts': await db.select(db.memoryFacts).get(),
+      'memoryProposals': await db.select(db.memoryProposals).get(),
       'changeLog': await db.select(db.changeLogs).get(),
       'changeTargets': await db.select(db.changeTargets).get(),
     };

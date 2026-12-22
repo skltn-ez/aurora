@@ -26,6 +26,8 @@ part 'aurora_database.g.dart';
     CalendarEvents,
     ChatMessages,
     Suggestions,
+    MemoryFacts,
+    MemoryProposals,
     Settings,
     ChangeLogs,
     ChangeTargets,
@@ -40,9 +42,15 @@ class AuroraDatabase extends _$AuroraDatabase {
   AuroraDatabase.memory() : super(NativeDatabase.memory());
 
   /// On-device database (drift_flutter picks the right sqlite for the
-  /// platform and keeps it in the app's documents directory).
-  factory AuroraDatabase.open() =>
-      AuroraDatabase(driftDatabase(name: 'aurora'));
+  /// platform and keeps it in the app's documents directory). Shared across
+  /// isolates, so a notification button and the open app use one connection
+  /// and the screens see its changes.
+  factory AuroraDatabase.open() => AuroraDatabase(
+    driftDatabase(
+      name: 'aurora',
+      native: const DriftNativeOptions(shareAcrossIsolates: true),
+    ),
+  );
 
   @override
   int get schemaVersion => 1;
@@ -62,6 +70,9 @@ class AuroraDatabase extends _$AuroraDatabase {
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      // Deleted rows (e.g. cleared memory) are zeroed over, not just
+      // unlinked, so their text cannot be recovered from the file.
+      await customStatement('PRAGMA secure_delete = ON');
       // Fill in any missing settings on every open; insertOrIgnore makes
       // this a no-op for rows the user already has.
       await ensureDefaults();
@@ -113,6 +124,8 @@ class AuroraDatabase extends _$AuroraDatabase {
     await delete(calendarEvents).go();
     await delete(chatMessages).go();
     await delete(suggestions).go();
+    await delete(memoryProposals).go();
+    await delete(memoryFacts).go();
     await delete(changeTargets).go();
     await delete(changeLogs).go();
     await delete(tasks).go();

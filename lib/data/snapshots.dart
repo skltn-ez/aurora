@@ -103,6 +103,20 @@ class Snapshots {
     return row == null ? null : {'data': row.toJson()};
   }
 
+  Future<Map<String, Object?>?> memoryFact(String id) async {
+    final row = await (db.select(
+      db.memoryFacts,
+    )..where((f) => f.id.equals(id))).getSingleOrNull();
+    return row == null ? null : {'data': row.toJson()};
+  }
+
+  Future<Map<String, Object?>?> memoryProposal(String id) async {
+    final row = await (db.select(
+      db.memoryProposals,
+    )..where((p) => p.id.equals(id))).getSingleOrNull();
+    return row == null ? null : {'data': row.toJson()};
+  }
+
   Future<Map<String, Object?>?> setting(String key) async {
     final row = await (db.select(
       db.settings,
@@ -125,6 +139,8 @@ class Snapshots {
       'bill' => bill(id),
       'event' => event(id),
       'suggestion' => suggestion(id),
+      'memory' => memoryFact(id),
+      'memoryProposal' => memoryProposal(id),
       'setting' => setting(id),
       _ => Future.value(null),
     };

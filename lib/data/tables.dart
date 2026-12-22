@@ -320,6 +320,70 @@ class Suggestions extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// A short fact about the user, kept on the phone. Saved only when the user
+/// asks ("remember that...") or says yes to a noticed pattern.
+@DataClassName('MemoryFact')
+@TableIndex(name: 'memory_facts_topic_idx', columns: {#topic})
+class MemoryFacts extends Table {
+  /// UUID-like id.
+  TextColumn get id => text()();
+
+  /// The fact itself, at most 140 characters (enforced by MemoryRepository).
+  /// Named `content` in Dart because a `text` getter would shadow drift's
+  /// text() column builder; the SQL column stays `text`.
+  TextColumn get content => text().named('text')();
+
+  /// 'routine', 'food', 'money' or 'talk' (how the user likes to be talked to).
+  TextColumn get topic => text()();
+
+  /// 'user' (they said it) or 'noticed' (a pattern they agreed to).
+  TextColumn get source => text()();
+
+  /// Short readable provenance, e.g. 'You told me today'.
+  TextColumn get sourceDetail => text().withDefault(const Constant(''))();
+
+  /// The Talk message this came from, when there is one. Plain text, not a
+  /// foreign key: the message may be gone while the fact stays.
+  TextColumn get chatMessageId => text().nullable()();
+
+  TextColumn get createdAtUtc => text()();
+  TextColumn get updatedAtUtc => text()();
+
+  /// When the fact was last picked for a request. Null = never used.
+  TextColumn get lastUsedAtUtc => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// A noticed pattern waiting for the user's yes or no. [key] is the
+/// normalized fact text, so a declined pattern is never proposed again.
+@DataClassName('MemoryProposal')
+@TableIndex(name: 'memory_proposals_state_idx', columns: {#state})
+@TableIndex(name: 'memory_proposals_key_idx', columns: {#key})
+class MemoryProposals extends Table {
+  /// UUID-like id.
+  TextColumn get id => text()();
+
+  /// The proposed fact; SQL column `text` (see MemoryFacts.content).
+  TextColumn get content => text().named('text')();
+  TextColumn get topic => text()();
+
+  /// Normalized fact text (see normalizeMemoryText).
+  TextColumn get key => text()();
+
+  /// 'pending', 'accepted', 'declined' or 'reverted' (an undone accept that
+  /// could not go back to pending because another proposal was waiting).
+  TextColumn get state => text().withDefault(const Constant('pending'))();
+  TextColumn get sourceDetail => text().withDefault(const Constant(''))();
+  TextColumn get chatMessageId => text().nullable()();
+  TextColumn get createdAtUtc => text()();
+  TextColumn get decidedAtUtc => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Typed key/value settings. [type] is 'string', 'int', 'double' or 'bool';
 /// [value] holds the canonical text form. API keys never live here.
 @DataClassName('Setting')
@@ -350,7 +414,7 @@ class ChangeLogs extends Table {
   /// 'user' or 'aurora'.
   TextColumn get who => text()();
 
-  /// 'task', 'habit', 'food', 'money', 'calendar' or 'settings'.
+  /// 'task', 'habit', 'food', 'money', 'calendar', 'settings' or 'memory'.
   TextColumn get kind => text()();
 
   /// The readable sentence shown in Analytics, e.g. "Finished Gym".

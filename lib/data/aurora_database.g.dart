@@ -6506,6 +6506,1188 @@ class SuggestionsCompanion extends UpdateCompanion<Suggestion> {
   }
 }
 
+class $MemoryFactsTable extends MemoryFacts
+    with TableInfo<$MemoryFactsTable, MemoryFact> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemoryFactsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _topicMeta = const VerificationMeta('topic');
+  @override
+  late final GeneratedColumn<String> topic = GeneratedColumn<String>(
+    'topic',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceDetailMeta = const VerificationMeta(
+    'sourceDetail',
+  );
+  @override
+  late final GeneratedColumn<String> sourceDetail = GeneratedColumn<String>(
+    'source_detail',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _chatMessageIdMeta = const VerificationMeta(
+    'chatMessageId',
+  );
+  @override
+  late final GeneratedColumn<String> chatMessageId = GeneratedColumn<String>(
+    'chat_message_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
+    'createdAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> createdAtUtc = GeneratedColumn<String>(
+    'created_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtUtcMeta = const VerificationMeta(
+    'updatedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> updatedAtUtc = GeneratedColumn<String>(
+    'updated_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastUsedAtUtcMeta = const VerificationMeta(
+    'lastUsedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> lastUsedAtUtc = GeneratedColumn<String>(
+    'last_used_at_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    content,
+    topic,
+    source,
+    sourceDetail,
+    chatMessageId,
+    createdAtUtc,
+    updatedAtUtc,
+    lastUsedAtUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memory_facts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MemoryFact> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('text')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['text']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('topic')) {
+      context.handle(
+        _topicMeta,
+        topic.isAcceptableOrUnknown(data['topic']!, _topicMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_topicMeta);
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceMeta);
+    }
+    if (data.containsKey('source_detail')) {
+      context.handle(
+        _sourceDetailMeta,
+        sourceDetail.isAcceptableOrUnknown(
+          data['source_detail']!,
+          _sourceDetailMeta,
+        ),
+      );
+    }
+    if (data.containsKey('chat_message_id')) {
+      context.handle(
+        _chatMessageIdMeta,
+        chatMessageId.isAcceptableOrUnknown(
+          data['chat_message_id']!,
+          _chatMessageIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at_utc')) {
+      context.handle(
+        _createdAtUtcMeta,
+        createdAtUtc.isAcceptableOrUnknown(
+          data['created_at_utc']!,
+          _createdAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtUtcMeta);
+    }
+    if (data.containsKey('updated_at_utc')) {
+      context.handle(
+        _updatedAtUtcMeta,
+        updatedAtUtc.isAcceptableOrUnknown(
+          data['updated_at_utc']!,
+          _updatedAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtUtcMeta);
+    }
+    if (data.containsKey('last_used_at_utc')) {
+      context.handle(
+        _lastUsedAtUtcMeta,
+        lastUsedAtUtc.isAcceptableOrUnknown(
+          data['last_used_at_utc']!,
+          _lastUsedAtUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MemoryFact map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemoryFact(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text'],
+      )!,
+      topic: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic'],
+      )!,
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      )!,
+      sourceDetail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_detail'],
+      )!,
+      chatMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_message_id'],
+      ),
+      createdAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at_utc'],
+      )!,
+      updatedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}updated_at_utc'],
+      )!,
+      lastUsedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_used_at_utc'],
+      ),
+    );
+  }
+
+  @override
+  $MemoryFactsTable createAlias(String alias) {
+    return $MemoryFactsTable(attachedDatabase, alias);
+  }
+}
+
+class MemoryFact extends DataClass implements Insertable<MemoryFact> {
+  /// UUID-like id.
+  final String id;
+
+  /// The fact itself, at most 140 characters (enforced by MemoryRepository).
+  /// Named `content` in Dart because a `text` getter would shadow drift's
+  /// text() column builder; the SQL column stays `text`.
+  final String content;
+
+  /// 'routine', 'food', 'money' or 'talk' (how the user likes to be talked to).
+  final String topic;
+
+  /// 'user' (they said it) or 'noticed' (a pattern they agreed to).
+  final String source;
+
+  /// Short readable provenance, e.g. 'You told me today'.
+  final String sourceDetail;
+
+  /// The Talk message this came from, when there is one. Plain text, not a
+  /// foreign key: the message may be gone while the fact stays.
+  final String? chatMessageId;
+  final String createdAtUtc;
+  final String updatedAtUtc;
+
+  /// When the fact was last picked for a request. Null = never used.
+  final String? lastUsedAtUtc;
+  const MemoryFact({
+    required this.id,
+    required this.content,
+    required this.topic,
+    required this.source,
+    required this.sourceDetail,
+    this.chatMessageId,
+    required this.createdAtUtc,
+    required this.updatedAtUtc,
+    this.lastUsedAtUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['text'] = Variable<String>(content);
+    map['topic'] = Variable<String>(topic);
+    map['source'] = Variable<String>(source);
+    map['source_detail'] = Variable<String>(sourceDetail);
+    if (!nullToAbsent || chatMessageId != null) {
+      map['chat_message_id'] = Variable<String>(chatMessageId);
+    }
+    map['created_at_utc'] = Variable<String>(createdAtUtc);
+    map['updated_at_utc'] = Variable<String>(updatedAtUtc);
+    if (!nullToAbsent || lastUsedAtUtc != null) {
+      map['last_used_at_utc'] = Variable<String>(lastUsedAtUtc);
+    }
+    return map;
+  }
+
+  MemoryFactsCompanion toCompanion(bool nullToAbsent) {
+    return MemoryFactsCompanion(
+      id: Value(id),
+      content: Value(content),
+      topic: Value(topic),
+      source: Value(source),
+      sourceDetail: Value(sourceDetail),
+      chatMessageId: chatMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chatMessageId),
+      createdAtUtc: Value(createdAtUtc),
+      updatedAtUtc: Value(updatedAtUtc),
+      lastUsedAtUtc: lastUsedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastUsedAtUtc),
+    );
+  }
+
+  factory MemoryFact.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemoryFact(
+      id: serializer.fromJson<String>(json['id']),
+      content: serializer.fromJson<String>(json['content']),
+      topic: serializer.fromJson<String>(json['topic']),
+      source: serializer.fromJson<String>(json['source']),
+      sourceDetail: serializer.fromJson<String>(json['sourceDetail']),
+      chatMessageId: serializer.fromJson<String?>(json['chatMessageId']),
+      createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
+      updatedAtUtc: serializer.fromJson<String>(json['updatedAtUtc']),
+      lastUsedAtUtc: serializer.fromJson<String?>(json['lastUsedAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'content': serializer.toJson<String>(content),
+      'topic': serializer.toJson<String>(topic),
+      'source': serializer.toJson<String>(source),
+      'sourceDetail': serializer.toJson<String>(sourceDetail),
+      'chatMessageId': serializer.toJson<String?>(chatMessageId),
+      'createdAtUtc': serializer.toJson<String>(createdAtUtc),
+      'updatedAtUtc': serializer.toJson<String>(updatedAtUtc),
+      'lastUsedAtUtc': serializer.toJson<String?>(lastUsedAtUtc),
+    };
+  }
+
+  MemoryFact copyWith({
+    String? id,
+    String? content,
+    String? topic,
+    String? source,
+    String? sourceDetail,
+    Value<String?> chatMessageId = const Value.absent(),
+    String? createdAtUtc,
+    String? updatedAtUtc,
+    Value<String?> lastUsedAtUtc = const Value.absent(),
+  }) => MemoryFact(
+    id: id ?? this.id,
+    content: content ?? this.content,
+    topic: topic ?? this.topic,
+    source: source ?? this.source,
+    sourceDetail: sourceDetail ?? this.sourceDetail,
+    chatMessageId: chatMessageId.present
+        ? chatMessageId.value
+        : this.chatMessageId,
+    createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+    updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+    lastUsedAtUtc: lastUsedAtUtc.present
+        ? lastUsedAtUtc.value
+        : this.lastUsedAtUtc,
+  );
+  MemoryFact copyWithCompanion(MemoryFactsCompanion data) {
+    return MemoryFact(
+      id: data.id.present ? data.id.value : this.id,
+      content: data.content.present ? data.content.value : this.content,
+      topic: data.topic.present ? data.topic.value : this.topic,
+      source: data.source.present ? data.source.value : this.source,
+      sourceDetail: data.sourceDetail.present
+          ? data.sourceDetail.value
+          : this.sourceDetail,
+      chatMessageId: data.chatMessageId.present
+          ? data.chatMessageId.value
+          : this.chatMessageId,
+      createdAtUtc: data.createdAtUtc.present
+          ? data.createdAtUtc.value
+          : this.createdAtUtc,
+      updatedAtUtc: data.updatedAtUtc.present
+          ? data.updatedAtUtc.value
+          : this.updatedAtUtc,
+      lastUsedAtUtc: data.lastUsedAtUtc.present
+          ? data.lastUsedAtUtc.value
+          : this.lastUsedAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryFact(')
+          ..write('id: $id, ')
+          ..write('content: $content, ')
+          ..write('topic: $topic, ')
+          ..write('source: $source, ')
+          ..write('sourceDetail: $sourceDetail, ')
+          ..write('chatMessageId: $chatMessageId, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('lastUsedAtUtc: $lastUsedAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    content,
+    topic,
+    source,
+    sourceDetail,
+    chatMessageId,
+    createdAtUtc,
+    updatedAtUtc,
+    lastUsedAtUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemoryFact &&
+          other.id == this.id &&
+          other.content == this.content &&
+          other.topic == this.topic &&
+          other.source == this.source &&
+          other.sourceDetail == this.sourceDetail &&
+          other.chatMessageId == this.chatMessageId &&
+          other.createdAtUtc == this.createdAtUtc &&
+          other.updatedAtUtc == this.updatedAtUtc &&
+          other.lastUsedAtUtc == this.lastUsedAtUtc);
+}
+
+class MemoryFactsCompanion extends UpdateCompanion<MemoryFact> {
+  final Value<String> id;
+  final Value<String> content;
+  final Value<String> topic;
+  final Value<String> source;
+  final Value<String> sourceDetail;
+  final Value<String?> chatMessageId;
+  final Value<String> createdAtUtc;
+  final Value<String> updatedAtUtc;
+  final Value<String?> lastUsedAtUtc;
+  final Value<int> rowid;
+  const MemoryFactsCompanion({
+    this.id = const Value.absent(),
+    this.content = const Value.absent(),
+    this.topic = const Value.absent(),
+    this.source = const Value.absent(),
+    this.sourceDetail = const Value.absent(),
+    this.chatMessageId = const Value.absent(),
+    this.createdAtUtc = const Value.absent(),
+    this.updatedAtUtc = const Value.absent(),
+    this.lastUsedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemoryFactsCompanion.insert({
+    required String id,
+    required String content,
+    required String topic,
+    required String source,
+    this.sourceDetail = const Value.absent(),
+    this.chatMessageId = const Value.absent(),
+    required String createdAtUtc,
+    required String updatedAtUtc,
+    this.lastUsedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       content = Value(content),
+       topic = Value(topic),
+       source = Value(source),
+       createdAtUtc = Value(createdAtUtc),
+       updatedAtUtc = Value(updatedAtUtc);
+  static Insertable<MemoryFact> custom({
+    Expression<String>? id,
+    Expression<String>? content,
+    Expression<String>? topic,
+    Expression<String>? source,
+    Expression<String>? sourceDetail,
+    Expression<String>? chatMessageId,
+    Expression<String>? createdAtUtc,
+    Expression<String>? updatedAtUtc,
+    Expression<String>? lastUsedAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (content != null) 'text': content,
+      if (topic != null) 'topic': topic,
+      if (source != null) 'source': source,
+      if (sourceDetail != null) 'source_detail': sourceDetail,
+      if (chatMessageId != null) 'chat_message_id': chatMessageId,
+      if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
+      if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
+      if (lastUsedAtUtc != null) 'last_used_at_utc': lastUsedAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemoryFactsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? content,
+    Value<String>? topic,
+    Value<String>? source,
+    Value<String>? sourceDetail,
+    Value<String?>? chatMessageId,
+    Value<String>? createdAtUtc,
+    Value<String>? updatedAtUtc,
+    Value<String?>? lastUsedAtUtc,
+    Value<int>? rowid,
+  }) {
+    return MemoryFactsCompanion(
+      id: id ?? this.id,
+      content: content ?? this.content,
+      topic: topic ?? this.topic,
+      source: source ?? this.source,
+      sourceDetail: sourceDetail ?? this.sourceDetail,
+      chatMessageId: chatMessageId ?? this.chatMessageId,
+      createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+      updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
+      lastUsedAtUtc: lastUsedAtUtc ?? this.lastUsedAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (content.present) {
+      map['text'] = Variable<String>(content.value);
+    }
+    if (topic.present) {
+      map['topic'] = Variable<String>(topic.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (sourceDetail.present) {
+      map['source_detail'] = Variable<String>(sourceDetail.value);
+    }
+    if (chatMessageId.present) {
+      map['chat_message_id'] = Variable<String>(chatMessageId.value);
+    }
+    if (createdAtUtc.present) {
+      map['created_at_utc'] = Variable<String>(createdAtUtc.value);
+    }
+    if (updatedAtUtc.present) {
+      map['updated_at_utc'] = Variable<String>(updatedAtUtc.value);
+    }
+    if (lastUsedAtUtc.present) {
+      map['last_used_at_utc'] = Variable<String>(lastUsedAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryFactsCompanion(')
+          ..write('id: $id, ')
+          ..write('content: $content, ')
+          ..write('topic: $topic, ')
+          ..write('source: $source, ')
+          ..write('sourceDetail: $sourceDetail, ')
+          ..write('chatMessageId: $chatMessageId, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('updatedAtUtc: $updatedAtUtc, ')
+          ..write('lastUsedAtUtc: $lastUsedAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MemoryProposalsTable extends MemoryProposals
+    with TableInfo<$MemoryProposalsTable, MemoryProposal> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MemoryProposalsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentMeta = const VerificationMeta(
+    'content',
+  );
+  @override
+  late final GeneratedColumn<String> content = GeneratedColumn<String>(
+    'text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _topicMeta = const VerificationMeta('topic');
+  @override
+  late final GeneratedColumn<String> topic = GeneratedColumn<String>(
+    'topic',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  @override
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('pending'),
+  );
+  static const VerificationMeta _sourceDetailMeta = const VerificationMeta(
+    'sourceDetail',
+  );
+  @override
+  late final GeneratedColumn<String> sourceDetail = GeneratedColumn<String>(
+    'source_detail',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _chatMessageIdMeta = const VerificationMeta(
+    'chatMessageId',
+  );
+  @override
+  late final GeneratedColumn<String> chatMessageId = GeneratedColumn<String>(
+    'chat_message_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
+    'createdAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> createdAtUtc = GeneratedColumn<String>(
+    'created_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _decidedAtUtcMeta = const VerificationMeta(
+    'decidedAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> decidedAtUtc = GeneratedColumn<String>(
+    'decided_at_utc',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    content,
+    topic,
+    key,
+    state,
+    sourceDetail,
+    chatMessageId,
+    createdAtUtc,
+    decidedAtUtc,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'memory_proposals';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MemoryProposal> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('text')) {
+      context.handle(
+        _contentMeta,
+        content.isAcceptableOrUnknown(data['text']!, _contentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_contentMeta);
+    }
+    if (data.containsKey('topic')) {
+      context.handle(
+        _topicMeta,
+        topic.isAcceptableOrUnknown(data['topic']!, _topicMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_topicMeta);
+    }
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    }
+    if (data.containsKey('source_detail')) {
+      context.handle(
+        _sourceDetailMeta,
+        sourceDetail.isAcceptableOrUnknown(
+          data['source_detail']!,
+          _sourceDetailMeta,
+        ),
+      );
+    }
+    if (data.containsKey('chat_message_id')) {
+      context.handle(
+        _chatMessageIdMeta,
+        chatMessageId.isAcceptableOrUnknown(
+          data['chat_message_id']!,
+          _chatMessageIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('created_at_utc')) {
+      context.handle(
+        _createdAtUtcMeta,
+        createdAtUtc.isAcceptableOrUnknown(
+          data['created_at_utc']!,
+          _createdAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtUtcMeta);
+    }
+    if (data.containsKey('decided_at_utc')) {
+      context.handle(
+        _decidedAtUtcMeta,
+        decidedAtUtc.isAcceptableOrUnknown(
+          data['decided_at_utc']!,
+          _decidedAtUtcMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  MemoryProposal map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MemoryProposal(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      content: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text'],
+      )!,
+      topic: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic'],
+      )!,
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      sourceDetail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_detail'],
+      )!,
+      chatMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_message_id'],
+      ),
+      createdAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at_utc'],
+      )!,
+      decidedAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}decided_at_utc'],
+      ),
+    );
+  }
+
+  @override
+  $MemoryProposalsTable createAlias(String alias) {
+    return $MemoryProposalsTable(attachedDatabase, alias);
+  }
+}
+
+class MemoryProposal extends DataClass implements Insertable<MemoryProposal> {
+  /// UUID-like id.
+  final String id;
+
+  /// The proposed fact; SQL column `text` (see MemoryFacts.content).
+  final String content;
+  final String topic;
+
+  /// Normalized fact text (see normalizeMemoryText).
+  final String key;
+
+  /// 'pending', 'accepted' or 'declined'.
+  final String state;
+  final String sourceDetail;
+  final String? chatMessageId;
+  final String createdAtUtc;
+  final String? decidedAtUtc;
+  const MemoryProposal({
+    required this.id,
+    required this.content,
+    required this.topic,
+    required this.key,
+    required this.state,
+    required this.sourceDetail,
+    this.chatMessageId,
+    required this.createdAtUtc,
+    this.decidedAtUtc,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['text'] = Variable<String>(content);
+    map['topic'] = Variable<String>(topic);
+    map['key'] = Variable<String>(key);
+    map['state'] = Variable<String>(state);
+    map['source_detail'] = Variable<String>(sourceDetail);
+    if (!nullToAbsent || chatMessageId != null) {
+      map['chat_message_id'] = Variable<String>(chatMessageId);
+    }
+    map['created_at_utc'] = Variable<String>(createdAtUtc);
+    if (!nullToAbsent || decidedAtUtc != null) {
+      map['decided_at_utc'] = Variable<String>(decidedAtUtc);
+    }
+    return map;
+  }
+
+  MemoryProposalsCompanion toCompanion(bool nullToAbsent) {
+    return MemoryProposalsCompanion(
+      id: Value(id),
+      content: Value(content),
+      topic: Value(topic),
+      key: Value(key),
+      state: Value(state),
+      sourceDetail: Value(sourceDetail),
+      chatMessageId: chatMessageId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chatMessageId),
+      createdAtUtc: Value(createdAtUtc),
+      decidedAtUtc: decidedAtUtc == null && nullToAbsent
+          ? const Value.absent()
+          : Value(decidedAtUtc),
+    );
+  }
+
+  factory MemoryProposal.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MemoryProposal(
+      id: serializer.fromJson<String>(json['id']),
+      content: serializer.fromJson<String>(json['content']),
+      topic: serializer.fromJson<String>(json['topic']),
+      key: serializer.fromJson<String>(json['key']),
+      state: serializer.fromJson<String>(json['state']),
+      sourceDetail: serializer.fromJson<String>(json['sourceDetail']),
+      chatMessageId: serializer.fromJson<String?>(json['chatMessageId']),
+      createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
+      decidedAtUtc: serializer.fromJson<String?>(json['decidedAtUtc']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'content': serializer.toJson<String>(content),
+      'topic': serializer.toJson<String>(topic),
+      'key': serializer.toJson<String>(key),
+      'state': serializer.toJson<String>(state),
+      'sourceDetail': serializer.toJson<String>(sourceDetail),
+      'chatMessageId': serializer.toJson<String?>(chatMessageId),
+      'createdAtUtc': serializer.toJson<String>(createdAtUtc),
+      'decidedAtUtc': serializer.toJson<String?>(decidedAtUtc),
+    };
+  }
+
+  MemoryProposal copyWith({
+    String? id,
+    String? content,
+    String? topic,
+    String? key,
+    String? state,
+    String? sourceDetail,
+    Value<String?> chatMessageId = const Value.absent(),
+    String? createdAtUtc,
+    Value<String?> decidedAtUtc = const Value.absent(),
+  }) => MemoryProposal(
+    id: id ?? this.id,
+    content: content ?? this.content,
+    topic: topic ?? this.topic,
+    key: key ?? this.key,
+    state: state ?? this.state,
+    sourceDetail: sourceDetail ?? this.sourceDetail,
+    chatMessageId: chatMessageId.present
+        ? chatMessageId.value
+        : this.chatMessageId,
+    createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+    decidedAtUtc: decidedAtUtc.present ? decidedAtUtc.value : this.decidedAtUtc,
+  );
+  MemoryProposal copyWithCompanion(MemoryProposalsCompanion data) {
+    return MemoryProposal(
+      id: data.id.present ? data.id.value : this.id,
+      content: data.content.present ? data.content.value : this.content,
+      topic: data.topic.present ? data.topic.value : this.topic,
+      key: data.key.present ? data.key.value : this.key,
+      state: data.state.present ? data.state.value : this.state,
+      sourceDetail: data.sourceDetail.present
+          ? data.sourceDetail.value
+          : this.sourceDetail,
+      chatMessageId: data.chatMessageId.present
+          ? data.chatMessageId.value
+          : this.chatMessageId,
+      createdAtUtc: data.createdAtUtc.present
+          ? data.createdAtUtc.value
+          : this.createdAtUtc,
+      decidedAtUtc: data.decidedAtUtc.present
+          ? data.decidedAtUtc.value
+          : this.decidedAtUtc,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryProposal(')
+          ..write('id: $id, ')
+          ..write('content: $content, ')
+          ..write('topic: $topic, ')
+          ..write('key: $key, ')
+          ..write('state: $state, ')
+          ..write('sourceDetail: $sourceDetail, ')
+          ..write('chatMessageId: $chatMessageId, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('decidedAtUtc: $decidedAtUtc')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    content,
+    topic,
+    key,
+    state,
+    sourceDetail,
+    chatMessageId,
+    createdAtUtc,
+    decidedAtUtc,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MemoryProposal &&
+          other.id == this.id &&
+          other.content == this.content &&
+          other.topic == this.topic &&
+          other.key == this.key &&
+          other.state == this.state &&
+          other.sourceDetail == this.sourceDetail &&
+          other.chatMessageId == this.chatMessageId &&
+          other.createdAtUtc == this.createdAtUtc &&
+          other.decidedAtUtc == this.decidedAtUtc);
+}
+
+class MemoryProposalsCompanion extends UpdateCompanion<MemoryProposal> {
+  final Value<String> id;
+  final Value<String> content;
+  final Value<String> topic;
+  final Value<String> key;
+  final Value<String> state;
+  final Value<String> sourceDetail;
+  final Value<String?> chatMessageId;
+  final Value<String> createdAtUtc;
+  final Value<String?> decidedAtUtc;
+  final Value<int> rowid;
+  const MemoryProposalsCompanion({
+    this.id = const Value.absent(),
+    this.content = const Value.absent(),
+    this.topic = const Value.absent(),
+    this.key = const Value.absent(),
+    this.state = const Value.absent(),
+    this.sourceDetail = const Value.absent(),
+    this.chatMessageId = const Value.absent(),
+    this.createdAtUtc = const Value.absent(),
+    this.decidedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MemoryProposalsCompanion.insert({
+    required String id,
+    required String content,
+    required String topic,
+    required String key,
+    this.state = const Value.absent(),
+    this.sourceDetail = const Value.absent(),
+    this.chatMessageId = const Value.absent(),
+    required String createdAtUtc,
+    this.decidedAtUtc = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       content = Value(content),
+       topic = Value(topic),
+       key = Value(key),
+       createdAtUtc = Value(createdAtUtc);
+  static Insertable<MemoryProposal> custom({
+    Expression<String>? id,
+    Expression<String>? content,
+    Expression<String>? topic,
+    Expression<String>? key,
+    Expression<String>? state,
+    Expression<String>? sourceDetail,
+    Expression<String>? chatMessageId,
+    Expression<String>? createdAtUtc,
+    Expression<String>? decidedAtUtc,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (content != null) 'text': content,
+      if (topic != null) 'topic': topic,
+      if (key != null) 'key': key,
+      if (state != null) 'state': state,
+      if (sourceDetail != null) 'source_detail': sourceDetail,
+      if (chatMessageId != null) 'chat_message_id': chatMessageId,
+      if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
+      if (decidedAtUtc != null) 'decided_at_utc': decidedAtUtc,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MemoryProposalsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? content,
+    Value<String>? topic,
+    Value<String>? key,
+    Value<String>? state,
+    Value<String>? sourceDetail,
+    Value<String?>? chatMessageId,
+    Value<String>? createdAtUtc,
+    Value<String?>? decidedAtUtc,
+    Value<int>? rowid,
+  }) {
+    return MemoryProposalsCompanion(
+      id: id ?? this.id,
+      content: content ?? this.content,
+      topic: topic ?? this.topic,
+      key: key ?? this.key,
+      state: state ?? this.state,
+      sourceDetail: sourceDetail ?? this.sourceDetail,
+      chatMessageId: chatMessageId ?? this.chatMessageId,
+      createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+      decidedAtUtc: decidedAtUtc ?? this.decidedAtUtc,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (content.present) {
+      map['text'] = Variable<String>(content.value);
+    }
+    if (topic.present) {
+      map['topic'] = Variable<String>(topic.value);
+    }
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (sourceDetail.present) {
+      map['source_detail'] = Variable<String>(sourceDetail.value);
+    }
+    if (chatMessageId.present) {
+      map['chat_message_id'] = Variable<String>(chatMessageId.value);
+    }
+    if (createdAtUtc.present) {
+      map['created_at_utc'] = Variable<String>(createdAtUtc.value);
+    }
+    if (decidedAtUtc.present) {
+      map['decided_at_utc'] = Variable<String>(decidedAtUtc.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MemoryProposalsCompanion(')
+          ..write('id: $id, ')
+          ..write('content: $content, ')
+          ..write('topic: $topic, ')
+          ..write('key: $key, ')
+          ..write('state: $state, ')
+          ..write('sourceDetail: $sourceDetail, ')
+          ..write('chatMessageId: $chatMessageId, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('decidedAtUtc: $decidedAtUtc, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -7105,7 +8287,7 @@ class ChangeLog extends DataClass implements Insertable<ChangeLog> {
   /// 'user' or 'aurora'.
   final String who;
 
-  /// 'task', 'habit', 'food', 'money', 'calendar' or 'settings'.
+  /// 'task', 'habit', 'food', 'money', 'calendar', 'settings' or 'memory'.
   final String kind;
 
   /// The readable sentence shown in Analytics, e.g. "Finished Gym".
@@ -7762,6 +8944,10 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
   late final $CalendarEventsTable calendarEvents = $CalendarEventsTable(this);
   late final $ChatMessagesTable chatMessages = $ChatMessagesTable(this);
   late final $SuggestionsTable suggestions = $SuggestionsTable(this);
+  late final $MemoryFactsTable memoryFacts = $MemoryFactsTable(this);
+  late final $MemoryProposalsTable memoryProposals = $MemoryProposalsTable(
+    this,
+  );
   late final $SettingsTable settings = $SettingsTable(this);
   late final $ChangeLogsTable changeLogs = $ChangeLogsTable(this);
   late final $ChangeTargetsTable changeTargets = $ChangeTargetsTable(this);
@@ -7817,6 +9003,18 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
     'suggestions_state_idx',
     'CREATE INDEX suggestions_state_idx ON suggestions (state)',
   );
+  late final Index memoryFactsTopicIdx = Index(
+    'memory_facts_topic_idx',
+    'CREATE INDEX memory_facts_topic_idx ON memory_facts (topic)',
+  );
+  late final Index memoryProposalsStateIdx = Index(
+    'memory_proposals_state_idx',
+    'CREATE INDEX memory_proposals_state_idx ON memory_proposals (state)',
+  );
+  late final Index memoryProposalsKeyIdx = Index(
+    'memory_proposals_key_idx',
+    'CREATE INDEX memory_proposals_key_idx ON memory_proposals ("key")',
+  );
   late final Index changeLogDayIdx = Index(
     'change_log_day_idx',
     'CREATE INDEX change_log_day_idx ON change_logs (day)',
@@ -7847,6 +9045,8 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
     calendarEvents,
     chatMessages,
     suggestions,
+    memoryFacts,
+    memoryProposals,
     settings,
     changeLogs,
     changeTargets,
@@ -7863,6 +9063,9 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
     eventsDayIdx,
     eventsSourceIdx,
     suggestionsStateIdx,
+    memoryFactsTopicIdx,
+    memoryProposalsStateIdx,
+    memoryProposalsKeyIdx,
     changeLogDayIdx,
     changeLogSeqIdx,
     changeTargetsTargetIdx,
@@ -12535,6 +13738,600 @@ typedef $$SuggestionsTableProcessedTableManager =
       Suggestion,
       PrefetchHooks Function()
     >;
+typedef $$MemoryFactsTableCreateCompanionBuilder =
+    MemoryFactsCompanion Function({
+      required String id,
+      required String content,
+      required String topic,
+      required String source,
+      Value<String> sourceDetail,
+      Value<String?> chatMessageId,
+      required String createdAtUtc,
+      required String updatedAtUtc,
+      Value<String?> lastUsedAtUtc,
+      Value<int> rowid,
+    });
+typedef $$MemoryFactsTableUpdateCompanionBuilder =
+    MemoryFactsCompanion Function({
+      Value<String> id,
+      Value<String> content,
+      Value<String> topic,
+      Value<String> source,
+      Value<String> sourceDetail,
+      Value<String?> chatMessageId,
+      Value<String> createdAtUtc,
+      Value<String> updatedAtUtc,
+      Value<String?> lastUsedAtUtc,
+      Value<int> rowid,
+    });
+
+class $$MemoryFactsTableFilterComposer
+    extends Composer<_$AuroraDatabase, $MemoryFactsTable> {
+  $$MemoryFactsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topic => $composableBuilder(
+    column: $table.topic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceDetail => $composableBuilder(
+    column: $table.sourceDetail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get chatMessageId => $composableBuilder(
+    column: $table.chatMessageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastUsedAtUtc => $composableBuilder(
+    column: $table.lastUsedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MemoryFactsTableOrderingComposer
+    extends Composer<_$AuroraDatabase, $MemoryFactsTable> {
+  $$MemoryFactsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topic => $composableBuilder(
+    column: $table.topic,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceDetail => $composableBuilder(
+    column: $table.sourceDetail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get chatMessageId => $composableBuilder(
+    column: $table.chatMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastUsedAtUtc => $composableBuilder(
+    column: $table.lastUsedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MemoryFactsTableAnnotationComposer
+    extends Composer<_$AuroraDatabase, $MemoryFactsTable> {
+  $$MemoryFactsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get topic =>
+      $composableBuilder(column: $table.topic, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceDetail => $composableBuilder(
+    column: $table.sourceDetail,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get chatMessageId => $composableBuilder(
+    column: $table.chatMessageId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get updatedAtUtc => $composableBuilder(
+    column: $table.updatedAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastUsedAtUtc => $composableBuilder(
+    column: $table.lastUsedAtUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$MemoryFactsTableTableManager
+    extends
+        RootTableManager<
+          _$AuroraDatabase,
+          $MemoryFactsTable,
+          MemoryFact,
+          $$MemoryFactsTableFilterComposer,
+          $$MemoryFactsTableOrderingComposer,
+          $$MemoryFactsTableAnnotationComposer,
+          $$MemoryFactsTableCreateCompanionBuilder,
+          $$MemoryFactsTableUpdateCompanionBuilder,
+          (
+            MemoryFact,
+            BaseReferences<_$AuroraDatabase, $MemoryFactsTable, MemoryFact>,
+          ),
+          MemoryFact,
+          PrefetchHooks Function()
+        > {
+  $$MemoryFactsTableTableManager(_$AuroraDatabase db, $MemoryFactsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemoryFactsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemoryFactsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MemoryFactsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String> topic = const Value.absent(),
+                Value<String> source = const Value.absent(),
+                Value<String> sourceDetail = const Value.absent(),
+                Value<String?> chatMessageId = const Value.absent(),
+                Value<String> createdAtUtc = const Value.absent(),
+                Value<String> updatedAtUtc = const Value.absent(),
+                Value<String?> lastUsedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryFactsCompanion(
+                id: id,
+                content: content,
+                topic: topic,
+                source: source,
+                sourceDetail: sourceDetail,
+                chatMessageId: chatMessageId,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                lastUsedAtUtc: lastUsedAtUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String content,
+                required String topic,
+                required String source,
+                Value<String> sourceDetail = const Value.absent(),
+                Value<String?> chatMessageId = const Value.absent(),
+                required String createdAtUtc,
+                required String updatedAtUtc,
+                Value<String?> lastUsedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryFactsCompanion.insert(
+                id: id,
+                content: content,
+                topic: topic,
+                source: source,
+                sourceDetail: sourceDetail,
+                chatMessageId: chatMessageId,
+                createdAtUtc: createdAtUtc,
+                updatedAtUtc: updatedAtUtc,
+                lastUsedAtUtc: lastUsedAtUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MemoryFactsTable, MemoryFact>(table),
+                  BaseReferences<
+                    _$AuroraDatabase,
+                    $MemoryFactsTable,
+                    MemoryFact
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MemoryFactsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AuroraDatabase,
+      $MemoryFactsTable,
+      MemoryFact,
+      $$MemoryFactsTableFilterComposer,
+      $$MemoryFactsTableOrderingComposer,
+      $$MemoryFactsTableAnnotationComposer,
+      $$MemoryFactsTableCreateCompanionBuilder,
+      $$MemoryFactsTableUpdateCompanionBuilder,
+      (
+        MemoryFact,
+        BaseReferences<_$AuroraDatabase, $MemoryFactsTable, MemoryFact>,
+      ),
+      MemoryFact,
+      PrefetchHooks Function()
+    >;
+typedef $$MemoryProposalsTableCreateCompanionBuilder =
+    MemoryProposalsCompanion Function({
+      required String id,
+      required String content,
+      required String topic,
+      required String key,
+      Value<String> state,
+      Value<String> sourceDetail,
+      Value<String?> chatMessageId,
+      required String createdAtUtc,
+      Value<String?> decidedAtUtc,
+      Value<int> rowid,
+    });
+typedef $$MemoryProposalsTableUpdateCompanionBuilder =
+    MemoryProposalsCompanion Function({
+      Value<String> id,
+      Value<String> content,
+      Value<String> topic,
+      Value<String> key,
+      Value<String> state,
+      Value<String> sourceDetail,
+      Value<String?> chatMessageId,
+      Value<String> createdAtUtc,
+      Value<String?> decidedAtUtc,
+      Value<int> rowid,
+    });
+
+class $$MemoryProposalsTableFilterComposer
+    extends Composer<_$AuroraDatabase, $MemoryProposalsTable> {
+  $$MemoryProposalsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topic => $composableBuilder(
+    column: $table.topic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceDetail => $composableBuilder(
+    column: $table.sourceDetail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get chatMessageId => $composableBuilder(
+    column: $table.chatMessageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get decidedAtUtc => $composableBuilder(
+    column: $table.decidedAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$MemoryProposalsTableOrderingComposer
+    extends Composer<_$AuroraDatabase, $MemoryProposalsTable> {
+  $$MemoryProposalsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get content => $composableBuilder(
+    column: $table.content,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topic => $composableBuilder(
+    column: $table.topic,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceDetail => $composableBuilder(
+    column: $table.sourceDetail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get chatMessageId => $composableBuilder(
+    column: $table.chatMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get decidedAtUtc => $composableBuilder(
+    column: $table.decidedAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$MemoryProposalsTableAnnotationComposer
+    extends Composer<_$AuroraDatabase, $MemoryProposalsTable> {
+  $$MemoryProposalsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get content =>
+      $composableBuilder(column: $table.content, builder: (column) => column);
+
+  GeneratedColumn<String> get topic =>
+      $composableBuilder(column: $table.topic, builder: (column) => column);
+
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get sourceDetail => $composableBuilder(
+    column: $table.sourceDetail,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get chatMessageId => $composableBuilder(
+    column: $table.chatMessageId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get decidedAtUtc => $composableBuilder(
+    column: $table.decidedAtUtc,
+    builder: (column) => column,
+  );
+}
+
+class $$MemoryProposalsTableTableManager
+    extends
+        RootTableManager<
+          _$AuroraDatabase,
+          $MemoryProposalsTable,
+          MemoryProposal,
+          $$MemoryProposalsTableFilterComposer,
+          $$MemoryProposalsTableOrderingComposer,
+          $$MemoryProposalsTableAnnotationComposer,
+          $$MemoryProposalsTableCreateCompanionBuilder,
+          $$MemoryProposalsTableUpdateCompanionBuilder,
+          (
+            MemoryProposal,
+            BaseReferences<
+              _$AuroraDatabase,
+              $MemoryProposalsTable,
+              MemoryProposal
+            >,
+          ),
+          MemoryProposal,
+          PrefetchHooks Function()
+        > {
+  $$MemoryProposalsTableTableManager(
+    _$AuroraDatabase db,
+    $MemoryProposalsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MemoryProposalsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MemoryProposalsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MemoryProposalsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> content = const Value.absent(),
+                Value<String> topic = const Value.absent(),
+                Value<String> key = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<String> sourceDetail = const Value.absent(),
+                Value<String?> chatMessageId = const Value.absent(),
+                Value<String> createdAtUtc = const Value.absent(),
+                Value<String?> decidedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryProposalsCompanion(
+                id: id,
+                content: content,
+                topic: topic,
+                key: key,
+                state: state,
+                sourceDetail: sourceDetail,
+                chatMessageId: chatMessageId,
+                createdAtUtc: createdAtUtc,
+                decidedAtUtc: decidedAtUtc,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String content,
+                required String topic,
+                required String key,
+                Value<String> state = const Value.absent(),
+                Value<String> sourceDetail = const Value.absent(),
+                Value<String?> chatMessageId = const Value.absent(),
+                required String createdAtUtc,
+                Value<String?> decidedAtUtc = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MemoryProposalsCompanion.insert(
+                id: id,
+                content: content,
+                topic: topic,
+                key: key,
+                state: state,
+                sourceDetail: sourceDetail,
+                chatMessageId: chatMessageId,
+                createdAtUtc: createdAtUtc,
+                decidedAtUtc: decidedAtUtc,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MemoryProposalsTable, MemoryProposal>(table),
+                  BaseReferences<
+                    _$AuroraDatabase,
+                    $MemoryProposalsTable,
+                    MemoryProposal
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$MemoryProposalsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AuroraDatabase,
+      $MemoryProposalsTable,
+      MemoryProposal,
+      $$MemoryProposalsTableFilterComposer,
+      $$MemoryProposalsTableOrderingComposer,
+      $$MemoryProposalsTableAnnotationComposer,
+      $$MemoryProposalsTableCreateCompanionBuilder,
+      $$MemoryProposalsTableUpdateCompanionBuilder,
+      (
+        MemoryProposal,
+        BaseReferences<_$AuroraDatabase, $MemoryProposalsTable, MemoryProposal>,
+      ),
+      MemoryProposal,
+      PrefetchHooks Function()
+    >;
 typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
   required String key,
   required String type,
@@ -13451,6 +15248,10 @@ class $AuroraDatabaseManager {
       $$ChatMessagesTableTableManager(_db, _db.chatMessages);
   $$SuggestionsTableTableManager get suggestions =>
       $$SuggestionsTableTableManager(_db, _db.suggestions);
+  $$MemoryFactsTableTableManager get memoryFacts =>
+      $$MemoryFactsTableTableManager(_db, _db.memoryFacts);
+  $$MemoryProposalsTableTableManager get memoryProposals =>
+      $$MemoryProposalsTableTableManager(_db, _db.memoryProposals);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
   $$ChangeLogsTableTableManager get changeLogs =>

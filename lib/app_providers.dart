@@ -76,3 +76,10 @@ final historyRepositoryProvider = Provider<HistoryRepository>(
 final settingsProvider = StreamProvider<Map<String, Setting>>(
   (ref) => ref.watch(settingsRepositoryProvider).watchAll(),
 );
+
+final memoryRepositoryProvider = Provider<MemoryRepository>(
+  (ref) => MemoryRepository(
+    ref.watch(databaseProvider),
+    ref.watch(appClockProvider),
+  ),
+);

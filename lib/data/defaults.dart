@@ -29,6 +29,8 @@ const Map<String, (String, String)> defaultSettings = {
   SettingKeys.calendarHome: ('string', ''),
   SettingKeys.calendarSyncBetween: ('bool', 'false'),
   SettingKeys.showWhatsNext: ('bool', 'true'),
+  SettingKeys.useMemory: ('bool', 'true'),
+  SettingKeys.noticePatterns: ('bool', 'true'),
   SettingKeys.updateAutoCheck: ('bool', 'true'),
   SettingKeys.updateWifiOnly: ('bool', 'true'),
   // '' means "the device's zone", resolved at read time.
