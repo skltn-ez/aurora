@@ -1,0 +1,124 @@
+/// Aurora's drift database: schema version 1, foreign keys on, repositories
+/// in `lib/data/repositories/` on top.
+library;
+
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+import 'package:drift/native.dart';
+
+import 'defaults.dart';
+import 'tables.dart';
+
+part 'aurora_database.g.dart';
+
+@DriftDatabase(
+  tables: [
+    Tasks,
+    TaskCompletions,
+    Habits,
+    HabitSteps,
+    HabitEntries,
+    Meals,
+    MealItems,
+    Categories,
+    Transactions,
+    Bills,
+    CalendarEvents,
+    ChatMessages,
+    Suggestions,
+    Settings,
+    ChangeLogs,
+    ChangeTargets,
+  ],
+)
+class AuroraDatabase extends _$AuroraDatabase {
+  /// [executor] is a drift [QueryExecutor]; use [NativeDatabase.memory()] in
+  /// tests or [openAuroraDatabase] on device.
+  AuroraDatabase(super.executor);
+
+  /// In-memory database for tests.
+  AuroraDatabase.memory() : super(NativeDatabase.memory());
+
+  /// On-device database (drift_flutter picks the right sqlite for the
+  /// platform and keeps it in the app's documents directory).
+  factory AuroraDatabase.open() =>
+      AuroraDatabase(driftDatabase(name: 'aurora'));
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      // First creation only: seed everything. Deleted built-in categories
+      // must stay deleted, so later opens only top up settings.
+      await ensureDefaults();
+      await seedCategories();
+    },
+    onUpgrade: (m, from, to) async {
+      // Schema version 1: nothing to migrate yet. Later versions add
+      // steps here; `from` is the old schema version.
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON');
+      // Fill in any missing settings on every open; insertOrIgnore makes
+      // this a no-op for rows the user already has.
+      await ensureDefaults();
+    },
+  );
+
+  /// Insert the default settings without touching anything else. Idempotent:
+  /// existing rows win. Safe to run on every open.
+  Future<void> ensureDefaults() async {
+    for (final entry in defaultSettings.entries) {
+      await into(settings).insert(
+        Setting(key: entry.key, type: entry.value.$1, value: entry.value.$2),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+  }
+
+  /// Insert the built-in categories. Only for first creation and
+  /// [deleteEverything]: a category the user deleted must stay deleted.
+  Future<void> seedCategories() async {
+    for (final c in defaultCategories) {
+      await into(categories).insert(
+        Category(
+          id: c.$1,
+          name: c.$2,
+          kind: c.$3,
+          monthlyLimitMinor: c.$4,
+          builtin: true,
+          position: defaultCategories.indexOf(c),
+        ),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+  }
+
+  /// Delete every row in every table, then reseed the defaults. Used by
+  /// "Delete everything" in settings. No change-log row is written: the log
+  /// itself is cleared.
+  Future<void> deleteEverything() => transaction(() async {
+    // Children first so foreign keys never get in the way.
+    await delete(taskCompletions).go();
+    await delete(habitEntries).go();
+    await delete(habitSteps).go();
+    await delete(habits).go();
+    await delete(mealItems).go();
+    await delete(meals).go();
+    await delete(transactions).go();
+    await delete(bills).go();
+    await delete(calendarEvents).go();
+    await delete(chatMessages).go();
+    await delete(suggestions).go();
+    await delete(changeTargets).go();
+    await delete(changeLogs).go();
+    await delete(tasks).go();
+    await delete(categories).go();
+    await delete(settings).go();
+    await ensureDefaults();
+    await seedCategories();
+  });
+}

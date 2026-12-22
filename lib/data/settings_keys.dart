@@ -1,0 +1,54 @@
+/// Setting keys stored in the `settings` table.
+abstract final class SettingKeys {
+  // Daily goals (settings > goals).
+  static const kcalGoal = 'kcalGoal';
+  static const proteinGoalG = 'proteinGoalG';
+  static const carbsGoalG = 'carbsGoalG';
+  static const fatGoalG = 'fatGoalG';
+
+  // Reminders (settings > reminders).
+  static const defaultReminderMinutes = 'defaultReminderMinutes';
+  static const reminderLeadMinutes = 'reminderLeadMinutes';
+  static const snoozeMinutes = 'snoozeMinutes';
+  static const quietHours = 'quietHours';
+  static const quietFromMinutes = 'quietFromMinutes';
+  static const quietToMinutes = 'quietToMinutes';
+
+  // Money.
+  static const currency = 'currency';
+
+  // Analytics.
+  static const trackChanges = 'trackChanges';
+
+  // Suggestions (settings > suggestions).
+  static const suggestionsSchedule = 'suggestionsSchedule';
+  static const suggestionsFood = 'suggestionsFood';
+  static const suggestionsMoney = 'suggestionsMoney';
+  static const suggestionsInsights = 'suggestionsInsights';
+
+  // Talk and camera.
+  static const askBeforeAdding = 'askBeforeAdding';
+  static const readAloud = 'readAloud';
+  static const keepPhotos = 'keepPhotos';
+
+  // Keys and providers (keys themselves live in secure storage, never here).
+  static const answerQuality = 'answerQuality';
+  static const keyFallback = 'keyFallback';
+
+  // Appearance and habits.
+  static const habitView = 'habitView';
+  static const theme = 'theme';
+
+  // Calendar.
+  static const calendarSyncWay = 'calendarSyncWay';
+  static const calendarHome = 'calendarHome';
+  static const calendarSyncBetween = 'calendarSyncBetween';
+  static const showWhatsNext = 'showWhatsNext';
+
+  // Updates.
+  static const updateAutoCheck = 'updateAutoCheck';
+  static const updateWifiOnly = 'updateWifiOnly';
+
+  /// The device's IANA zone, kept so wall times resolve after travel.
+  static const timeZone = 'timeZone';
+}
