@@ -398,7 +398,7 @@ input::placeholder{color:var(--mute);opacity:1}
 <div style="align-self: flex-start; width: 240px; box-sizing: border-box; background: var(--card); border-radius: 6px 26px 26px 26px; padding: 18px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px"><span style="background: var(--blue); padding: 2px 6px; border-radius: 6px; font-size: 19px; font-weight: 600">Pay rent</span><span style="background: var(--peach); padding: 2px 6px; border-radius: 6px; font-weight: 500">Friday, 9:00 am</span></div>
 </div>
 <h1 style="margin: 0; font-family: 'Yellowtail', cursive; font-weight: 400; font-size: 50px; line-height: 1.05">Hi, I'm Aurora</h1>
-<p style="margin: 12px 0 28px; font-size: 18px; color: var(--mid); text-wrap: pretty">Just tell me things. I keep your tasks, habits and spending, count calories from a photo, and point out what to change.</p>
+<p style="margin: 12px 0 28px; font-size: 18px; color: var(--mid); text-wrap: pretty">Just tell me things. I keep your tasks, habits and spending, count your calories, and point out what to change.</p>
 </sc-if>
 <sc-if value="{{ w1 }}" hint-placeholder-val="{{ false }}">
 <div style="flex: 1; display: flex; flex-direction: column; justify-content: center">
@@ -486,6 +486,13 @@ input::placeholder{color:var(--mute);opacity:1}
 <button onClick="{{ fm.save }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">{{ fm.cta }}</button>
 </section>
 </sc-if>
+<sc-if value="{{ sheetBlind }}" hint-placeholder-val="{{ false }}">
+<section class="up" role="dialog" aria-label="I can't read photos yet" style="position: absolute; left: 0; right: 0; bottom: 0; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; gap: 12px; align-items: flex-start"><div style="flex: 1; min-width: 0"><h2 style="margin: 0; font-size: 24px; font-weight: 600; line-height: 1.2">I can't read photos yet</h2><p style="margin: 6px 0 0; color: var(--mute); text-wrap: pretty">{{ bl.sub }}</p></div><button onClick="{{ closeSheet }}" aria-label="Close" style="flex: none; width: 44px; height: 44px; border-radius: 22px; background: var(--soft); display: grid; place-items: center"><svg width="18" height="18" viewBox="0 0 20 20" stroke="#000" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4.500 4.500l11 11M15.500 4.500l-11 11"/></svg></button></div>
+<button onClick="{{ bl.add }}" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600">Add a key</button>
+<button onClick="{{ bl.other }}" style="height: 48px; flex: none; margin-top: -6px; border-radius: 24px; background: var(--soft); font-weight: 600">{{ bl.alt }}</button>
+</section>
+</sc-if>
 <sc-if value="{{ sheetOwn }}" hint-placeholder-val="{{ false }}">
 <section class="up" role="dialog" aria-label="{{ ow.head }}" style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 92%; overflow-y: auto; background: var(--card); border-radius: 32px 32px 0 0; padding: 24px 20px 28px; box-sizing: border-box">
 <form onSubmit="{{ ow.go }}" style="display: flex; flex-direction: column; gap: 16px; margin: 0">
@@ -494,7 +501,8 @@ input::placeholder{color:var(--mute);opacity:1}
 <div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Address</p><div style="display: flex; align-items: center; background: var(--soft); border-radius: 20px; padding: 6px 6px 6px 18px; box-shadow: inset 0 0 0 2px {{ ow.urlEdge }}"><input type="url" inputmode="url" value="{{ ow.url }}" onChange="{{ ow.onUrl }}" placeholder="https://api.example.com/v1" aria-label="Address, also called base URL" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex: 1; min-width: 0; height: 48px; border: 0; background: none; font-size: 17px; border-radius: 6px"><sc-if value="{{ ow.noUrl }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ ow.pasteUrl }}" style="flex: none; height: 44px; padding: 0 18px; border-radius: 16px; background: var(--card); font-weight: 600">Paste</button></sc-if></div><sc-if value="{{ ow.urlBad }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 8px 4px 0; color: var(--red); font-size: 15px; text-wrap: pretty">{{ ow.error }}</p></sc-if></div>
 <div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">Key</p><div style="display: flex; align-items: center; background: var(--soft); border-radius: 20px; padding: 6px 6px 6px 18px; box-shadow: inset 0 0 0 2px {{ ow.keyEdge }}"><input type="password" value="{{ ow.key }}" onChange="{{ ow.onKey }}" placeholder="{{ ow.keyHint }}" aria-label="Key" autocomplete="off" style="flex: 1; min-width: 0; height: 48px; border: 0; background: none; font-size: 17px; border-radius: 6px"><sc-if value="{{ ow.noKey }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ ow.pasteKey }}" style="flex: none; height: 44px; padding: 0 18px; border-radius: 16px; background: var(--card); font-weight: 600">Paste</button></sc-if></div><sc-if value="{{ ow.keyBad }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 8px 4px 0; color: var(--red); font-size: 15px; text-wrap: pretty">{{ ow.error }}</p></sc-if></div>
 </sc-if>
-<sc-for list="{{ ow.picks }}" as="g" hint-placeholder-count="2"><div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">{{ g.label }}</p><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div><sc-if value="{{ g.typing }}" hint-placeholder-val="{{ false }}"><input value="{{ g.typed }}" onChange="{{ g.onType }}" placeholder="{{ g.hint }}" aria-label="{{ g.hint }}" autocomplete="off" autocapitalize="off" spellcheck="false" style="display: block; width: 100%; box-sizing: border-box; height: 52px; margin-top: 10px; border: 0; border-radius: 18px; padding: 0 16px; background: var(--soft); font-size: 17px"></sc-if><sc-if value="{{ g.hasNote }}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; color: var(--mute); font-size: 15px; text-wrap: pretty">{{ g.note }}</p></sc-if></div></sc-for>
+<sc-for list="{{ ow.picks }}" as="g" hint-placeholder-count="2"><div><p style="margin: 0 0 8px; color: var(--mute); font-size: 15px">{{ g.label }}</p><div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{ g.opts }}" as="o" hint-placeholder-count="3"><button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: none; height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600; white-space: nowrap; background: {{ o.bg }}; color: {{ o.ink }}">{{ o.t }}</button></sc-for></div><sc-if value="{{ g.typing }}" hint-placeholder-val="{{ false }}"><input value="{{ g.typed }}" onChange="{{ g.onType }}" placeholder="{{ g.hint }}" aria-label="{{ g.hint }}" autocomplete="off" autocapitalize="off" spellcheck="false" style="display: block; width: 100%; box-sizing: border-box; height: 52px; margin-top: 10px; border: 0; border-radius: 18px; padding: 0 16px; background: var(--soft); font-size: 17px"></sc-if><sc-if value="{{ g.hasError }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 8px 4px 0; color: var(--red); font-size: 15px; text-wrap: pretty">{{ g.error }}</p></sc-if><sc-if value="{{ g.hasNote }}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; color: var(--mute); font-size: 15px; text-wrap: pretty">{{ g.note }}</p></sc-if></div></sc-for>
+<sc-if value="{{ ow.costs }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; color: var(--mute); font-size: 15px; text-wrap: pretty">I'll send each model one tiny test. A paid service may charge a tiny amount for it.</p></sc-if>
 <button type="submit" style="height: 56px; flex: none; border-radius: 28px; background: var(--pill); color: var(--onpill); font-size: 17px; font-weight: 600; opacity: {{ ow.fade }}">{{ ow.cta }}</button>
 <sc-if value="{{ ow.hasSide }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ ow.side }}" style="height: 48px; flex: none; margin-top: -6px; border-radius: 24px; background: var(--soft); font-weight: 600">{{ ow.sideText }}</button></sc-if>
 <sc-if value="{{ ow.canDrop }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ ow.drop }}" style="height: 44px; flex: none; margin: -6px 0 -8px; font-weight: 600; color: var(--red)">Remove this service</button></sc-if>
@@ -608,14 +616,16 @@ const CALS = { google: ['Google Calendar', 'Google', 'You sign in with Google an
 const NOW = 560;
 const VIEWS = {
   'today dark': { screen: 'today', theme: 'dark' }, 'talk dark': { screen: 'talk', theme: 'dark' }, 'food dark': { screen: 'food', theme: 'dark' }, 'money dark': { screen: 'money', theme: 'dark' }, 'insights dark': { screen: 'insights', theme: 'dark' }, 'settings dark': { screen: 'settings', pane: 'today', theme: 'dark' },
-  'own service': { screen: 'settings', pane: 'keys', sheet: { type: 'own', id: null, slot: 'ai' }, own: {  } },
-  'own wrong key': { screen: 'settings', pane: 'keys', sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://api.example.com/v1', key: 'sample', bad: 'key', error: 'Example answered, but did not accept this key. Copy the whole key and try again.' } },
-  'own no answer': { screen: 'settings', pane: 'keys', sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://offline.example.com/v1', key: 'sample-key-for-the-design-4f2a', bad: 'url', error: 'Nothing answered at offline.example.com. Check your internet and the address. It often ends in /v1.' } },
-  'own models': { screen: 'settings', pane: 'keys', sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'pick', found: 'all', ai: 'chat-large', see: 'vision-large' } },
-  'own no photos': { screen: 'settings', pane: 'keys', sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'pick', found: 'chat', ai: 'chat-large', see: 'builtin' } },
-  'own voice': { screen: 'settings', pane: 'keys', ai: 'own1', owns: 'saved', sheet: { type: 'own', id: 'own1', slot: 'voice' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'pick', found: 'all', hear: 'listen-1', say: 'speak-1' } },
-  'own no voice': { screen: 'settings', pane: 'keys', sheet: { type: 'own', id: null, slot: 'voice' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'none', found: 'chat' } },
-  'own saved': { screen: 'settings', pane: 'keys', ai: 'own1', voice: 'own1', owns: 'saved' },
+  'own service': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'own', id: null, slot: 'ai' }, own: {  } },
+  'own wrong key': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://api.example.com/v1', key: 'sample', bad: 'key', error: 'Example answered, but did not accept this key. Copy the whole key and try again.' } },
+  'own no answer': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://offline.example.com/v1', key: 'sample-key-for-the-design-4f2a', bad: 'url', error: 'Nothing answered at offline.example.com. Check your internet and the address. It often ends in /v1.' } },
+  'own models': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'pick', found: 'all', ai: 'chat-large', see: 'vision-large' } },
+  'own no photos': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'pick', found: 'chat', ai: 'chat-large', see: 'off' } },
+  'own voice': { screen: 'settings', pane: 'keys', ai: 'own1', keys: {}, owns: 'saved', sheet: { type: 'own', id: 'own1', slot: 'voice' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'pick', found: 'all', hear: 'listen-1', say: 'speak-1' } },
+  'own no voice': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'own', id: null, slot: 'voice' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'none', found: 'chat' } },
+  'own model failed': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'own', id: null, slot: 'ai' }, own: { url: 'https://api.example.com/v1', key: 'sample-key-for-the-design-4f2a', name: 'Example', step: 'pick', found: 'all', ai: 'typed', see: 'vision-large', typed: { ai: 'chat-huge' }, fails: { ai: 'Example does not have a model called chat-huge. Check the name or pick another.' } } },
+  'no photo reader': { screen: 'today', ai: 'builtin', keys: {}, sheet: { type: 'blind', from: 'food' } },
+  'own saved': { screen: 'settings', pane: 'keys', ai: 'own1', voice: 'own1', keys: {}, owns: 'saved' },
   'settings memory': { screen: 'settings', pane: 'mem' }, 'edit memory': { screen: 'settings', pane: 'mem', sheet: { type: 'mem', id: 903 } },
   'settings updates': { screen: 'settings', pane: 'upd' }, 'update found': { screen: 'settings', pane: 'upd', upd: 'found' }, 'update failed': { screen: 'settings', pane: 'upd', upd: 'fail' },
   'update allow': { screen: 'settings', pane: 'upd', upd: 'allow' }, 'update unsafe': { screen: 'settings', pane: 'upd', upd: 'bad' },
@@ -630,7 +640,7 @@ const VIEWS = {
   settings: { screen: 'settings' }, 'settings goals': { screen: 'settings', pane: 'goals' }, 'settings reminders': { screen: 'settings', pane: 'reminders' },
   'settings suggestions': { screen: 'settings', pane: 'suggestions' }, 'settings talk': { screen: 'settings', pane: 'talk' }, 'settings data': { screen: 'settings', pane: 'data' },
   'settings habits': { screen: 'settings', pane: 'today' },
-  'settings keys': { screen: 'settings', pane: 'keys', ai: 'claude', voice: 'eleven', keys: { claude: '7Kd2', eleven: 'm9Qx' } }, 'add key': { screen: 'settings', pane: 'keys', sheet: { type: 'key', id: 'claude', slot: 'ai' } },
+  'settings keys': { screen: 'settings', pane: 'keys', ai: 'claude', voice: 'eleven', keys: { claude: '7Kd2', eleven: 'm9Qx' } }, 'add key': { screen: 'settings', pane: 'keys', ai: 'builtin', keys: {}, sheet: { type: 'key', id: 'claude', slot: 'ai' } },
   welcome: { screen: 'welcome' }, 'welcome name': { screen: 'welcome', step: 1 }, 'welcome goal': { screen: 'welcome', step: 2 }
 };
 // Services the person can bring a key for. start: how that service's keys begin, where that is fixed.
@@ -641,9 +651,9 @@ const KEYS = {
 // Any service that speaks the OpenAI format: an address, a key if it needs one, and models. Model names here are samples.
 // What a model is for: ai answers, see also reads photos, hear turns speech into text, say speaks.
 const FOUND = [['chat-large', 'ai'], ['chat-small', 'ai'], ['vision-large', 'see'], ['listen-1', 'hear'], ['speak-1', 'say']], CHATONLY = FOUND.slice(0, 2);
-const OWN = { url: '', key: '', name: '', step: 'link', error: '', bad: '', busy: false, found: [], ai: '', see: '', hear: '', say: '', sound: 'alloy', typed: {} };
+const OWN = { url: '', key: '', name: '', step: 'link', error: '', bad: '', busy: false, found: [], ai: '', see: '', hear: '', say: '', sound: 'alloy', typed: {}, fails: {}, trying: false };
 const SAVED = { id: 'own1', name: 'Example', url: 'https://api.example.com/v1', end: '4f2a', found: FOUND, ai: 'chat-large', see: 'vision-large', hear: 'listen-1', say: 'speak-1', sound: 'alloy' };
-const hostOf = (u) => (u.match(/^https?:\/\/([^/:?#]+)/i) || [])[1] || '', isHome = (h) => /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/i.test(h);
+const hostOf = (u) => (u.match(/^https?:\/\/([^/:?#]+)/i) || [])[1] || '', isHome = (h) => /^(localhost|(127|10)(\.\d{1,3}){3}|192\.168(\.\d{1,3}){2}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|([a-z0-9-]+\.)+local)$/i.test(h);
 const nameOf = (u) => { const h = hostOf(u); return isHome(h) ? 'My server' : cap(h.split('.').slice(-2)[0] || 'My service'); };
 const AGENTS = [['builtin', 'Built in'], ['claude', 'Claude'], ['openai', 'OpenAI'], ['gemini', 'Gemini']];
 const VOICES = [['phone', "Phone's own"], ['openai', 'OpenAI'], ['eleven', 'ElevenLabs'], ['deepgram', 'Deepgram']];
@@ -814,7 +824,7 @@ class Component extends DCLogic {
   now() {
     const v = VIEWS[this.props.screen] || VIEWS.today, s = this.state;
     return {
-      cals: s.cals ?? v.cals ?? ['google'], keys: s.keys ?? v.keys ?? {}, ai: s.ai ?? v.ai ?? 'builtin', voice: s.voice ?? v.voice ?? 'phone', owns: s.owns ?? (v.owns ? [SAVED] : []),
+      cals: s.cals ?? v.cals ?? ['google'], keys: s.keys ?? v.keys ?? { claude: '7Kd2' }, ai: s.ai ?? v.ai ?? 'claude', voice: s.voice ?? v.voice ?? 'phone', owns: s.owns ?? (v.owns ? [SAVED] : []),
       own: s.own ?? { ...OWN, ...v.own, found: v.own?.found === 'all' ? FOUND : v.own?.found === 'chat' ? CHATONLY : [] },
       screen: s.screen ?? v.screen, stage: s.stage ?? v.stage ?? 'found', step: s.step ?? v.step ?? 0,
       sheet: s.sheet === undefined ? v.sheet ?? null : s.sheet, alert: s.alert === undefined ? v.alert ?? null : s.alert, pane: s.pane === undefined ? v.pane ?? null : s.pane
@@ -948,7 +958,7 @@ class Component extends DCLogic {
           const m = low.match(new RegExp('(?:(\\d+|a|an|one|two|three|four)\\s+)?\\b' + n + 's?\\b'));
           if (m) { const q = +m[1] || NUM[m[1]] || 1; hit.push({ t: (q > 1 ? q + ' ' + n + 's' : n), kcal: k * q, p: p * q, c: c * q, f: f * q }); }
         });
-        if (!hit.length) return reply("I don't know that one yet. Tap the camera and show me the plate, and I'll count it.");
+        if (!hit.length) return reply(this.now().ai === 'builtin' ? "I don't know that one yet. With an AI key, added in Settings, I can work it out." : "I don't know that one yet. Tap the camera and show me the plate, and I'll count it.");
         const sum = (x) => hit.reduce((a, h) => a + h[x], 0), what = cap(hit.map((h) => h.t).join(', '));
         return file('meal', { id: s.next, name: 'Snack', what, kcal: sum('kcal'), p: sum('p'), c: sum('c'), f: sum('f') }, { label: 'Added to food', title: what, when: sum('kcal') + ' kcal' });
       }
@@ -1187,9 +1197,12 @@ class Component extends DCLogic {
     const openKey = (id, slot) => () => put({ sheet: { type: 'key', id, slot }, key: { text: '', error: '', checking: false }, toast: null });
     const service = (slot, now, label, sub, opts) => ({ ...row, isPick: true, label, sub, wrap: 'wrap', opts: opts.map(([id, name]) => ({ t: name, ...pill(now === id), pick: !KEYS[id] || keys[id] ? () => put({ [slot]: id, toast: null }) : openKey(id, slot) }))
       .concat(owns.map((x) => ({ t: x.name, ...pill(now === x.id), pick: (slot === 'ai' ? x.ai : x.hear || x.say) ? () => put({ [slot]: x.id, toast: null }) : openOwn(x.id, slot) })), [{ t: '+ OpenAI-compatible', ...pill(false), pick: openOwn(null, slot) }]) });
+    // Who reads photos: the chosen service, else another saved key if switching is allowed. Built in can't.
+    const spare = st.fallback ? ['claude', 'openai', 'gemini'].filter((k) => keys[k]).map((k) => KEYS[k].name)[0] || '' : '';
+    const reader = KEYS[ai] ? KEYS[ai].name : mine(ai) ? (mine(ai).see === 'off' ? spare : mine(ai).name) : '';
     // Any OpenAI-compatible service. Step link: address and key. Step pick: models. Step none: it has no voice.
     const has = (list, kinds) => list.filter((m) => kinds.includes(m[1])).map((m) => m[0]);
-    const pickFrom = (slot, found, x = {}) => slot === 'ai' ? { step: 'pick', ai: x.ai || has(found, ['ai', 'see'])[0] || '', see: x.see || has(found, ['see'])[0] || 'builtin' }
+    const pickFrom = (slot, found, x = {}) => slot === 'ai' ? { step: 'pick', ai: x.ai || has(found, ['ai', 'see'])[0] || '', see: x.see || has(found, ['see'])[0] || 'off' }
       : { step: has(found, ['hear', 'say']).length ? 'pick' : 'none', hear: x.hear || has(found, ['hear'])[0] || 'phone', say: x.say || has(found, ['say'])[0] || 'phone' };
     const openOwn = (id, slot) => () => { const x = mine(id); put({ sheet: { type: 'own', id, slot }, own: x ? { ...OWN, ...x, key: '', ...pickFrom(slot, x.found, x) } : OWN, toast: null }); };
     const ownOn = sheet?.type === 'own', slotO = ownOn ? sheet.slot : 'ai', old = ownOn ? mine(sheet.id) : null, set0 = (x) => put({ own: { ...own, ...x } });
@@ -1198,6 +1211,7 @@ class Component extends DCLogic {
       if (own.busy) return;
       if (!url) return bad('url', 'Paste the address first. Your service calls it the base URL.');
       if (!host) return bad('url', 'Start the address with https://');
+      if (url.split('/')[2].includes('@')) return bad('url', 'Take out the part before the @ and put the key below.');
       if (/^http:/i.test(url) && !isHome(host)) return bad('url', "Use https:// so nobody can read your key on the way. Plain http is only for a server on your home network.");
       if (old && old.end && !key && hostOf(old.url) !== host) return bad('key', 'This is a different address, so it needs its own key.');
       set0({ bad: '', error: '', busy: true });
@@ -1214,23 +1228,33 @@ class Component extends DCLogic {
       const was = old || owns.find((y) => y.url === own.url), id = was ? was.id : 'own' + p.next, one = { ...was, id, name: own.name, url: own.url, end: own.key ? own.key.slice(-4) : was ? was.end : '', found: own.found, ...x };
       return { own: null, next: p.next + 1, owns: was ? owns.map((y) => y.id === id ? one : y) : [...owns, one], [slot]: id };
     });
-    const ownPick = (f, label, kinds, last, hint, note) => ({ label, typing: own[f] === 'typed', typed: own.typed[f] || '', hint, note, hasNote: !!note, onType: (x) => set0({ typed: { ...own.typed, [f]: x.target.value } }),
-      opts: [...has(own.found, kinds).map((m) => [m, m]), ...(own[f] && !['typed', 'phone', 'builtin'].includes(own[f]) && !own.found.some((m) => m[0] === own[f]) ? [[own[f], own[f]]] : []), ...last, ['typed', 'Type a name']].map(([id, t]) => ({ t, ...pill(own[f] === id), pick: () => set0({ [f]: id }) })) });
+    const ownPick = (f, label, kinds, last, hint, note) => ({ label, typing: own[f] === 'typed', typed: own.typed[f] || '', hint, note, hasNote: !!note, error: own.fails[f] || '', hasError: !!own.fails[f], onType: (x) => set0({ fails: {}, trying: false, typed: { ...own.typed, [f]: x.target.value } }),
+      opts: [...has(own.found, kinds).map((m) => [m, m]), ...(own[f] && !['typed', 'phone', 'off'].includes(own[f]) && !own.found.some((m) => m[0] === own[f]) ? [[own[f], own[f]]] : []), ...last, ['typed', 'Type a name']].map(([id, t]) => ({ t, ...pill(own[f] === id), pick: () => { clearTimeout(this.timers.key); set0({ [f]: id, fails: {}, trying: false }); } })) });
+    // Tapping Use sends each picked model one tiny request. In the design, a typed name with "wrong" in it fails.
+    const useOwn = () => {
+      const x = slotO === 'ai' ? { ai: real('ai'), see: aiSees ? own.ai : real('see') } : { hear: real('hear'), say: real('say'), sound: own.sound.trim() || 'alloy' };
+      if (own.trying) return;
+      set0({ trying: true, fails: {} });
+      this.later('key', 1300, () => {
+        const fails = {}; Object.entries(x).forEach(([f, m]) => { if (f !== 'sound' && own[f] === 'typed' && /wrong/i.test(m)) fails[f] = own.name + ' does not have a model called ' + m + '. Check the name or pick another.'; });
+        if (Object.keys(fails).length) set0({ trying: false, fails }); else keepOwn(slotO, x);
+      });
+    };
     const link = own.step === 'link', none = own.step === 'none', aiSees = has(own.found, ['see']).includes(own.ai), noSee = !has(own.found, ['see']).length;
     const ow = !ownOn ? { picks: [] } : {
       head: link ? (old ? 'Change ' + old.name : 'Add a service') : none ? own.name + ' has no voice' : own.name + (slotO === 'ai' ? ' for your agent' : ' for voice'),
-      sub: link ? 'Any OpenAI-compatible service works, for your agent, voice or both.' : none ? "It answered, but it has no models that listen or speak. Your phone's own voice still works." : old ? 'Pick what each part uses.' : 'It works. I found ' + own.found.length + ' models.',
+      sub: link ? 'Any OpenAI-compatible service works, for your agent, voice or both.' : none ? "It answered, but it has no models that listen or speak. Your phone's own voice still works." : old ? 'Pick what each part uses.' : 'It answered. I found ' + own.found.length + ' models.',
       isLink: link, url: own.url, key: own.key, error: own.error, noUrl: !own.url, noKey: !own.key, urlBad: own.bad === 'url', keyBad: own.bad === 'key', urlEdge: own.bad === 'url' ? 'var(--red)' : 'transparent', keyEdge: own.bad === 'key' ? 'var(--red)' : 'transparent',
       keyHint: old ? (old.end ? 'Saved, ends in ' + old.end : 'No key saved') : 'Leave empty if none', onUrl: (x) => { clearTimeout(this.timers.key); set0({ url: x.target.value, bad: '', busy: false }); }, onKey: (x) => { clearTimeout(this.timers.key); set0({ key: x.target.value, bad: '', busy: false }); },
       pasteUrl: () => set0({ url: 'https://api.example.com/v1', bad: '' }), pasteKey: () => set0({ key: 'sample-key-for-the-design-4f2a', bad: '' }),
-      picks: own.step !== 'pick' ? [] : slotO === 'ai' ? [ownPick('ai', 'Model for answers', ['ai', 'see'], [], 'Model name')].concat(aiSees ? [] : [ownPick('see', 'Model for food and receipt photos', ['see'], [['builtin', 'Built in']], 'Model name', noSee ? "I didn't find a model here that reads photos, so Aurora's built in one does it." : '')])
+      picks: own.step !== 'pick' ? [] : slotO === 'ai' ? [ownPick('ai', 'Model for answers', ['ai', 'see'], [], 'Model name')].concat(aiSees ? [] : [ownPick('see', 'Model for food and receipt photos', ['see'], [['off', spare ? 'Use ' + spare : 'Off']], 'Model name', own.see !== 'off' ? '' : (noSee ? "I didn't find a model here that reads photos, so " : '') + (spare ? (noSee ? 'photos' : 'Photos') + ' go to ' + spare + ', with the key you saved.' : (noSee ? 'photo' : 'Photo') + ' reading is off. Pick or type one, or add another key.'))])
         : [ownPick('hear', 'Model that hears you', ['hear'], [['phone', "Phone's own"]], 'Model name'), ownPick('say', 'Model that speaks', ['say'], [['phone', "Phone's own"]], 'Model name')].concat(own.say === 'phone' ? [] : [{ label: 'Voice name', opts: [], typing: true, typed: own.sound, hint: 'Voice name', note: 'Your service lists the names you can use.', hasNote: true, onType: (x) => set0({ sound: x.target.value }) }]),
-      cta: link ? (own.busy ? 'Testing it…' : 'Test connection') : none ? 'Try another service' : 'Use ' + own.name, fade: own.step === 'pick' && !ownReady ? 0.4 : 1,
-      go: (x) => { x.preventDefault(); if (link) return testOwn(); if (none) return openOwn(null, slotO)(); if (ownReady) keepOwn(slotO, slotO === 'ai' ? { ai: real('ai'), see: aiSees ? own.ai : real('see') } : { hear: real('hear'), say: real('say'), sound: own.sound.trim() || 'alloy' }); },
+      cta: link ? (own.busy ? 'Testing it…' : 'Test connection') : none ? 'Try another service' : own.trying ? 'Testing it…' : 'Use ' + own.name, costs: own.step === 'pick', fade: own.step === 'pick' && !ownReady ? 0.4 : 1,
+      go: (x) => { x.preventDefault(); if (link) return testOwn(); if (none) return openOwn(null, slotO)(); if (ownReady) useOwn(); },
       hasSide: none || !!old && !link, sideText: none ? (ai === old?.id ? 'Keep it for the agent only' : 'Use it for the agent instead') : 'Change address or key',
       side: none ? () => (ai === old?.id ? put({ sheet: null }) : put({ sheet: { ...sheet, slot: 'ai' }, own: { ...own, ...pickFrom('ai', own.found) } })) : () => set0({ step: 'link' }),
       canDrop: !!old && !none, drop: () => { clearTimeout(this.timers.key); this.act(old.name + ' removed', () => ({ own: null, owns: owns.filter((x) => x.id !== old.id), ai: ai === old.id ? 'builtin' : ai, voice: voice === old.id ? 'phone' : voice })); } };
-    const ownRow = (id, slot) => { const x = mine(id), w = (m) => m === 'phone' ? "phone's own" : m === 'builtin' ? 'built in' : m; return act(x.name, slot === 'ai' ? (x.see === x.ai ? x.ai + ', also for photos' : x.ai + ', photos: ' + w(x.see)) : 'Hears: ' + w(x.hear) + ', speaks: ' + w(x.say), 'Change', openOwn(id, slot)); };
+    const ownRow = (id, slot) => { const x = mine(id), w = (m) => m === 'phone' ? "phone's own" : m === 'off' ? spare || 'off' : m; return act(x.name, slot === 'ai' ? (x.see === x.ai ? x.ai + ', also for photos' : x.ai + ', photos: ' + w(x.see)) : 'Hears: ' + w(x.hear) + ', speaks: ' + w(x.say), 'Change', openOwn(id, slot)); };
     const saved = (id, slot) => act(KEYS[id].name + ' key', 'Ends in ' + keys[id] + (slot === 'voice' && ai === id ? ', same as your agent' : ''), 'Change', openKey(id, slot));
     const ks = sheet?.type === 'key' ? KEYS[sheet.id] : null, kd = s.key;
     const saveKey = () => {
@@ -1269,10 +1293,10 @@ class Component extends DCLogic {
         .concat(cals.length > 1 && both && !inStep ? [{ ...row, isPick: true, label: 'Put my tasks in', opts: cals.map((k) => ({ t: CALS[k][0], ...pill(k === home), pick: setting({ calHome: k }) })) }] : [])
         .concat([toggle('calNext', "Show what's next on Today", '')]).concat(cals.length ? [act('Last synced', syncing ? 'Syncing…' : cap(s.synced), 'Sync now', syncNow)] : []) },
       keys: { title: 'Your own keys', now: hasOwn ? [svc(ai) && svc(ai).name + ' agent', svc(voice) && svc(voice).name + ' voice'].filter(Boolean).join(', ') : 'Not using any',
-        note: hasOwn ? 'Keys stay locked on this phone. The service bills you for what you use.' : 'Have an account with one of these, or with any OpenAI-compatible service? Pick it and paste your key.', rows: () => [service('ai', ai, 'AI agent', 'Understands you and reads food photos', AGENTS)]
+        note: hasOwn ? 'Keys stay locked on this phone. The service bills you for what you use.' : 'Have an account with one of these, or with any OpenAI-compatible service? Pick it and paste your key.', rows: () => [service('ai', ai, 'AI agent', reader ? 'Understands you and reads your photos' + (reader === svc(ai)?.name ? '' : ', using ' + reader) : "Understands you, but can't read photos" + (ai === 'builtin' ? '. That needs a key.' : ' yet'), AGENTS)]
           .concat(KEYS[ai] ? [saved(ai, 'ai'), pick('level', 'Answers', 'Smarter costs more per message', [['high', 'Smarter'], ['mid', 'Balanced'], ['low', 'Faster']])] : mine(ai) ? [ownRow(ai, 'ai')] : [])
           .concat([service('voice', voice, 'Voice', 'Hears you and reads answers aloud', VOICES)]).concat(KEYS[voice] ? [saved(voice, 'voice')] : mine(voice) ? [ownRow(voice, 'voice')] : [])
-          .concat(hasOwn ? [toggle('fallback', 'If a key stops working', 'Switch to built in and tell me')] : []) },
+          .concat(hasOwn ? [toggle('fallback', 'If a key stops working', 'Use another saved key or built in, and tell me')] : []) },
       goals: { title: 'Daily goals', now: fmt(st.kcal) + ' kcal, ' + st.p + ' g protein', note: 'Food and Insights use these numbers straight away.', rows: () => [step('kcal', 'Calories', '', 50, fmt), step('p', 'Protein', '', 5, g), step('c', 'Carbs', '', 5, g), step('f', 'Fat', '', 5, g)] },
       money: { title: 'Money', now: cash(budget) + ' a month', note: 'Your monthly budget is these limits added up: ' + cash(budget) + '.', rows: () => [pick('cur', 'Currency', '', [['Rs', 'Rs'], ['$', '$'], ['€', '€'], ['£', '£']])].concat(Object.keys(this.cats()).map((k) => ({ ...step(k, this.cats()[k][0], '', this.cats()[k][1], fmt), canDrop: s.extra.some((x) => x.id === k), dropAria: 'Remove ' + this.cats()[k][0], drop: () => dropCat(s.extra.find((x) => x.id === k))() }))).concat(s.inc.filter((x) => x.id.startsWith('own')).map((x) => act(x.name, 'Income category', 'Remove', () => this.act(x.name + ' removed', (p) => ({ inc: p.inc.filter((y) => y.id !== x.id) }))))).concat([act('New category', 'With its own monthly limit', 'Add', newCat(null))]) },
       reminders: { title: 'Reminders', now: st.quiet ? 'Quiet from ' + clock(st.quietFrom) : 'No quiet hours', note: 'You can change the timing of a single reminder by tapping it on Today.', rows: () => [
@@ -1322,7 +1346,8 @@ class Component extends DCLogic {
       put({ fly: to }); this.later('deck', 220, () => this.setState({ top: dueToday[(topAt - to + size) % size].id, drag: 0, fly: 0 }));
     };
 
-    const aim = () => { clearTimeout(this.timers.read); put({ from: screen === 'photo' ? 'today' : screen, screen: 'photo', stage: 'aim', sheet: null, listening: false, toast: null, amounts: PARTS.map((p) => p.start) }); };
+    const blind = (from) => () => put({ sheet: { type: 'blind', from }, listening: false, toast: null });
+    const aim = !reader ? blind('food') : () => { clearTimeout(this.timers.read); put({ from: screen === 'photo' ? 'today' : screen, screen: 'photo', stage: 'aim', sheet: null, listening: false, toast: null, amounts: PARTS.map((p) => p.start) }); };
     const short = Math.round(st.p - total('p'));
     const msgSet = (i, x) => (p) => p.msgs.map((m, j) => j === i ? { ...m, ...x } : m);
 
@@ -1338,7 +1363,7 @@ class Component extends DCLogic {
       hasDock: TABS.includes(screen), goMoney: go('money'), isMoney: screen === 'money',
       kcalLeftText: fmt(Math.max(0, GOAL - eaten)) + ' kcal', moneyLeft: cash(Math.max(0, left)), moneySpent: cash(spent), moneyIn: cash(s.spends.reduce((a, x) => a + (x.way === 'in' ? x.amt : 0), 0)), spentPct: Math.min(100, budget ? spent / budget * 100 : 0) + '%', spentFill: left < 0 ? RED : LIME,
       moneyHead: left < 0 ? cash(-left) + ' over budget' : cash(left) + ' left', moneySub: left > 0 ? 'About ' + cash(left / DAYS_LEFT) + ' a day until 31 December' : 'Your budget is ' + cash(budget) + ' a month',
-      addSpend: () => put({ sheet: { type: 'spend' }, sp: BLANK_SPEND, toast: null }), scanReceipt: () => { put({ sheet: { type: 'receipt' }, scan: 'reading', scanCat: 'groceries', toast: null }); this.later('scan', 1500, () => put({ scan: 'found' })); }, goLimits: () => put({ screen: 'settings', pane: 'money', toast: null }),
+      addSpend: () => put({ sheet: { type: 'spend' }, sp: BLANK_SPEND, toast: null }), scanReceipt: !reader ? blind('money') : () => { put({ sheet: { type: 'receipt' }, scan: 'reading', scanCat: 'groceries', toast: null }); this.later('scan', 1500, () => put({ scan: 'found' })); }, goLimits: () => put({ screen: 'settings', pane: 'money', toast: null }),
       hasMoneyTip: st.sMoney && !!tight, moneyTip: tight ? (tight.room < 0 ? this.cats()[tight.k][0] + ' is ' + cash(-tight.room) + ' over its limit this month.' : this.cats()[tight.k][0] + ' has ' + cash(tight.room) + ' left until 31 December.') : '',
       bills: s.bills.map((b) => ({ ...b, sub: cash(b.amt) + ', due ' + b.day, aria: 'Mark paid: ' + b.what, pay: payBill(b) })), hasBills: !!s.bills.length,
       cats: Object.keys(this.cats()).map((k) => { const n = this.spentOn(k), over = n > st[k]; return { name: this.cats()[k][0], text: fmt(n) + ' of ' + fmt(st[k]), w: Math.min(100, n / st[k] * 100) + '%', fill: over ? RED : LIME, ink: over ? RED : 'var(--mute)' }; }),
@@ -1396,7 +1421,7 @@ class Component extends DCLogic {
       welcomeNext: () => at.step < 2 ? put({ step: at.step + 1 }) : go('today')(),
       goalKcal: fmt(GOAL) + ' kcal', kcalLess: setting((x) => ({ kcal: Math.max(1000, x.kcal - 50) })), kcalMore: setting((x) => ({ kcal: x.kcal + 50 })),
 
-      hasSheet: !!(evs || lid || ['spend', 'receipt', 'cat', 'mem', 'own'].includes(sheet?.type) || ks || it || ml || hSel || sheet?.type === 'form' || am || we || sheet?.type === 'erase'), closeSheet: () => { clearTimeout(this.timers.key); clearTimeout(this.timers.scan); clearTimeout(this.timers.link); put({ sheet: null, linking: false }); }, sheetTask: !!it, sheetMeal: !!ml, sheetPlan: am || we, sheetErase: sheet?.type === 'erase', sheetKey: !!ks, sheetOwn: ownOn, ow,
+      hasSheet: !!(evs || lid || ['spend', 'receipt', 'cat', 'mem', 'own', 'blind'].includes(sheet?.type) || ks || it || ml || hSel || sheet?.type === 'form' || am || we || sheet?.type === 'erase'), closeSheet: () => { clearTimeout(this.timers.key); clearTimeout(this.timers.scan); clearTimeout(this.timers.link); put({ sheet: null, linking: false }); }, sheetTask: !!it, sheetMeal: !!ml, sheetPlan: am || we, sheetErase: sheet?.type === 'erase', sheetKey: !!ks, sheetOwn: ownOn, ow, sheetBlind: sheet?.type === 'blind', bl: { alt: sheet?.from === 'money' ? 'Type it in' : 'Say what you ate', sub: sheet?.from === 'money' ? 'Reading a receipt needs an AI service. Add a key for one, or type the expense in.' : "Reading a photo needs an AI service. Add a key for one, or tell me what you ate and I'll count what I know.", add: () => put({ screen: 'settings', pane: 'keys', sheet: null }), other: sheet?.from === 'money' ? () => put({ sheet: { type: 'spend' }, sp: BLANK_SPEND }) : go('talk') },
       k: ks ? { head: (keys[sheet.id] ? 'Change ' : 'Add ') + ks.name + ' key', from: ks.from, text: kd.text, error: kd.error, hasError: !!kd.error, edge: kd.error ? 'var(--red)' : 'transparent', cta: kd.checking ? 'Checking the key…' : 'Save key', has: !!keys[sheet.id], empty: !kd.text,
         on: (x) => put({ key: { text: x.target.value, error: '', checking: false } }), paste: () => put({ key: { text: (ks.start || '') + 'sample-key-for-the-design-' + '4f2a', error: '', checking: false } }), save: (x) => { x.preventDefault(); saveKey(); }, remove: removeKey } : {}, t, e,
       planHead: am ? 'Tomorrow morning' : 'Lighter weekend meals', planSub: am ? (offer.length ? 'These have no time yet. I can put them before noon.' : 'Every task already has a time, so there is nothing to move.') : 'I can add these as reminders at 6:00 pm.',
