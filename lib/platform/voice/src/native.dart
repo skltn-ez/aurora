@@ -255,7 +255,7 @@ final class PathVoiceFiles implements VoiceFiles {
     final dir = await _dir();
     _counter++;
     final name =
-        '$_prefix${_now().millisecondsSinceEpoch}_${_counter}.$extension';
+        '$_prefix${_now().millisecondsSinceEpoch}_$_counter.$extension';
     return '${dir.path}${Platform.pathSeparator}$name';
   }
 
