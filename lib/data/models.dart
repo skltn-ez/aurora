@@ -226,6 +226,13 @@ class AnalyticsSummary {
   final Map<String, int> byKind;
 }
 
+/// The changes one user action made, newest first.
+class UndoableAction {
+  const UndoableAction(this.changeIds);
+  final List<String> changeIds;
+  bool get isEmpty => changeIds.isEmpty;
+}
+
 /// Result of asking the repository to undo a change-log row.
 sealed class UndoResult {
   const UndoResult();

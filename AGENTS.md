@@ -21,6 +21,9 @@ Claude plans the work, reviews it, and runs builds and phone tests. You build on
 ## Code
 - Every data change goes through a repository, in one transaction with its change-log row, so Undo
   and Analytics stay right.
+- An Undo button wraps its writes in `historyRepository.runUndoable` and calls `undoAction` with the
+  result. Never call `undoLatest` from a screen: another change may have come in between. Read the
+  repository before the sheet closes, because `ref` no longer works after that.
 - Store money as integer minor units, times as UTC plus the time zone name, and calendar days as dates.
 - Take the clock as a parameter so tests can fix the time.
 - Every screen needs light, dark and empty states, large text, and labels for screen readers.

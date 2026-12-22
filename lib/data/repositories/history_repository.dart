@@ -164,6 +164,44 @@ class HistoryRepository {
     return UndoApplied(undoId);
   });
 
+  /// Run [body] and return exactly the changes it made, for an Undo button.
+  ///
+  /// Everything in [body] happens together or not at all. A screen keeps the
+  /// result and passes it to [undoAction], so Undo never touches a change
+  /// that something else made in the meantime.
+  Future<UndoableAction> runUndoable(Future<void> Function() body) =>
+      db.transaction(() async {
+        final last =
+            await (db.select(db.changeLogs)
+                  ..orderBy([(c) => OrderingTerm.desc(c.seq)])
+                  ..limit(1))
+                .getSingleOrNull();
+        await body();
+        final made =
+            await (db.select(db.changeLogs)
+                  ..where((c) => c.seq.isBiggerThanValue(last?.seq ?? -1))
+                  ..orderBy([(c) => OrderingTerm.desc(c.seq)]))
+                .get();
+        return UndoableAction([for (final c in made) c.id]);
+      });
+
+  /// Undo everything [action] did, newest first, or nothing at all when one
+  /// part can no longer be undone.
+  Future<UndoResult> undoAction(UndoableAction action) async {
+    UndoResult result = const UndoNotFound('');
+    try {
+      await db.transaction(() async {
+        for (final id in action.changeIds) {
+          result = await undo(id);
+          if (result is! UndoApplied) throw const _UndoStopped();
+        }
+      });
+    } on _UndoStopped {
+      // Rolled back; [result] says why.
+    }
+    return result;
+  }
+
   /// Undo the most recent change that has not been undone yet. Undo rows
   /// (rows with `undoOf` set) are skipped: they are the result of an undo,
   /// not a change the user can walk back past.
@@ -281,4 +319,8 @@ class _Revert {
   final Map<String, Object?>? prior;
   final Map<String, Object?>? after;
   final _Phase phase;
+}
+
+class _UndoStopped implements Exception {
+  const _UndoStopped();
 }
