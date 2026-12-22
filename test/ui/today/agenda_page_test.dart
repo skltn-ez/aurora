@@ -1,6 +1,7 @@
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/ui/shared/shared.dart';
 import 'package:aurora/ui/today/agenda_page.dart';
+import 'package:aurora/ui/today/calendar_names.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,11 @@ Future<Env> _pump(WidgetTester tester, Widget home) async {
       overrides: [
         databaseProvider.overrideWithValue(env.db),
         appClockProvider.overrideWithValue(env.ctx),
+        calendarNamesProvider.overrideWith(
+          (Ref ref) => Stream<Map<String, String>>.value(const {
+            'google': 'Google Calendar',
+          }),
+        ),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,

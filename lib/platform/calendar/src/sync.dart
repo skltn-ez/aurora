@@ -31,6 +31,7 @@ part 'sync_writes.dart';
 part 'sync_copies.dart';
 part 'sync_tasks.dart';
 part 'sync_forget.dart';
+part 'sync_guard.dart';
 
 /// Settings key (JSON list of calendar ids) for the chosen calendars.
 /// Missing or empty means nothing is chosen: Aurora only reads then, and
@@ -173,16 +174,27 @@ class _MutableReport {
 }
 
 class CalendarSync {
+  /// [allowWrites] false makes every run read only, whatever the settings say.
+  /// The native handle is then wrapped so that a write throws, so no path can
+  /// insert, update or delete a phone event while writing is off.
   CalendarSync({
     required this.db,
     required this.ctx,
-    required this.native,
+    required CalendarNative native,
+    this.allowWrites = true,
     SettingsRepository? settings,
-  }) : _settings = settings ?? SettingsRepository(db, ctx);
+  }) : native = allowWrites ? native : ReadOnlyCalendarNative(native),
+       _settings = settings ?? SettingsRepository(db, ctx);
 
   final AuroraDatabase db;
   final AppClock ctx;
+
+  /// Reads always go through; writes only when [allowWrites] is true.
   final CalendarNative native;
+
+  /// False while calendar writing is switched off (see `calendarWritesEnabled`
+  /// in lib/shell/services.dart).
+  final bool allowWrites;
   final SettingsRepository _settings;
 
   late final _calendars = CalendarRepository(db, ctx);

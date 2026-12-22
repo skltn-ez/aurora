@@ -7,6 +7,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app_providers.dart';
 import '../shared/shared.dart';
 import 'settings_rows.dart';
 import 'settings_services.dart';
@@ -149,6 +150,7 @@ class _ConnectSheetState extends ConsumerState<_ConnectSheet> {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final bool both = _way == 'both';
+    final bool writesOn = ref.watch(calendarWritesEnabledProvider);
     final List<CalendarChoice> writable = <CalendarChoice>[
       for (final CalendarChoice x in _calendars)
         if (x.writable && _selected.contains(x.id)) x,
@@ -189,27 +191,34 @@ class _ConnectSheetState extends ConsumerState<_ConnectSheet> {
             ],
           ),
           const SizedBox(height: 16),
-          Text('Sync', style: theme.text.body15.copyWith(color: c.mute)),
-          const SizedBox(height: 8),
-          AuroraSegmentedOptions<String>(
-            options: const <AuroraSegmentedOption<String>>[
-              AuroraSegmentedOption<String>(value: 'both', label: 'Both ways'),
-              AuroraSegmentedOption<String>(
-                value: 'read',
-                label: 'Only show my events',
-              ),
-            ],
-            selected: _way,
-            onSelected: (String way) {
-              setState(() {
-                _way = way;
-                if (way == 'both' && _home == null) _home = _pickHome();
-              });
-            },
-          ),
-          const SizedBox(height: 12),
+          // While writing is off the sync choice is hidden and _way keeps the
+          // saved value, so connecting does not change it.
+          if (writesOn) ...<Widget>[
+            Text('Sync', style: theme.text.body15.copyWith(color: c.mute)),
+            const SizedBox(height: 8),
+            AuroraSegmentedOptions<String>(
+              options: const <AuroraSegmentedOption<String>>[
+                AuroraSegmentedOption<String>(
+                  value: 'both',
+                  label: 'Both ways',
+                ),
+                AuroraSegmentedOption<String>(
+                  value: 'read',
+                  label: 'Only show my events',
+                ),
+              ],
+              selected: _way,
+              onSelected: (String way) {
+                setState(() {
+                  _way = way;
+                  if (way == 'both' && _home == null) _home = _pickHome();
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+          ],
           Text(
-            calendarWayNote(both),
+            writesOn ? calendarWayNote(both) : calendarReadOnlyNote,
             style: theme.text.body15.copyWith(color: c.mute),
           ),
           if (_step == _Step.pick) ...<Widget>[
@@ -233,7 +242,7 @@ class _ConnectSheetState extends ConsumerState<_ConnectSheet> {
                   }
                 }),
               ),
-            if (both && writable.isNotEmpty) ...<Widget>[
+            if (writesOn && both && writable.isNotEmpty) ...<Widget>[
               const SizedBox(height: 12),
               Text(
                 'New events go to',

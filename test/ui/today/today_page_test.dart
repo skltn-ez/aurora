@@ -279,7 +279,9 @@ void main() {
 
     expect(find.textContaining('1 to do'), findsOneWidget);
     expect(find.text('Coming up'), findsNothing);
-    expect(find.text('Morning run'), findsOneWidget);
+    // In the task list, and still under What's next: 7:00 has passed, but the
+    // task is not done.
+    expect(find.text('Morning run'), findsNWidgets(2));
   });
 
   testWidgets('Today follows the clock across midnight', (

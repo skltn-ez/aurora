@@ -75,12 +75,15 @@ void main() {
 
   tearDown(() => env.close());
 
-  Widget app({required bool dark, double textScale = 1}) {
+  /// [writesOn] overrides the calendar-writing switch. It is on here so these
+  /// tests keep checking the writing choices, which the app hides for now.
+  Widget app({required bool dark, double textScale = 1, bool writesOn = true}) {
     return ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(env.db),
         appClockProvider.overrideWithValue(env.ctx),
         calendarsPortProvider.overrideWithValue(port),
+        calendarWritesEnabledProvider.overrideWithValue(writesOn),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -107,11 +110,14 @@ void main() {
     bool dark = false,
     double textScale = 1,
     double height = 844,
+    bool writesOn = true,
   }) async {
     tester.view.physicalSize = Size(390, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(app(dark: dark, textScale: textScale));
+    await tester.pumpWidget(
+      app(dark: dark, textScale: textScale, writesOn: writesOn),
+    );
     await settle(tester);
   }
 
@@ -251,6 +257,42 @@ void main() {
     expect(s.selected, {'1', '2'}, reason: 'the hidden calendar starts off');
     expect(find.text('Connected'), findsOneWidget);
   });
+
+  testWidgets('writing off hides the writing choices and says it only reads', (
+    tester,
+  ) async {
+    await tester.runAsync(seedConnected);
+    await pumpPane(tester, writesOn: false);
+
+    expect(find.text('Both ways'), findsNothing);
+    expect(find.text('Only show my events'), findsNothing);
+    expect(find.text('Sync between calendars'), findsNothing);
+    expect(find.text('New events go to'), findsNothing);
+    expect(find.text(calendarReadOnlyNote), findsOneWidget);
+    // The calendars and the rest of the pane are still there.
+    expect(find.text('Work'), findsWidgets);
+    expect(find.text('Sync now'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'connect sheet with writing off shows the note, not the choices',
+    (tester) async {
+      await pumpPane(tester, writesOn: false);
+
+      await tester.tap(find.text('Connect').first);
+      await settle(tester);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(AuroraPillButton, 'Allow access'));
+      await settle(tester);
+
+      expect(find.text('Calendars'), findsOneWidget);
+      expect(find.text('Both ways'), findsNothing);
+      expect(find.text('New events go to'), findsNothing);
+      expect(find.text(calendarReadOnlyNote), findsWidgets);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('a failed sync says so, with the time of the last good one', (
     tester,

@@ -83,3 +83,13 @@ final memoryRepositoryProvider = Provider<MemoryRepository>(
     ref.watch(appClockProvider),
   ),
 );
+
+/// Whether Aurora may write to the phone's calendars, which the Calendar
+/// settings and the event sheet read. Defaults to false; the shell overrides
+/// it with `calendarWritesEnabled` from lib/shell/services.dart, so the one
+/// switch lives there.
+final calendarWritesEnabledProvider = Provider<bool>((ref) => false);
+
+/// What the Calendar settings and the event sheet say while writing is off.
+const String calendarReadOnlyNote =
+    "For now I only read your calendars. I don't change them.";

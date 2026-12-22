@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
 import 'agenda_data.dart';
+import 'calendar_names.dart';
 import 'event_sheet.dart';
 import 'task_sheet.dart';
 
@@ -31,7 +32,12 @@ class AgendaPage extends ConsumerWidget {
     final AuroraColors c = theme.colors;
     final AppClock clock = ref.watch(appClockProvider);
     ref.watch(todayKeyProvider);
+    // Re-builds each minute, so events leave the list as they end.
+    ref.watch(nowTickProvider);
     final String today = clock.today();
+    final Map<String, String> names =
+        ref.watch(calendarNamesProvider).value ?? const <String, String>{};
+    final bool writesOn = ref.watch(calendarWritesEnabledProvider);
     final Map<String, Setting> settings =
         ref.watch(settingsProvider).value ?? const <String, Setting>{};
 
@@ -46,11 +52,16 @@ class AgendaPage extends ConsumerWidget {
 
     // The agenda lists timed items only, like the design's plans list.
     // Overdue one-offs join under their own (past) day heading.
-    final List<AgendaItem> items = mergeAgendaItems(<TaskOccurrence>[
-      ...tasks,
-      for (final TaskOccurrence o in open)
-        if (o.day.compareTo(today) < 0) o,
-    ], events);
+    // Done tasks and events that have ended are left out (upcomingItems).
+    final List<AgendaItem> items = upcomingItems(
+      mergeAgendaItems(<TaskOccurrence>[
+        ...tasks,
+        for (final TaskOccurrence o in open)
+          if (o.day.compareTo(today) < 0) o,
+      ], events),
+      clock: clock,
+      zone: defaultZone(settings, clock),
+    );
     final Map<String, List<AgendaItem>> byDay = <String, List<AgendaItem>>{};
     for (final AgendaItem item in items) {
       byDay.putIfAbsent(item.day, () => <AgendaItem>[]).add(item);
@@ -82,6 +93,8 @@ class AgendaPage extends ConsumerWidget {
                         dayHeading(day, today: today),
                         byDay[day]!,
                         settings,
+                        names,
+                        writesOn,
                       ),
                 ],
               ),
@@ -122,6 +135,8 @@ class AgendaPage extends ConsumerWidget {
     String heading,
     List<AgendaItem> rows,
     Map<String, Setting> settings,
+    Map<String, String> names,
+    bool writesOn,
   ) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
@@ -168,7 +183,12 @@ class AgendaPage extends ConsumerWidget {
                             Padding(
                               padding: const EdgeInsets.only(top: 1),
                               child: Text(
-                                agendaFrom(item, settings: settings),
+                                agendaFrom(
+                                  item,
+                                  settings: settings,
+                                  names: names,
+                                  writesOn: writesOn,
+                                ),
                                 style: theme.text.body15.copyWith(
                                   color: c.mute2,
                                 ),

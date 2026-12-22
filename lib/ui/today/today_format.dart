@@ -4,6 +4,7 @@ library;
 
 import '../../data/data.dart';
 import 'agenda_data.dart';
+import 'calendar_names.dart';
 
 /// `Rs 1,450` / `$1,450.50` style money text, matching the Money page.
 String moneyText(int minor, {String currency = 'Rs'}) {
@@ -67,12 +68,20 @@ String whatsNextAhead(
   return 'In $hours hour${wait < 90 ? '' : 's'}';
 }
 
-/// The muted line under the "What's next" title.
-String whatsNextSub(AgendaItem item, {required Map<String, Setting> settings}) {
+/// The muted line under the "What's next" title. An event shows its time span
+/// and the calendars it came from, by name.
+String whatsNextSub(
+  AgendaItem item, {
+  required Map<String, Setting> settings,
+  Map<String, String> names = const <String, String>{},
+}) {
   final int? start = item.startMinutes;
   if (start == null) return '';
   if (item.isEvent) {
-    return '${eventSpan(item)}, ${sourceLabel(item.sourceAccount)}';
+    final ids = item.sourceCalendarIds.isNotEmpty
+        ? item.sourceCalendarIds
+        : <String>[item.sourceAccount ?? ''];
+    return '${eventSpan(item)}, ${calendarNamesText(ids, names)}';
   }
   return '${clockText(start)}, task';
 }

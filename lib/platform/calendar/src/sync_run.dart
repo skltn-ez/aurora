@@ -8,7 +8,8 @@ extension CalendarSyncRun on CalendarSync {
     // Writing needs a calendar the user chose. With no selection saved
     // Aurora only reads, so "every calendar" is never written to by default.
     final chosen = await _selectionIds() != null;
-    final readOnly = way != 'both' || !chosen;
+    // Writing off (allowWrites) is a read-only run, the same as the others.
+    final readOnly = !allowWrites || way != 'both' || !chosen;
     r.mode = readOnly ? 'read' : 'both';
     final between =
         await _settings.getBool(SettingKeys.calendarSyncBetween) && !readOnly;

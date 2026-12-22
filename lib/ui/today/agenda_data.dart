@@ -9,6 +9,8 @@ import 'package:aurora/data/data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'calendar_names.dart';
+
 /// The current `yyyy-MM-dd` day. Emits right away, again at each local
 /// midnight, and whenever the app returns to the foreground, so providers
 /// and pages that read `today()` once do not go stale while the app stays
@@ -45,6 +47,46 @@ final todayKeyProvider = StreamProvider.autoDispose<String>((ref) {
       timer?.cancel();
       lifecycle?.dispose();
       lifecycle = null;
+      return controller.close();
+    },
+  );
+  return controller.stream;
+});
+
+/// The current time, re-emitted at each minute boundary. Watch it wherever
+/// "What's next" depends on the time, so events drop off when they end.
+final nowTickProvider = StreamProvider.autoDispose<DateTime>((ref) {
+  final AppClock clock = ref.watch(appClockProvider);
+  late StreamController<DateTime> controller;
+  Timer? timer;
+  var cancelled = false;
+
+  void emit() {
+    if (!cancelled && !controller.isClosed) controller.add(clock.now());
+  }
+
+  void scheduleNextMinute() {
+    final DateTime now = clock.now();
+    timer?.cancel();
+    // Counted from the seconds, so a UTC clock works like a local one.
+    timer = Timer(
+      Duration(seconds: 60 - now.second) -
+          Duration(milliseconds: now.millisecond),
+      () {
+        emit();
+        scheduleNextMinute();
+      },
+    );
+  }
+
+  controller = StreamController<DateTime>(
+    onListen: () {
+      emit();
+      scheduleNextMinute();
+    },
+    onCancel: () {
+      cancelled = true;
+      timer?.cancel();
       return controller.close();
     },
   );
@@ -141,6 +183,21 @@ final eventSheetProvider = FutureProvider.autoDispose
     .family<CalendarEvent?, String>(
       (ref, id) => ref.watch(calendarRepositoryProvider).byId(id),
     );
+
+/// The longest reminder lead among the stored copies of the event with row
+/// [id]. Null when the row does not exist.
+final eventGroupLeadProvider = FutureProvider.autoDispose.family<int?, String>((
+  ref,
+  id,
+) async {
+  final List<CalendarEvent> rows = await ref
+      .watch(calendarRepositoryProvider)
+      .sameEventRows(id);
+  if (rows.isEmpty) return null;
+  return rows
+      .map((CalendarEvent e) => e.reminderLeadMinutes)
+      .reduce((int a, int b) => a > b ? a : b);
+});
 
 /// Decode a suggestion payload JSON object, tolerating bad input.
 Map<String, Object?>? decodePayload(String? payload) {
@@ -323,20 +380,38 @@ bool agendaItemIsPast(
   return at.isBefore(clock.now().toUtc());
 }
 
-/// The next unfinished, not-yet-past timed item and the one after it.
+/// What "What's next" still shows: no done task, and no event that has ended.
+/// An event that has started but not ended stays, and so does an unfinished
+/// task whose time has passed. Keeps the input order.
+List<AgendaItem> upcomingItems(
+  List<AgendaItem> items, {
+  required AppClock clock,
+  required String zone,
+}) => <AgendaItem>[
+  for (final AgendaItem item in items)
+    if (!item.done &&
+        !(item.isEvent &&
+            eventIsOver(
+              eventSpanOfItem(item),
+              now: clock.now(),
+              zones: clock.zones,
+              defaultZone: zone,
+            )))
+      item,
+];
+
+/// The next timed item of [upcomingItems] and the one after it, when that one
+/// is on the same day.
 ({AgendaItem? next, AgendaItem? then}) agendaPlan(
   List<AgendaItem> items, {
   required AppClock clock,
   required String zone,
 }) {
-  final upcoming = items
-      .where(
-        (item) =>
-            item.startMinutes != null &&
-            !item.done &&
-            !agendaItemIsPast(item, clock: clock, zone: zone),
-      )
-      .toList();
+  final upcoming = upcomingItems(
+    items,
+    clock: clock,
+    zone: zone,
+  ).where((item) => item.startMinutes != null).toList();
   if (upcoming.isEmpty) return (next: null, then: null);
   final next = upcoming.first;
   final then = upcoming.length > 1 && upcoming[1].day == next.day
@@ -362,6 +437,8 @@ String eventSpan(AgendaItem item) {
 /// Human calendar/source name without shipping sample account names.
 String sourceLabel(String? source) {
   if (source == null || source.isEmpty) return 'Calendar';
+  // A phone calendar id is a number. It is never a name, so it is not shown.
+  if (RegExp(r'^\d+$').hasMatch(source)) return 'Calendar';
   final s = source.toLowerCase();
   if (s.contains('google')) return 'Google Calendar';
   if (s.contains('outlook') || s.contains('microsoft')) return 'Outlook';
@@ -369,16 +446,28 @@ String sourceLabel(String? source) {
   return source[0].toUpperCase() + source.substring(1);
 }
 
-/// The `from` line under an agenda row.
-String agendaFrom(AgendaItem item, {required Map<String, Setting> settings}) {
-  if (item.isEvent) return sourceLabel(item.sourceAccount);
+/// The `from` line under an agenda row. An event names the calendars it came
+/// from. A task says "also in" its calendar only while writing is on, the
+/// sync is "both ways" and a home calendar is set.
+String agendaFrom(
+  AgendaItem item, {
+  required Map<String, Setting> settings,
+  Map<String, String> names = const <String, String>{},
+  bool writesOn = false,
+}) {
+  if (item.isEvent) {
+    final ids = item.sourceCalendarIds.isNotEmpty
+        ? item.sourceCalendarIds
+        : <String>[item.sourceAccount ?? ''];
+    return calendarNamesText(ids, names);
+  }
   final sync = SettingsRepository.stringOf(
     settings,
     SettingKeys.calendarSyncWay,
   );
   final home = SettingsRepository.stringOf(settings, SettingKeys.calendarHome);
-  if (sync == 'both' && home != null && home.isNotEmpty) {
-    return 'Task, also in ${sourceLabel(home)}';
+  if (writesOn && sync == 'both' && home != null && home.isNotEmpty) {
+    return 'Task, also in ${calendarNameOf(home, names)}';
   }
   return 'Task';
 }

@@ -21,6 +21,7 @@ import 'package:aurora/shell/ports/voice_switch.dart';
 import 'package:aurora/shell/services.dart';
 import 'package:aurora/ui/settings/keys_pane.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
+import 'package:aurora/ui/today/calendar_names.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -244,6 +245,17 @@ Widget shellScope({required ShellEnv env, required Widget child}) =>
         updatesPortProvider.overrideWithValue(env.updates),
         remindersPortProvider.overrideWithValue(env.reminders),
         calendarsPortProvider.overrideWithValue(env.calendars),
+        // The one switch for calendar writing (services.dart); the screens
+        // hide the writing choices while it is off.
+        calendarWritesEnabledProvider.overrideWithValue(calendarWritesEnabled),
+        // Calendar id to name, from the names the calendars port knows.
+        calendarNamesProvider.overrideWith(
+          (Ref ref) => env.calendars.watchPane().map(
+            (CalendarPaneState s) => <String, String>{
+              for (final CalendarChoice c in s.calendars) c.id: c.name,
+            },
+          ),
+        ),
         dataPortProvider.overrideWithValue(env.data),
         shellEnvProvider.overrideWithValue(env),
       ],

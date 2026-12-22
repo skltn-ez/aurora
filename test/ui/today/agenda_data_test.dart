@@ -95,7 +95,7 @@ void main() {
   });
 
   group('agendaPlan', () {
-    test('picks the next unfinished, not-yet-past item and same-day then', () {
+    test('an unfinished task whose time passed stays; done ones do not', () {
       final List<AgendaItem> plan = mergeAgendaItems(<TaskOccurrence>[
         _occ(_task(id: 'past', title: 'Past', timeMinutes: 8 * 60)),
         _occ(
@@ -119,8 +119,9 @@ void main() {
         clock: _clock,
         zone: 'UTC',
       );
-      expect(nx.next?.title, 'Next');
-      expect(nx.then?.title, 'Then');
+      // 'Past' is unfinished, so it stays first; 'Done' is left out.
+      expect(nx.next?.title, 'Past');
+      expect(nx.then?.title, 'Next');
     });
 
     test('then stays null when the second item is another day', () {
@@ -144,20 +145,47 @@ void main() {
       expect(nx.then, isNull);
     });
 
-    test('is empty when everything timed is past or done', () {
-      final List<AgendaItem> plan = mergeAgendaItems(<TaskOccurrence>[
-        _occ(_task(id: 'past', title: 'Past', timeMinutes: 8 * 60)),
-        _occ(
-          _task(id: 'done', title: 'Done', timeMinutes: 10 * 60),
-          done: true,
-        ),
-      ], const <AgendaItem>[]);
+    test('is empty when every timed item is done or an event has ended', () {
+      final List<AgendaItem> plan = mergeAgendaItems(
+        <TaskOccurrence>[
+          _occ(
+            _task(id: 'done', title: 'Done', timeMinutes: 10 * 60),
+            done: true,
+          ),
+        ],
+        <AgendaItem>[
+          _event(key: 'ended', startMinutes: 8 * 60, endMinutes: 8 * 60 + 30),
+        ],
+      );
       final ({AgendaItem? next, AgendaItem? then}) nx = agendaPlan(
         plan,
         clock: _clock,
         zone: 'UTC',
       );
       expect(nx.next, isNull);
+      expect(nx.then, isNull);
+    });
+
+    test('a running event stays; an event with no end counts 30 minutes', () {
+      final List<AgendaItem> plan = mergeAgendaItems(
+        <TaskOccurrence>[],
+        <AgendaItem>[
+          // Started at 8:30, still running at 9:00 (09:00 UTC is the clock).
+          _event(
+            key: 'running',
+            startMinutes: 8 * 60 + 30,
+            endMinutes: 9 * 60 + 15,
+          ),
+          // No end: 30 minutes from 8:00, so over at 8:30.
+          _event(key: 'open', startMinutes: 8 * 60),
+        ],
+      );
+      final ({AgendaItem? next, AgendaItem? then}) nx = agendaPlan(
+        plan,
+        clock: _clock,
+        zone: 'UTC',
+      );
+      expect(nx.next?.eventId, 'running');
       expect(nx.then, isNull);
     });
   });
@@ -378,31 +406,67 @@ void main() {
         _occ(_task(id: 't', timeMinutes: 600)),
       ], const <AgendaItem>[]).single;
       expect(agendaFrom(task, settings: const <String, Setting>{}), 'Task');
+      final Map<String, Setting> both = <String, Setting>{
+        SettingKeys.calendarSyncWay: const Setting(
+          key: SettingKeys.calendarSyncWay,
+          type: 'string',
+          value: 'both',
+        ),
+        SettingKeys.calendarHome: const Setting(
+          key: SettingKeys.calendarHome,
+          type: 'string',
+          value: 'google',
+        ),
+      };
       expect(
         agendaFrom(
           task,
-          settings: <String, Setting>{
-            SettingKeys.calendarSyncWay: const Setting(
-              key: SettingKeys.calendarSyncWay,
-              type: 'string',
-              value: 'both',
-            ),
-            SettingKeys.calendarHome: const Setting(
-              key: SettingKeys.calendarHome,
-              type: 'string',
-              value: 'google',
-            ),
-          },
+          settings: both,
+          names: const <String, String>{'google': 'Google Calendar'},
+          writesOn: true,
         ),
         'Task, also in Google Calendar',
+      );
+      // Writing off: a task never says "also in", whatever the settings say.
+      expect(
+        agendaFrom(
+          task,
+          settings: both,
+          names: const <String, String>{'google': 'Google Calendar'},
+        ),
+        'Task',
       );
       expect(
         agendaFrom(
           _event(sourceAccount: 'phone'),
           settings: const <String, Setting>{},
+          names: const <String, String>{'phone': 'Phone calendar'},
         ),
         'Phone calendar',
       );
+    });
+
+    test('a task names an unknown home as Calendar, never the raw id', () {
+      final AgendaItem task = mergeAgendaItems(<TaskOccurrence>[
+        _occ(_task(id: 't', timeMinutes: 600)),
+      ], const <AgendaItem>[]).single;
+      final String text = agendaFrom(
+        task,
+        settings: <String, Setting>{
+          SettingKeys.calendarSyncWay: const Setting(
+            key: SettingKeys.calendarSyncWay,
+            type: 'string',
+            value: 'both',
+          ),
+          SettingKeys.calendarHome: const Setting(
+            key: SettingKeys.calendarHome,
+            type: 'string',
+            value: '12',
+          ),
+        },
+        writesOn: true,
+      );
+      expect(text, 'Task, also in Calendar');
     });
   });
 }

@@ -67,6 +67,9 @@ class CalendarPane extends ConsumerWidget {
         ref.watch(calendarPaneProvider).value ?? CalendarPaneState.empty;
     final AppClock clock = ref.watch(appClockProvider);
     final bool wayBoth = s.way == 'both';
+    // While writing is off, the writing choices are hidden. The saved settings
+    // are left as they are.
+    final bool writesOn = ref.watch(calendarWritesEnabledProvider);
     final List<String> connected = s.connected;
     final List<CalendarChoice> writable = <CalendarChoice>[
       for (final CalendarChoice c in s.calendars)
@@ -101,19 +104,20 @@ class CalendarPane extends ConsumerWidget {
             value: s.selected.contains(c.id),
             onChanged: (bool on) => port.setCalendarOn(c.id, on),
           ),
-        SettingsPickRow<String>(
-          label: 'Sync',
-          options: const <AuroraSegmentedOption<String>>[
-            AuroraSegmentedOption<String>(value: 'both', label: 'Both ways'),
-            AuroraSegmentedOption<String>(
-              value: 'read',
-              label: 'Only show my events',
-            ),
-          ],
-          selected: s.way,
-          onSelected: (String way) => port.setWay(way),
-        ),
-        if (connected.length > 1 && wayBoth)
+        if (writesOn)
+          SettingsPickRow<String>(
+            label: 'Sync',
+            options: const <AuroraSegmentedOption<String>>[
+              AuroraSegmentedOption<String>(value: 'both', label: 'Both ways'),
+              AuroraSegmentedOption<String>(
+                value: 'read',
+                label: 'Only show my events',
+              ),
+            ],
+            selected: s.way,
+            onSelected: (String way) => port.setWay(way),
+          ),
+        if (writesOn && connected.length > 1 && wayBoth)
           SettingsSwitchRow(
             label: 'Sync between calendars',
             sub:
@@ -122,7 +126,7 @@ class CalendarPane extends ConsumerWidget {
             onChanged: (bool x) =>
                 v.setBool(SettingKeys.calendarSyncBetween, x),
           ),
-        if (wayBoth && writable.isNotEmpty)
+        if (writesOn && wayBoth && writable.isNotEmpty)
           SettingsPickRow<String>(
             label: 'New events go to',
             options: <AuroraSegmentedOption<String>>[
@@ -156,7 +160,9 @@ class CalendarPane extends ConsumerWidget {
       ],
     ];
 
-    final String wayNote = wayBoth
+    final String wayNote = !writesOn
+        ? calendarReadOnlyNote
+        : wayBoth
         ? 'Tasks with a time go to your calendar, and changes on either '
               'side show up on the other.'
         : 'I show your events here and never change your calendar.';

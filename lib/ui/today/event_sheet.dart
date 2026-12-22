@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
 import 'agenda_data.dart';
+import 'calendar_names.dart';
 import 'reminder_picker.dart';
 import 'sheet_bits.dart';
 import 'today_toast.dart';
@@ -39,6 +40,9 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
   final SheetCloseController _close = SheetCloseController();
 
   int? _lead;
+
+  /// The lead the stored copies of this event had when the sheet opened.
+  int? _groupLead;
   String? _home;
   bool _loaded = false;
   bool _saving = false;
@@ -56,11 +60,19 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
     final CalendarEvent? event = ref
         .watch(eventSheetProvider(widget.eventId))
         .value;
+    final int? groupLead = ref
+        .watch(eventGroupLeadProvider(widget.eventId))
+        .value;
+    final Map<String, String> names =
+        ref.watch(calendarNamesProvider).value ?? const <String, String>{};
+    final bool writesOn = ref.watch(calendarWritesEnabledProvider);
     final Set<String> sources =
         ref.watch(eventSourcesProvider).value ?? const <String>{};
-    if (event != null && !_loaded) {
+    if (event != null && groupLead != null && !_loaded) {
       _loaded = true;
-      _lead = event.reminderLeadMinutes;
+      // The lead of the whole event: the longest one among its copies.
+      _groupLead = groupLead;
+      _lead = groupLead;
       _home = event.source;
     }
     _event = event;
@@ -74,8 +86,9 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
       SettingKeys.calendarSyncBetween,
       fallback: false,
     );
+    // No "Keep it in" while writing is off.
     final bool canMove =
-        syncWay == 'both' && !syncBetween && sources.length > 1;
+        writesOn && syncWay == 'both' && !syncBetween && sources.length > 1;
     final List<String> homes = sources.toList()..sort();
 
     return SheetPopGuard(
@@ -126,9 +139,9 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
               children: <Widget>[
                 for (final String home in homes)
                   SheetChip(
-                    label: sourceLabel(home),
+                    label: calendarNameOf(home, names),
                     selected: home == (_home ?? event?.source),
-                    semanticLabel: 'Keep it in ${sourceLabel(home)}',
+                    semanticLabel: 'Keep it in ${calendarNameOf(home, names)}',
                     onTap: () => setState(() => _home = home),
                   ),
               ],
@@ -140,9 +153,11 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
               child: Text(
                 _note(
                   event,
+                  writesOn: writesOn,
                   syncWay: syncWay,
                   syncBetween: syncBetween,
                   sources: sources,
+                  names: names,
                 ),
                 style: theme.text.body15.copyWith(color: c.mute),
               ),
@@ -173,20 +188,24 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
     return '$day, $span';
   }
 
-  /// The quiet source note, following the design's calendar rules.
+  /// The quiet note under the sheet. While writing is off it is the read-only
+  /// note; otherwise it follows the design's calendar rules.
   String _note(
     CalendarEvent event, {
+    required bool writesOn,
     required String? syncWay,
     required bool syncBetween,
     required Set<String> sources,
+    required Map<String, String> names,
   }) {
-    final String from = sourceLabel(event.source);
+    if (!writesOn) return calendarReadOnlyNote;
+    final String from = calendarNameOf(event.source, names);
     if (syncWay != 'both') {
       return 'From $from. Change it there, because I only read your calendar.';
     }
     if (syncBetween && sources.length > 1) {
-      final List<String> names = sources.map(sourceLabel).toList()..sort();
-      return 'Copied in ${names.join(' and ')}.';
+      final List<String> copies = sources.toList()..sort();
+      return 'Copied in ${calendarNamesText(copies, names)}.';
     }
     if (sources.length > 1) {
       return 'Picking another calendar moves the event there.';
@@ -198,28 +217,34 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
     if (_saving) return false;
     final CalendarEvent? event = _event;
     if (event == null) return true;
-    final int lead = _lead ?? event.reminderLeadMinutes;
+    final int current = _groupLead ?? event.reminderLeadMinutes;
+    final int lead = _lead ?? current;
     final String home = _home ?? event.source;
-    if (lead == event.reminderLeadMinutes && home == event.source) {
-      return true;
-    }
+    final bool leadChanged = lead != current;
+    final bool homeChanged = home != event.source;
+    if (!leadChanged && !homeChanged) return true;
     _saving = true;
     try {
-      await ref
-          .read(calendarRepositoryProvider)
-          .upsertEvent(
-            id: event.id,
-            title: event.title,
-            day: event.day,
-            startMinutes: event.startMinutes,
-            endMinutes: event.endMinutes,
-            allDay: event.allDay,
-            timeZone: event.timeZone,
-            source: home,
-            externalId: event.externalId,
-            reminderLeadMinutes: lead,
-            who: 'user',
-          );
+      final CalendarRepository repo = ref.read(calendarRepositoryProvider);
+      // The reminder time applies to every stored copy of this event.
+      if (leadChanged) {
+        await repo.setReminderLeadForGroup(event.id, lead, who: 'user');
+      }
+      if (homeChanged) {
+        await repo.upsertEvent(
+          id: event.id,
+          title: event.title,
+          day: event.day,
+          startMinutes: event.startMinutes,
+          endMinutes: event.endMinutes,
+          allDay: event.allDay,
+          timeZone: event.timeZone,
+          source: home,
+          externalId: event.externalId,
+          reminderLeadMinutes: lead,
+          who: 'user',
+        );
+      }
     } catch (_) {
       if (widget.pageContext.mounted) {
         showTodayToast(

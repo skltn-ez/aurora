@@ -1,6 +1,7 @@
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/data/data.dart';
 import 'package:aurora/ui/shared/shared.dart';
+import 'package:aurora/ui/today/calendar_names.dart';
 import 'package:aurora/ui/today/event_sheet.dart';
 import 'package:aurora/ui/today/plan_sheet.dart';
 import 'package:aurora/ui/today/task_sheet.dart';
@@ -169,9 +170,18 @@ void main() {
     );
     await tester.pumpWidget(
       ProviderScope(
+        key: UniqueKey(),
         overrides: [
           databaseProvider.overrideWithValue(env.db),
           appClockProvider.overrideWithValue(env.ctx),
+          // Writing is off in the app; this test checks the move choice.
+          calendarWritesEnabledProvider.overrideWithValue(true),
+          calendarNamesProvider.overrideWith(
+            (Ref ref) => Stream<Map<String, String>>.value(const {
+              'google': 'Google Calendar',
+              'phone': 'Phone calendar',
+            }),
+          ),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,

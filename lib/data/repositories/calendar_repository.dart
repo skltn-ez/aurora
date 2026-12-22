@@ -1,15 +1,80 @@
 /// Calendar events synced from connected accounts.
+///
+/// Rows are stored one per calendar copy. Listings merge rows that are the
+/// same event (see event_identity.dart) into one [AgendaItem]; the rows stay
+/// in the database.
 library;
 
 import 'package:drift/drift.dart';
 
 import '../aurora_database.dart';
 import '../change_log.dart';
+import '../event_identity.dart';
 import '../ids.dart';
 import '../models.dart';
 import '../snapshots.dart';
 import '../time.dart';
 import '../watch.dart';
+
+/// The identity fields of one stored row.
+EventSpan eventSpanOfRow(CalendarEvent e) => EventSpan(
+  title: e.title,
+  day: e.day,
+  startMinutes: e.startMinutes,
+  endMinutes: e.endMinutes,
+  allDay: e.allDay,
+  timeZone: e.timeZone,
+);
+
+/// The identity fields of a merged agenda item.
+EventSpan eventSpanOfItem(AgendaItem e) => EventSpan(
+  title: e.title,
+  day: e.day,
+  startMinutes: e.startMinutes,
+  endMinutes: e.endMinutes,
+  allDay: e.allDay,
+  timeZone: e.timeZone,
+);
+
+/// Groups stored rows into one list per event, in a stable order. Rows are
+/// resolved with [zones] and [defaultZone].
+List<List<CalendarEvent>> groupEventRows(
+  Iterable<CalendarEvent> rows, {
+  required ZoneResolver zones,
+  required String defaultZone,
+}) => groupSameEvents<CalendarEvent>(
+  rows,
+  spanOf: eventSpanOfRow,
+  idOf: (CalendarEvent e) => e.id,
+  zones: zones,
+  defaultZone: defaultZone,
+);
+
+/// One merged row for a group of rows that are the same event. The first
+/// row (lowest id) gives the title and time; the longest reminder lead wins.
+AgendaItem agendaItemOfGroup(List<CalendarEvent> group) {
+  final CalendarEvent first = group.first;
+  final List<String> sources = <String>{
+    for (final e in group) e.source,
+  }.toList()..sort();
+  return AgendaItem(
+    key: 'event:${first.id}',
+    title: first.title,
+    day: first.day,
+    isEvent: true,
+    startMinutes: first.startMinutes,
+    endMinutes: first.endMinutes,
+    allDay: first.allDay,
+    timeZone: first.timeZone,
+    sourceAccount: first.source,
+    eventId: first.id,
+    eventIds: <String>[for (final e in group) e.id],
+    sourceCalendarIds: sources,
+    reminderLeadMinutes: group
+        .map((CalendarEvent e) => e.reminderLeadMinutes)
+        .reduce((int a, int b) => a > b ? a : b),
+  );
+}
 
 class CalendarRepository {
   CalendarRepository(this.db, this.ctx);
@@ -20,7 +85,7 @@ class CalendarRepository {
   late final _snap = Snapshots(db);
   late final _recorder = ChangeRecorder(db, ctx);
 
-  /// Events overlapping [fromDay]..[toDay].
+  /// Events overlapping [fromDay]..[toDay], one row per stored copy.
   Stream<List<CalendarEvent>> watchRange(String fromDay, String toDay) =>
       watchTables(db, [db.calendarEvents], () async {
         final all = await db.select(db.calendarEvents).get();
@@ -37,43 +102,100 @@ class CalendarRepository {
           });
       });
 
-  /// Upcoming timed events from today through [days] days.
-  Stream<List<AgendaItem>> watchComingUp({int days = 14}) => watchTables(
-    db,
-    [db.calendarEvents],
-    () async {
-      final today = ctx.today();
-      final to = addDays(today, days);
-      final all = await db.select(db.calendarEvents).get();
-      return all
-          .where((e) => e.day.compareTo(today) >= 0 && e.day.compareTo(to) <= 0)
-          .map(_toItem)
-          .toList()
-        ..sort((a, b) {
-          final c = a.day.compareTo(b.day);
-          if (c != 0) return c;
-          return (a.startMinutes ?? 99999).compareTo(b.startMinutes ?? 99999);
-        });
-    },
-  );
+  /// Events from today through [days] days, each real event once: copies of
+  /// the same event (other calendars, or twice in one) merge into one item.
+  Stream<List<AgendaItem>> watchComingUp({int days = 14}) =>
+      watchTables(db, [db.calendarEvents], () async {
+        final today = ctx.today();
+        final to = addDays(today, days);
+        final all = await db.select(db.calendarEvents).get();
+        return mergedItemsOf(
+          all.where(
+            (e) => e.day.compareTo(today) >= 0 && e.day.compareTo(to) <= 0,
+          ),
+        );
+      });
 
-  AgendaItem _toItem(CalendarEvent e) => AgendaItem(
-    key: 'event:${e.id}',
-    title: e.title,
-    day: e.day,
-    isEvent: true,
-    startMinutes: e.startMinutes,
-    endMinutes: e.endMinutes,
-    allDay: e.allDay,
-    timeZone: e.timeZone,
-    sourceAccount: e.source,
-    eventId: e.id,
-    reminderLeadMinutes: e.reminderLeadMinutes,
-  );
+  /// The merged agenda items for [rows], sorted by day then start.
+  List<AgendaItem> mergedItemsOf(Iterable<CalendarEvent> rows) {
+    final items = <AgendaItem>[
+      for (final group in groupEventRows(
+        rows,
+        zones: ctx.zones,
+        defaultZone: ctx.zoneName,
+      ))
+        agendaItemOfGroup(group),
+    ];
+    items.sort((a, b) {
+      final c = a.day.compareTo(b.day);
+      if (c != 0) return c;
+      return (a.startMinutes ?? 99999).compareTo(b.startMinutes ?? 99999);
+    });
+    return items;
+  }
 
   Future<CalendarEvent?> byId(String id) => (db.select(
     db.calendarEvents,
   )..where((e) => e.id.equals(id))).getSingleOrNull();
+
+  /// Every stored row that is the same event as row [id] (including [id]).
+  /// Empty when the row does not exist.
+  Future<List<CalendarEvent>> sameEventRows(String id) async {
+    final row = await byId(id);
+    if (row == null) return const <CalendarEvent>[];
+    final all = await db.select(db.calendarEvents).get();
+    final key = sameEventKey(
+      eventSpanOfRow(row),
+      zones: ctx.zones,
+      defaultZone: ctx.zoneName,
+    );
+    return [
+      for (final e in all)
+        if (sameEventKey(
+              eventSpanOfRow(e),
+              zones: ctx.zones,
+              defaultZone: ctx.zoneName,
+            ) ==
+            key)
+          e,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+  }
+
+  /// Sets the reminder lead of every row that is the same event as [id], in
+  /// one transaction and one change-log entry, so one Undo restores them all.
+  Future<void> setReminderLeadForGroup(
+    String id,
+    int leadMinutes, {
+    String who = 'user',
+  }) => db.transaction(() async {
+    final rows = await sameEventRows(id);
+    if (rows.isEmpty) return;
+    if (rows.every((CalendarEvent r) => r.reminderLeadMinutes == leadMinutes)) {
+      return;
+    }
+    final before = <String, Object?>{};
+    final after = <String, Object?>{};
+    for (final row in rows) {
+      final target = 'event:${row.id}';
+      before[target] = await _snap.event(row.id);
+      await (db.update(
+        db.calendarEvents,
+      )..where((e) => e.id.equals(row.id))).write(
+        CalendarEventsCompanion(
+          reminderLeadMinutes: Value(leadMinutes),
+          updatedAtUtc: Value(ctx.clock().toUtc().toIso8601String()),
+        ),
+      );
+      after[target] = await _snap.event(row.id);
+    }
+    await _recorder.record(
+      who: who,
+      kind: 'calendar',
+      summary: 'Edited ${rows.first.title}',
+      before: before,
+      after: after,
+    );
+  });
 
   /// Insert or update an event coming from a calendar account. [externalId]
   /// + [source] identify it on that account so sync makes no duplicates.

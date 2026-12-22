@@ -15,6 +15,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../../../data/data.dart';
 import 'alarms.dart';
 import 'actions.dart';
+import 'event_groups.dart';
 import 'local_notifications.dart';
 import 'payload.dart';
 import 'planner.dart';
@@ -267,23 +268,14 @@ class ReminderSync {
         ),
     ];
 
+    // One reminder per real event: copies in several calendars merge here.
     final eventRows = await db.select(db.calendarEvents).get();
-    final events = [
-      for (final e in eventRows)
-        if (!e.allDay &&
-            e.startMinutes != null &&
-            e.reminderLeadMinutes > 0 &&
-            e.day.compareTo(fromDay) >= 0 &&
-            e.day.compareTo(toDay) <= 0)
-          EventReminderItem(
-            id: e.id,
-            title: e.title,
-            day: e.day,
-            startMinutes: e.startMinutes!,
-            timeZone: e.timeZone,
-            leadMinutes: e.reminderLeadMinutes,
-          ),
-    ];
+    final events = eventReminderItems(
+      eventRows,
+      ctx: ctx,
+      fromDay: fromDay,
+      toDay: toDay,
+    );
 
     final habitRows = await db.select(db.habits).get();
     final remindedHabits = habitRows

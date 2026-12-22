@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
 import 'agenda_data.dart';
+import 'calendar_names.dart';
 import 'today_actions.dart';
 import 'today_cards.dart';
 import 'today_format.dart';
@@ -52,6 +53,10 @@ class TodayPage extends ConsumerWidget {
     final AuroraColors c = theme.colors;
     final AppClock clock = ref.watch(appClockProvider);
     ref.watch(todayKeyProvider);
+    // Re-builds each minute, so "What's next" drops events as they end.
+    ref.watch(nowTickProvider);
+    final Map<String, String> names =
+        ref.watch(calendarNamesProvider).value ?? const <String, String>{};
     final Map<String, Setting> settings =
         ref.watch(settingsProvider).value ?? const <String, Setting>{};
     final String today = clock.today();
@@ -118,6 +123,7 @@ class TodayPage extends ConsumerWidget {
                 onSeeAll: onOpenAgenda,
                 onOpenCalendars: onOpenCalendars,
                 onOpenItem: openAgendaItem,
+                names: names,
               ),
             ],
             const SizedBox(height: 14),

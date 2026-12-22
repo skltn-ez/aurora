@@ -44,6 +44,8 @@ class AgendaItem {
     this.sourceAccount,
     this.taskId,
     this.eventId,
+    this.eventIds = const <String>[],
+    this.sourceCalendarIds = const <String>[],
     this.done = false,
     this.reminderLeadMinutes = 0,
   });
@@ -59,6 +61,14 @@ class AgendaItem {
   final String? sourceAccount;
   final String? taskId;
   final String? eventId;
+
+  /// Every stored row that makes up this event (one event in several
+  /// calendars, or copies). [eventId] is the first of them. Empty for tasks.
+  final List<String> eventIds;
+
+  /// The calendar ids the event's rows came from, without repeats. Empty for
+  /// tasks. Names are looked up in the UI, never shown raw.
+  final List<String> sourceCalendarIds;
   final bool done;
   final int reminderLeadMinutes;
 }

@@ -19,6 +19,13 @@ import 'package:aurora/shell/table_watch.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 
+/// The one switch for writing to the phone's calendars. False for now: Aurora
+/// only reads them, so no insert, update or delete reaches the provider. The
+/// Calendar settings and the event sheet hide the writing choices while this
+/// is false (see `calendarWritesEnabledProvider`). Set it to true to bring
+/// writing back, in this one place.
+const bool calendarWritesEnabled = false;
+
 /// Builds the update controller. Tests pass a fake; the app uses the default.
 typedef UpdatesFactory = Future<UpdateController> Function();
 
@@ -48,6 +55,7 @@ final class AuroraServices {
              db: db,
              ctx: ctx,
              native: MethodChannelCalendarNative(),
+             allowWrites: calendarWritesEnabled,
            ),
        steps =
            steps ??

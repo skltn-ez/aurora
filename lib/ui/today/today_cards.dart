@@ -54,6 +54,7 @@ class WhatsNextCard extends StatelessWidget {
     this.onSeeAll,
     this.onOpenCalendars,
     this.onOpenItem,
+    this.names = const <String, String>{},
   });
 
   final ({AgendaItem? next, AgendaItem? then}) plan;
@@ -64,6 +65,9 @@ class WhatsNextCard extends StatelessWidget {
   final VoidCallback? onSeeAll;
   final VoidCallback? onOpenCalendars;
   final void Function(BuildContext context, AgendaItem item)? onOpenItem;
+
+  /// Calendar id to name, for the line under an event.
+  final Map<String, String> names;
 
   @override
   Widget build(BuildContext context) {
@@ -129,7 +133,7 @@ class WhatsNextCard extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(top: 3),
                       child: Text(
-                        whatsNextSub(next, settings: settings),
+                        whatsNextSub(next, settings: settings, names: names),
                         style: theme.text.body15.copyWith(color: c.mute),
                       ),
                     ),

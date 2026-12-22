@@ -44,9 +44,23 @@ class Answers {
       final at = o.task.timeMinutes;
       if (!o.done && at != null && at >= now) timed.add((at, o.task.title));
     }
-    for (final e in await calendar.watchRange(today, today).first) {
+    // Same rule as the What's next page: an event is listed until it ends,
+    // and copies of one event are listed once.
+    final events = calendar.mergedItemsOf(
+      await calendar.watchRange(today, today).first,
+    );
+    for (final e in events) {
       final at = e.startMinutes;
-      if (!e.allDay && at != null && at >= now) timed.add((at, e.title));
+      if (e.allDay || at == null) continue;
+      if (eventIsOver(
+        eventSpanOfItem(e),
+        now: ctx.now(),
+        zones: ctx.zones,
+        defaultZone: ctx.zoneName,
+      )) {
+        continue;
+      }
+      timed.add((at, e.title));
     }
     if (timed.isNotEmpty) {
       timed.sort((a, b) => a.$1.compareTo(b.$1));
@@ -82,7 +96,9 @@ class Answers {
   Future<String> _today() async {
     final today = ctx.today();
     final occ = await tasks.occurrencesBetween(today, today);
-    final events = (await calendar.watchRange(today, today).first).length;
+    final events = calendar
+        .mergedItemsOf(await calendar.watchRange(today, today).first)
+        .length;
     if (occ.isEmpty && events == 0) return 'Nothing is planned for today.';
     final done = occ.where((o) => o.done).length;
     final left = occ.length - done;
