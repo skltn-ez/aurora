@@ -15,6 +15,7 @@ import 'package:aurora/platform/voice/src/voice_service.dart';
 import 'package:aurora/shell/ports/calendars_port.dart';
 import 'package:aurora/shell/ports/data_port.dart';
 import 'package:aurora/shell/ports/key_store_port.dart';
+import 'package:aurora/shell/ports/own_services_port.dart';
 import 'package:aurora/shell/ports/reminders_port.dart';
 import 'package:aurora/shell/ports/updates_port.dart';
 import 'package:aurora/shell/ports/voice_switch.dart';
@@ -44,13 +45,16 @@ final class ShellEnv {
     this.clients = const <http.Client>[],
     this.switchingVoice,
     this.ownServices,
-  }) : _zoneChanges = zoneChanges ?? StreamController<void>.broadcast();
+    OwnServicesPort? ownServicesPort,
+  }) : _zoneChanges = zoneChanges ?? StreamController<void>.broadcast(),
+       ownServicesPort = ownServicesPort ?? const UnavailableOwnServicesPort();
 
   final AuroraDatabase db;
   final AppClock clock;
   final AuroraServices services;
   final KeyStore keys;
   final OwnServiceStore? ownServices;
+  final OwnServicesPort ownServicesPort;
   final Voice voice;
   final Assistant assistant;
   final AuroraUpdatesPort updates;
@@ -137,6 +141,14 @@ final class ShellEnv {
       setting: () => settings.getString(kVoiceServiceSetting),
       vault: vault,
     );
+    final AuroraOwnServicesPort ownServicesPort = AuroraOwnServicesPort(
+      store: vault.ownServices,
+      tester: OwnServiceTester(
+        transport: aiTransport,
+        store: vault.ownServices,
+      ),
+      settings: settings,
+    );
     return ShellEnv(
       db: db,
       clock: clock,
@@ -159,6 +171,7 @@ final class ShellEnv {
       clients: <http.Client>[aiClient],
       switchingVoice: voice,
       ownServices: vault.ownServices,
+      ownServicesPort: ownServicesPort,
     );
   }
 }
@@ -246,6 +259,7 @@ Widget shellScope({required ShellEnv env, required Widget child}) =>
         assistantProvider.overrideWithValue(env.assistant),
         voiceProvider.overrideWithValue(env.voice),
         keyStoreProvider.overrideWithValue(env.keys),
+        ownServicesPortProvider.overrideWithValue(env.ownServicesPort),
         if (env.ownServices != null)
           savedOwnServicesProvider.overrideWithValue(
             () async => env.ownServices!.list(),

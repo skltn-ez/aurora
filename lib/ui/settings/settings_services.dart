@@ -11,6 +11,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../platform/reminders/reminders.dart';
 import '../../platform/updates/updates.dart';
 
+export 'own_services.dart';
+
 /// One service the user can bring their own key for. The key itself never
 /// reaches the UI; only its last four characters are ever shown.
 class KeyProviderInfo {

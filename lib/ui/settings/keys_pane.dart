@@ -12,6 +12,7 @@ import 'key_sheet.dart';
 import 'settings_panes_a.dart';
 import 'settings_providers.dart';
 import 'settings_rows.dart';
+import '../../platform/voice/src/voice_service.dart' show kVoiceServiceSetting;
 import 'settings_services.dart';
 import 'settings_values.dart';
 
@@ -19,7 +20,7 @@ import 'settings_values.dart';
 /// belong to this pane). The agent pick stores an AiService name —
 /// 'claude', 'openai' or 'gemini' — or 'builtin' for the on-device parser.
 const String kPreferredAgentSetting = 'preferredAgent';
-const String kVoiceProviderSetting = 'voiceProvider';
+const String kVoiceProviderSetting = kVoiceServiceSetting;
 
 const List<(String, String)> _agents = <(String, String)>[
   ('builtin', 'Built in'),
