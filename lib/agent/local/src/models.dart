@@ -205,6 +205,8 @@ final class AddHabit extends LocalAgentResult {
     required this.unit,
     this.repeat = const TaskRepeat.daily(),
     this.time,
+    this.everyMinutes,
+    this.untilMinutes,
     super.spans,
   });
 
@@ -214,6 +216,12 @@ final class AddHabit extends LocalAgentResult {
   final String unit;
   final TaskRepeat repeat;
   final LocalTime? time;
+
+  /// The gap between two reminders of one day. Null when it rings once.
+  final int? everyMinutes;
+
+  /// The last minute of the day it may ring at, in minutes since midnight.
+  final int? untilMinutes;
 }
 
 final class LogHabit extends LocalAgentResult {

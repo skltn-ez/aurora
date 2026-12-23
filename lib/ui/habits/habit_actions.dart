@@ -73,6 +73,8 @@ class HabitActions {
     int? goal,
     String? unit,
     int? reminderMinutes,
+    int? reminderEveryMinutes,
+    int? reminderUntilMinutes,
     List<String> steps = const <String>[],
   }) => habits.createHabit(
     name: name,
@@ -81,6 +83,8 @@ class HabitActions {
     unit: unit,
     weekdays: weekdays,
     reminderMinutes: reminderMinutes,
+    reminderEveryMinutes: reminderEveryMinutes,
+    reminderUntilMinutes: reminderUntilMinutes,
     timeZone: reminderMinutes == null ? null : clock.zoneName,
     steps: steps,
   );
@@ -102,13 +106,24 @@ Habit habitWithChanges(
   int? goal,
   String? unit,
   int? reminderMinutes,
+  int? reminderEveryMinutes,
+  int? reminderUntilMinutes,
   required String zone,
-}) => current.copyWith(
-  name: name,
-  kind: kind,
-  goal: Value<int?>(kind == 'count' ? goal : null),
-  unit: Value<String?>(kind == 'count' ? unit : null),
-  weekdays: weekdaysCsv(weekdays),
-  reminderMinutes: Value<int?>(reminderMinutes),
-  timeZone: Value<String?>(reminderMinutes == null ? null : zone),
-);
+}) {
+  final repeat = cleanHabitRepeat(
+    reminderMinutes,
+    reminderEveryMinutes,
+    reminderUntilMinutes,
+  );
+  return current.copyWith(
+    name: name,
+    kind: kind,
+    goal: Value<int?>(kind == 'count' ? goal : null),
+    unit: Value<String?>(kind == 'count' ? unit : null),
+    weekdays: weekdaysCsv(weekdays),
+    reminderMinutes: Value<int?>(reminderMinutes),
+    reminderEveryMinutes: Value<int?>(repeat?.every),
+    reminderUntilMinutes: Value<int?>(repeat?.until),
+    timeZone: Value<String?>(reminderMinutes == null ? null : zone),
+  );
+}

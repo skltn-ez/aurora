@@ -24,6 +24,18 @@ const List<String> _weekNames = <String>[
   'Sunday',
 ];
 
+/// "Every hour", "Every 45 min": the gap alone, capitalised for a card line.
+String habitEveryTitle(int minutes) {
+  final String text = habitEveryText(minutes);
+  if (text.isEmpty) return text;
+  return text[0].toUpperCase() + text.substring(1);
+}
+
+/// "1 hour", "45 min": the gap for a control already labelled "Every".
+String habitGapText(int minutes) => minutes == 60
+    ? '1 hour'
+    : habitEveryText(minutes).replaceFirst('every ', '');
+
 /// `1,234` style grouping, as the design writes amounts.
 String habitAmount(int n) {
   final String digits = n.abs().toString();
@@ -151,9 +163,20 @@ class HabitVm {
   double get share => HabitRepository.share(habit, steps.length, entry);
   bool get full => HabitRepository.isDone(habit, steps.length, entry);
 
-  String? get timeText {
-    final int? m = habit.reminderMinutes;
-    return m == null ? null : clockText(m);
+  String? get timeText => habitReminderText(
+    habit.reminderMinutes,
+    habit.reminderEveryMinutes,
+    habit.reminderUntilMinutes,
+  );
+
+  /// Tight lines show only the gap for a repeating reminder.
+  String? get _shortTimeText {
+    final repeat = cleanHabitRepeat(
+      habit.reminderMinutes,
+      habit.reminderEveryMinutes,
+      habit.reminderUntilMinutes,
+    );
+    return repeat == null ? timeText : habitEveryTitle(repeat.every);
   }
 
   /// Value line on the list and in the sheet, e.g. "5 / 8 glasses".
@@ -162,7 +185,7 @@ class HabitVm {
       return '${habitAmount(amount)} / ${habitAmount(goal)} $unit';
     }
     if (isSteps) return '${doneSteps.length} of $stepCount done';
-    return full ? 'Done' : (timeText ?? 'Not yet');
+    return full ? 'Done' : (_shortTimeText ?? 'Not yet');
   }
 
   /// Short value for the side-by-side tiles. A step counter shows just the
@@ -173,7 +196,7 @@ class HabitVm {
       return isAuto ? habitAmount(amount) : '$amount / $goal';
     }
     if (isSteps) return '${doneSteps.length} / $stepCount';
-    return timeText ?? 'Tap';
+    return _shortTimeText ?? 'Tap';
   }
 
   /// "8 glasses, every day, 7:00 am" style plan line.

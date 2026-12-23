@@ -10,6 +10,7 @@ library;
 
 import 'package:intl/intl.dart';
 
+import '../../../data/habit_times.dart';
 import '../../../data/time.dart';
 
 /// What a planned reminder is for.
@@ -81,6 +82,8 @@ class HabitReminderItem {
     required this.name,
     required this.day,
     required this.reminderMinutes,
+    this.everyMinutes,
+    this.untilMinutes,
     this.timeZone,
     this.done = false,
   });
@@ -89,8 +92,13 @@ class HabitReminderItem {
   final String name;
   final String day;
 
-  /// Wall-clock minute of day for the reminder.
+  /// Wall-clock minute of day for the first reminder.
   final int reminderMinutes;
+
+  /// Repeat gap and last reminder minute, when this habit reminds more than
+  /// once a day. Null means it reminds once at [reminderMinutes].
+  final int? everyMinutes;
+  final int? untilMinutes;
   final String? timeZone;
   final bool done;
 }
@@ -140,9 +148,11 @@ class PlannedReminder {
     required this.automatic,
   });
 
-  /// Stable identity: `task:<id>:<day>`, `event:<id>:<day>` or
-  /// `habit:<id>:<day>`. The scheduler derives the OS notification id from it,
-  /// so the same plan always produces the same ids.
+  /// Stable identity: `task:<id>:<day>`, `event:<id>:<day>`,
+  /// `habit:<id>:<day>` for a habit that reminds once, or
+  /// `habit:<id>:<day>:<minute>` for each time of a repeating habit. The
+  /// scheduler derives the OS notification id from it, so the same plan always
+  /// produces the same ids.
   final String key;
   final ReminderKind kind;
 
@@ -172,8 +182,14 @@ class PlannedReminder {
   final bool automatic;
 }
 
-/// The most reminders the plan will ever produce, soonest first.
+/// The most single-item reminders the plan will produce, soonest first. Kept
+/// separate from repeating habits so they can never push out a task, event or
+/// single habit reminder.
 const int reminderPlanCap = 200;
+
+/// The most reminders the plan will ever produce in total, soonest first.
+/// Android allows 500 alarms per app; 400 leaves room for snoozes and tests.
+const int reminderTotalPlanCap = 400;
 
 /// How many days ahead the plan covers, today included.
 const int reminderHorizonDays = 14;
@@ -283,7 +299,9 @@ PlannedReminder? _finish(
 }
 
 /// Work out every reminder that should be pending, soonest first, capped at
-/// [cap].
+/// [cap] and never more than [reminderTotalPlanCap]. Single reminders are
+/// chosen first, up to [reminderPlanCap], so repeating habits can never push
+/// out a task, event or single habit reminder.
 ///
 /// Quiet-hours rule: an exact time the user picked (a task's time, an event's
 /// start, a habit's reminder minute) still rings inside quiet hours; only
@@ -296,14 +314,15 @@ List<PlannedReminder> planReminders({
   List<EventReminderItem> events = const [],
   List<HabitReminderItem> habits = const [],
   int horizonDays = reminderHorizonDays,
-  int cap = reminderPlanCap,
+  int cap = reminderTotalPlanCap,
 }) {
   final fromDay = ctx.today();
   final toDay = addDays(fromDay, horizonDays);
   bool inWindow(String day) =>
       day.compareTo(fromDay) >= 0 && day.compareTo(toDay) <= 0;
 
-  final plan = <PlannedReminder>[];
+  final singles = <PlannedReminder>[];
+  final repeats = <PlannedReminder>[];
 
   for (final t in tasks) {
     if (t.done || !inWindow(t.day)) continue;
@@ -329,7 +348,7 @@ List<PlannedReminder> planReminders({
         automatic: false,
         bodyMinute: t.timeMinutes!,
       );
-      if (r != null) plan.add(r);
+      if (r != null) singles.add(r);
     } else {
       // Untimed task: an automatic nudge at the default reminder time, held
       // by quiet hours when it would land inside them.
@@ -353,7 +372,7 @@ List<PlannedReminder> planReminders({
         bodyDay: day,
         bodyMinute: minute,
       );
-      if (r != null) plan.add(r);
+      if (r != null) singles.add(r);
     }
   }
 
@@ -378,32 +397,54 @@ List<PlannedReminder> planReminders({
       automatic: false,
       bodyMinute: e.startMinutes,
     );
-    if (r != null) plan.add(r);
+    if (r != null) singles.add(r);
   }
 
   for (final h in habits) {
     if (h.done || !inWindow(h.day)) continue;
     final zone = _zoneOf(h.timeZone, settings);
-    final ring = resolveLocal(zone, h.day, h.reminderMinutes, ctx.zones);
-    final r = _finish(
-      ctx,
-      settings,
-      key: 'habit:${h.id}:${h.day}',
-      kind: ReminderKind.habit,
-      refId: h.id,
-      day: h.day,
-      title: h.name,
-      ringAtUtc: ring,
-      zone: zone,
-      automatic: false,
-      bodyMinute: h.reminderMinutes,
+    final times = habitReminderTimes(
+      h.reminderMinutes,
+      h.everyMinutes,
+      h.untilMinutes,
     );
-    if (r != null) plan.add(r);
+    final repeating =
+        cleanHabitRepeat(h.reminderMinutes, h.everyMinutes, h.untilMinutes) !=
+        null;
+    for (final minute in times) {
+      final ring = resolveLocal(zone, h.day, minute, ctx.zones);
+      final r = _finish(
+        ctx,
+        settings,
+        key: repeating
+            ? 'habit:${h.id}:${h.day}:$minute'
+            : 'habit:${h.id}:${h.day}',
+        kind: ReminderKind.habit,
+        refId: h.id,
+        day: h.day,
+        title: h.name,
+        ringAtUtc: ring,
+        zone: zone,
+        automatic: false,
+        bodyMinute: minute,
+      );
+      if (r != null) (repeating ? repeats : singles).add(r);
+    }
   }
 
-  plan.sort((a, b) {
+  int compare(PlannedReminder a, PlannedReminder b) {
     final c = a.ringAtUtc.compareTo(b.ringAtUtc);
     return c != 0 ? c : a.key.compareTo(b.key);
-  });
-  return plan.length <= cap ? plan : plan.sublist(0, cap);
+  }
+
+  singles.sort(compare);
+  repeats.sort(compare);
+
+  final totalCap = cap < reminderTotalPlanCap ? cap : reminderTotalPlanCap;
+  final singleCap = totalCap < reminderPlanCap ? totalCap : reminderPlanCap;
+  final plan = <PlannedReminder>[...singles.take(singleCap)];
+  final remaining = totalCap - plan.length;
+  if (remaining > 0) plan.addAll(repeats.take(remaining));
+  plan.sort(compare);
+  return plan;
 }

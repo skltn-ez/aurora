@@ -165,13 +165,18 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     :final unit,
     :final weekdays,
     :final reminderMinutes,
+    :final everyMinutes,
+    :final untilMinutes,
   ) =>
     (
       name,
       () {
-        final String timeSuffix = reminderMinutes == null
-            ? ''
-            : ', ${clockText(reminderMinutes)}';
+        final String? reminder = habitReminderText(
+          reminderMinutes,
+          everyMinutes,
+          untilMinutes,
+        );
+        final String timeSuffix = reminder == null ? '' : ', $reminder';
         final String days = _habitDaysText(weekdays);
         return switch (kind) {
           'count' => 'Goal ${goal ?? 1} $unit$timeSuffix'.trim(),
@@ -333,6 +338,34 @@ String readableDates(String text, String today) {
       return year == thisYear
           ? '$day, ${p.day} $month'
           : '$day, ${p.day} $month $year';
+    },
+  );
+}
+
+/// Every 24-hour time in [text] as the app says it: "13:00" becomes
+/// "1:00 pm".
+///
+/// Left alone: text that already says am or pm, a score or a ratio such as
+/// "16:9", a duration that counts seconds ("01:20:30"), a time with seconds
+/// ("13:00:15"), and digits inside a longer number ("v113:00").
+String readableClock(String text) {
+  return text.replaceAllMapped(
+    RegExp(r'(?<![\w:.])(\d{1,2}):(\d{2})(?![\w:]|\.\d)'),
+    (match) {
+      final int hour = int.parse(match.group(1)!);
+      final int minute = int.parse(match.group(2)!);
+      if (hour > 23) return match.group(0)!;
+      final int after = match.end;
+      if (after < text.length) {
+        final String rest = text.substring(after);
+        if (RegExp(
+          r'^\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)',
+          caseSensitive: false,
+        ).hasMatch(rest)) {
+          return match.group(0)!;
+        }
+      }
+      return clockText(hour * 60 + minute);
     },
   );
 }

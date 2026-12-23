@@ -81,6 +81,8 @@ final class AddHabitAction extends AssistantAction {
     this.goal,
     this.unit = '',
     this.reminderMinutes,
+    this.everyMinutes,
+    this.untilMinutes,
   });
 
   final String name;
@@ -92,7 +94,17 @@ final class AddHabitAction extends AssistantAction {
   final List<int> weekdays;
   final int? goal;
   final String unit;
+
+  /// The first reminder of the day, or null.
   final int? reminderMinutes;
+
+  /// The gap between reminders when the habit rings more than once a day, or
+  /// null for a habit that reminds once. [reminderMinutes] is the first one.
+  final int? everyMinutes;
+
+  /// The last minute of the day a repeating reminder may ring at, or null for
+  /// the default end. Only read when [everyMinutes] is set.
+  final int? untilMinutes;
 
   @override
   CardKind get cardKind => CardKind.habit;
@@ -109,6 +121,8 @@ final class AddHabitAction extends AssistantAction {
     'goal': goal,
     'unit': unit,
     'reminder': reminderMinutes,
+    'every': everyMinutes,
+    'until': untilMinutes,
   };
 }
 

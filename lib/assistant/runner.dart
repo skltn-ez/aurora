@@ -98,6 +98,8 @@ class ActionRunner {
           unit: a.unit.isEmpty ? null : a.unit,
           weekdays: a.weekdays.toSet(),
           reminderMinutes: a.reminderMinutes,
+          reminderEveryMinutes: a.everyMinutes,
+          reminderUntilMinutes: a.untilMinutes,
           who: _who,
         );
         return h.id;

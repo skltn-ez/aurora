@@ -63,7 +63,7 @@ extension _ServiceAnswers on AssistantEngine {
     required String text,
   }) async {
     final steps = <Step>[];
-    final answer = readableDates(value.text.trim(), ctx.today());
+    final answer = readableClock(readableDates(value.text.trim(), ctx.today()));
     if (isOnlyQuestion(text)) {
       // The answer comes first; the reading steps follow it.
       if (answer.isNotEmpty) steps.add(SayStep(answer));
@@ -77,15 +77,15 @@ extension _ServiceAnswers on AssistantEngine {
       if (steps.isEmpty) steps.add(const SayStep(onlyLookedAnswer));
       return steps;
     }
+    final plan = <Step>[];
     final unchanged = <String>[];
-    if (answer.isNotEmpty) steps.add(SayStep(answer));
     final result = _withDefaultLead(
       value.result,
       await settings.getInt(SettingKeys.reminderLeadMinutes, fallback: 10),
     );
     if (result != null && result is! NotUnderstood) {
       final sg = await _taskGroup(text, result);
-      steps.addAll(
+      plan.addAll(
         await _planner(currency).plan(
           result,
           fromService: true,
@@ -94,6 +94,14 @@ extension _ServiceAnswers on AssistantEngine {
         ),
       );
     }
+    final changesData = plan.any(
+      (Step step) => step is ActStep || step is UndoLastStep,
+    );
+    // Words next to a change can claim more than the change did, so only a
+    // service that also asked something keeps them beside a write.
+    final showWords = answer.isNotEmpty && (!changesData || value.hasQuestion);
+    if (showWords) steps.add(SayStep(answer));
+    steps.addAll(plan);
     // Words that say nothing and a change that says nothing still say this.
     if (steps.isEmpty) {
       if (unchanged.isNotEmpty) {

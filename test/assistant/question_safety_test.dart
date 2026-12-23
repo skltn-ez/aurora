@@ -63,7 +63,7 @@ void main() {
         expect(await changeCards(rig), isEmpty);
         expect(
           textsOf(await rig.chat()),
-          contains('Call the bank is at 10:00 today.'),
+          contains('Call the bank is at 10:00 am today.'),
         );
       },
     );
@@ -402,6 +402,39 @@ void main() {
 
     test('text without a date is unchanged', () {
       expect(readableDates('Nothing on then.', today), 'Nothing on then.');
+    });
+  });
+
+  group('readableClock', () {
+    test('24-hour times are written the way the app says them', () {
+      expect(readableClock('Dentist at 13:00.'), 'Dentist at 1:00 pm.');
+      expect(readableClock('Take it at 09:30.'), 'Take it at 9:30 am.');
+      expect(
+        readableClock('Between 13:00 and 18:45.'),
+        'Between 1:00 pm and 6:45 pm.',
+      );
+    });
+
+    test('a time that already says am or pm is left alone', () {
+      expect(readableClock('At 13:00 pm.'), 'At 13:00 pm.');
+      expect(readableClock('At 09:30 a.m.'), 'At 09:30 a.m.');
+      expect(readableClock('At 1:00 pm.'), 'At 1:00 pm.');
+    });
+
+    test('scores, ratios and seconds are left alone', () {
+      expect(readableClock('Score 16:9.'), 'Score 16:9.');
+      expect(readableClock('Ratio 16:9 and 4:3.'), 'Ratio 16:9 and 4:3.');
+      expect(readableClock('Duration 01:20:30.'), 'Duration 01:20:30.');
+      expect(readableClock('At 13:00:15.'), 'At 13:00:15.');
+    });
+
+    test('digits inside a longer number are left alone', () {
+      expect(readableClock('Code v113:00 here.'), 'Code v113:00 here.');
+      expect(readableClock('ref 113:00'), 'ref 113:00');
+    });
+
+    test('text without a time is unchanged', () {
+      expect(readableClock('Nothing on then.'), 'Nothing on then.');
     });
   });
 }

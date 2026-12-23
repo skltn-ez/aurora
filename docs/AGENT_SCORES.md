@@ -64,6 +64,10 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 49 recent messages for the AI | OpenCode, coarena gpt-6-luna | logic | yes, with fixes | a hidden field where a parameter was enough | 7 min |
 | 23 Dec | 50 time limit for one request | OpenCode, Freepi deepseek-v4.1-flash | logic | yes | nothing. apinex stopped before it, its access had expired | 12 min |
 | 23 Dec | 51 putting a copy back, the screen | OpenCode, deepseek-v4.1-flash-free | screen | yes | nothing in review, all tests passed at once | 13 min |
+| 23 Dec | 52 alarms for habits that repeat during the day | OpenCode, tokenharbour2 deepseek-v4.1-flash:free | logic | yes | nothing, all tests passed at once | 4 min |
+| 23 Dec | 53 "every hour" in Talk, replies from what was saved | OpenCode, Freepi deepseek-v4.1-flash, then deepseek-v4.1-flash-free | logic | yes, with fixes | Freepi stopped to ask three times and did half; the free one finished it, but missed "until 6 pm" and "every 24 hours" | 35 min |
+| 23 Dec | 54 habit form with repeats | OpenCode, deepseek-v4.1-flash-free | screen | yes, with fixes | overflow with large text, "Every: Every hour", Repeat reset the time | 6 min |
+| 23 Dec | 55 moving the habit cards freely | OpenCode, tokenharbour2 deepseek-v4.1-flash:free | screen | yes, unfinished | good gesture code; its free allowance ended before the tests | 20 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

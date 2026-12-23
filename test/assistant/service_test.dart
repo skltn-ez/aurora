@@ -31,33 +31,31 @@ void main() {
       },
     );
 
-    test(
-      'an unclear sentence goes to the service and its answer is used',
-      () async {
-        final ai = FakeAi()
-          ..script.add(
-            claudeText(
-              understandText([
-                aiAction(
-                  action: 'add_task',
-                  title: 'Water plants',
-                  day: '2025-12-23',
-                  time: '07:00',
-                ),
-              ], answer: 'Added for tomorrow morning.'),
-            ),
-          );
-        final rig = Rig(env, transport: ai.transport);
-        await rig.saveClaudeKey();
+    test('an unclear sentence goes to the service and its action saves without '
+        'its words', () async {
+      final ai = FakeAi()
+        ..script.add(
+          claudeText(
+            understandText([
+              aiAction(
+                action: 'add_task',
+                title: 'Water plants',
+                day: '2025-12-23',
+                time: '07:00',
+              ),
+            ], answer: 'Added for tomorrow morning.'),
+          ),
+        );
+      final rig = Rig(env, transport: ai.transport);
+      await rig.saveClaudeKey();
 
-        await rig.engine.send(unclear);
+      await rig.engine.send(unclear);
 
-        expect(ai.requests, hasLength(1));
-        final entries = await rig.chat();
-        expect(textsOf(entries), contains('Added for tomorrow morning.'));
-        expect((await tasks()).map((Task t) => t.title), ['Water plants']);
-      },
-    );
+      expect(ai.requests, hasLength(1));
+      final entries = await rig.chat();
+      expect(textsOf(entries), isNot(contains('Added for tomorrow morning.')));
+      expect((await tasks()).map((Task t) => t.title), ['Water plants']);
+    });
 
     test('a failed service falls back once and says so', () async {
       final ai = FakeAi()..script.add('offline');

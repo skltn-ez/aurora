@@ -35,7 +35,8 @@ void main() {
       expect(textsOf(await rig.chat()), isNot(contains('Sure.')));
     });
 
-    test('a service action wins over what the parser read', () async {
+    test('a service action wins over what the parser read, without its '
+        'words', () async {
       final ai = FakeAi()
         ..script.add(
           claudeText(
@@ -57,7 +58,7 @@ void main() {
       expect((await tasks()).map((Task t) => t.title), ['Call Sam']);
       expect(
         textsOf(await rig.chat()),
-        contains('Added for tomorrow morning.'),
+        isNot(contains('Added for tomorrow morning.')),
       );
     });
   });

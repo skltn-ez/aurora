@@ -553,3 +553,13 @@ final RegExp _eveningWordPattern = RegExp(
 /// morning.
 bool _isMorningContext(String text) =>
     _morningWordPattern.hasMatch(text) && !_eveningWordPattern.hasMatch(text);
+
+/// The number a word or digits stand for ("two" is 2, "30" is 30). Null when
+/// it is neither.
+int? wordNumber(String raw) => _wordNumber(raw);
+
+/// A clock time from an hour, a minute and an optional am/pm marker, read the
+/// way a bare hour is read elsewhere: 1 to 6 is the afternoon, 7 to 11 the
+/// morning, and 12 is noon. Null for an hour or minute that cannot exist.
+LocalTime? clockTimeFrom(int hour, int minute, String? ampm) =>
+    _clockFromParts(hour: hour, minute: minute, ampm: ampm, periodHint: null);

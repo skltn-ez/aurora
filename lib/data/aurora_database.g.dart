@@ -1497,6 +1497,26 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _reminderEveryMinutesMeta =
+      const VerificationMeta('reminderEveryMinutes');
+  @override
+  late final GeneratedColumn<int> reminderEveryMinutes = GeneratedColumn<int>(
+    'reminder_every_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _reminderUntilMinutesMeta =
+      const VerificationMeta('reminderUntilMinutes');
+  @override
+  late final GeneratedColumn<int> reminderUntilMinutes = GeneratedColumn<int>(
+    'reminder_until_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _autoMeta = const VerificationMeta('auto');
   @override
   late final GeneratedColumn<bool> auto = GeneratedColumn<bool>(
@@ -1552,6 +1572,8 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     weekdays,
     reminderMinutes,
     timeZone,
+    reminderEveryMinutes,
+    reminderUntilMinutes,
     auto,
     source,
     createdAtUtc,
@@ -1621,6 +1643,24 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
       context.handle(
         _timeZoneMeta,
         timeZone.isAcceptableOrUnknown(data['time_zone']!, _timeZoneMeta),
+      );
+    }
+    if (data.containsKey('reminder_every_minutes')) {
+      context.handle(
+        _reminderEveryMinutesMeta,
+        reminderEveryMinutes.isAcceptableOrUnknown(
+          data['reminder_every_minutes']!,
+          _reminderEveryMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('reminder_until_minutes')) {
+      context.handle(
+        _reminderUntilMinutesMeta,
+        reminderUntilMinutes.isAcceptableOrUnknown(
+          data['reminder_until_minutes']!,
+          _reminderUntilMinutesMeta,
+        ),
       );
     }
     if (data.containsKey('auto')) {
@@ -1698,6 +1738,14 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         DriftSqlType.string,
         data['${effectivePrefix}time_zone'],
       ),
+      reminderEveryMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_every_minutes'],
+      ),
+      reminderUntilMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reminder_until_minutes'],
+      ),
       auto: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}auto'],
@@ -1743,6 +1791,14 @@ class Habit extends DataClass implements Insertable<Habit> {
   final int? reminderMinutes;
   final String? timeZone;
 
+  /// Minutes between reminders on one day, null = one reminder a day. The
+  /// first one is at [reminderMinutes].
+  final int? reminderEveryMinutes;
+
+  /// Wall-clock minute of day after which repeats stop, null when there are
+  /// no repeats.
+  final int? reminderUntilMinutes;
+
   /// True when progress is filled automatically (e.g. step counter).
   final bool auto;
 
@@ -1759,6 +1815,8 @@ class Habit extends DataClass implements Insertable<Habit> {
     required this.weekdays,
     this.reminderMinutes,
     this.timeZone,
+    this.reminderEveryMinutes,
+    this.reminderUntilMinutes,
     required this.auto,
     required this.source,
     required this.createdAtUtc,
@@ -1783,6 +1841,12 @@ class Habit extends DataClass implements Insertable<Habit> {
     if (!nullToAbsent || timeZone != null) {
       map['time_zone'] = Variable<String>(timeZone);
     }
+    if (!nullToAbsent || reminderEveryMinutes != null) {
+      map['reminder_every_minutes'] = Variable<int>(reminderEveryMinutes);
+    }
+    if (!nullToAbsent || reminderUntilMinutes != null) {
+      map['reminder_until_minutes'] = Variable<int>(reminderUntilMinutes);
+    }
     map['auto'] = Variable<bool>(auto);
     map['source'] = Variable<String>(source);
     map['created_at_utc'] = Variable<String>(createdAtUtc);
@@ -1804,6 +1868,12 @@ class Habit extends DataClass implements Insertable<Habit> {
       timeZone: timeZone == null && nullToAbsent
           ? const Value.absent()
           : Value(timeZone),
+      reminderEveryMinutes: reminderEveryMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderEveryMinutes),
+      reminderUntilMinutes: reminderUntilMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reminderUntilMinutes),
       auto: Value(auto),
       source: Value(source),
       createdAtUtc: Value(createdAtUtc),
@@ -1825,6 +1895,12 @@ class Habit extends DataClass implements Insertable<Habit> {
       weekdays: serializer.fromJson<String>(json['weekdays']),
       reminderMinutes: serializer.fromJson<int?>(json['reminderMinutes']),
       timeZone: serializer.fromJson<String?>(json['timeZone']),
+      reminderEveryMinutes: serializer.fromJson<int?>(
+        json['reminderEveryMinutes'],
+      ),
+      reminderUntilMinutes: serializer.fromJson<int?>(
+        json['reminderUntilMinutes'],
+      ),
       auto: serializer.fromJson<bool>(json['auto']),
       source: serializer.fromJson<String>(json['source']),
       createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
@@ -1843,6 +1919,8 @@ class Habit extends DataClass implements Insertable<Habit> {
       'weekdays': serializer.toJson<String>(weekdays),
       'reminderMinutes': serializer.toJson<int?>(reminderMinutes),
       'timeZone': serializer.toJson<String?>(timeZone),
+      'reminderEveryMinutes': serializer.toJson<int?>(reminderEveryMinutes),
+      'reminderUntilMinutes': serializer.toJson<int?>(reminderUntilMinutes),
       'auto': serializer.toJson<bool>(auto),
       'source': serializer.toJson<String>(source),
       'createdAtUtc': serializer.toJson<String>(createdAtUtc),
@@ -1859,6 +1937,8 @@ class Habit extends DataClass implements Insertable<Habit> {
     String? weekdays,
     Value<int?> reminderMinutes = const Value.absent(),
     Value<String?> timeZone = const Value.absent(),
+    Value<int?> reminderEveryMinutes = const Value.absent(),
+    Value<int?> reminderUntilMinutes = const Value.absent(),
     bool? auto,
     String? source,
     String? createdAtUtc,
@@ -1874,6 +1954,12 @@ class Habit extends DataClass implements Insertable<Habit> {
         ? reminderMinutes.value
         : this.reminderMinutes,
     timeZone: timeZone.present ? timeZone.value : this.timeZone,
+    reminderEveryMinutes: reminderEveryMinutes.present
+        ? reminderEveryMinutes.value
+        : this.reminderEveryMinutes,
+    reminderUntilMinutes: reminderUntilMinutes.present
+        ? reminderUntilMinutes.value
+        : this.reminderUntilMinutes,
     auto: auto ?? this.auto,
     source: source ?? this.source,
     createdAtUtc: createdAtUtc ?? this.createdAtUtc,
@@ -1891,6 +1977,12 @@ class Habit extends DataClass implements Insertable<Habit> {
           ? data.reminderMinutes.value
           : this.reminderMinutes,
       timeZone: data.timeZone.present ? data.timeZone.value : this.timeZone,
+      reminderEveryMinutes: data.reminderEveryMinutes.present
+          ? data.reminderEveryMinutes.value
+          : this.reminderEveryMinutes,
+      reminderUntilMinutes: data.reminderUntilMinutes.present
+          ? data.reminderUntilMinutes.value
+          : this.reminderUntilMinutes,
       auto: data.auto.present ? data.auto.value : this.auto,
       source: data.source.present ? data.source.value : this.source,
       createdAtUtc: data.createdAtUtc.present
@@ -1913,6 +2005,8 @@ class Habit extends DataClass implements Insertable<Habit> {
           ..write('weekdays: $weekdays, ')
           ..write('reminderMinutes: $reminderMinutes, ')
           ..write('timeZone: $timeZone, ')
+          ..write('reminderEveryMinutes: $reminderEveryMinutes, ')
+          ..write('reminderUntilMinutes: $reminderUntilMinutes, ')
           ..write('auto: $auto, ')
           ..write('source: $source, ')
           ..write('createdAtUtc: $createdAtUtc, ')
@@ -1931,6 +2025,8 @@ class Habit extends DataClass implements Insertable<Habit> {
     weekdays,
     reminderMinutes,
     timeZone,
+    reminderEveryMinutes,
+    reminderUntilMinutes,
     auto,
     source,
     createdAtUtc,
@@ -1948,6 +2044,8 @@ class Habit extends DataClass implements Insertable<Habit> {
           other.weekdays == this.weekdays &&
           other.reminderMinutes == this.reminderMinutes &&
           other.timeZone == this.timeZone &&
+          other.reminderEveryMinutes == this.reminderEveryMinutes &&
+          other.reminderUntilMinutes == this.reminderUntilMinutes &&
           other.auto == this.auto &&
           other.source == this.source &&
           other.createdAtUtc == this.createdAtUtc &&
@@ -1963,6 +2061,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
   final Value<String> weekdays;
   final Value<int?> reminderMinutes;
   final Value<String?> timeZone;
+  final Value<int?> reminderEveryMinutes;
+  final Value<int?> reminderUntilMinutes;
   final Value<bool> auto;
   final Value<String> source;
   final Value<String> createdAtUtc;
@@ -1977,6 +2077,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.weekdays = const Value.absent(),
     this.reminderMinutes = const Value.absent(),
     this.timeZone = const Value.absent(),
+    this.reminderEveryMinutes = const Value.absent(),
+    this.reminderUntilMinutes = const Value.absent(),
     this.auto = const Value.absent(),
     this.source = const Value.absent(),
     this.createdAtUtc = const Value.absent(),
@@ -1992,6 +2094,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.weekdays = const Value.absent(),
     this.reminderMinutes = const Value.absent(),
     this.timeZone = const Value.absent(),
+    this.reminderEveryMinutes = const Value.absent(),
+    this.reminderUntilMinutes = const Value.absent(),
     this.auto = const Value.absent(),
     this.source = const Value.absent(),
     required String createdAtUtc,
@@ -2011,6 +2115,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Expression<String>? weekdays,
     Expression<int>? reminderMinutes,
     Expression<String>? timeZone,
+    Expression<int>? reminderEveryMinutes,
+    Expression<int>? reminderUntilMinutes,
     Expression<bool>? auto,
     Expression<String>? source,
     Expression<String>? createdAtUtc,
@@ -2026,6 +2132,10 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       if (weekdays != null) 'weekdays': weekdays,
       if (reminderMinutes != null) 'reminder_minutes': reminderMinutes,
       if (timeZone != null) 'time_zone': timeZone,
+      if (reminderEveryMinutes != null)
+        'reminder_every_minutes': reminderEveryMinutes,
+      if (reminderUntilMinutes != null)
+        'reminder_until_minutes': reminderUntilMinutes,
       if (auto != null) 'auto': auto,
       if (source != null) 'source': source,
       if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
@@ -2043,6 +2153,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Value<String>? weekdays,
     Value<int?>? reminderMinutes,
     Value<String?>? timeZone,
+    Value<int?>? reminderEveryMinutes,
+    Value<int?>? reminderUntilMinutes,
     Value<bool>? auto,
     Value<String>? source,
     Value<String>? createdAtUtc,
@@ -2058,6 +2170,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       weekdays: weekdays ?? this.weekdays,
       reminderMinutes: reminderMinutes ?? this.reminderMinutes,
       timeZone: timeZone ?? this.timeZone,
+      reminderEveryMinutes: reminderEveryMinutes ?? this.reminderEveryMinutes,
+      reminderUntilMinutes: reminderUntilMinutes ?? this.reminderUntilMinutes,
       auto: auto ?? this.auto,
       source: source ?? this.source,
       createdAtUtc: createdAtUtc ?? this.createdAtUtc,
@@ -2093,6 +2207,12 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     if (timeZone.present) {
       map['time_zone'] = Variable<String>(timeZone.value);
     }
+    if (reminderEveryMinutes.present) {
+      map['reminder_every_minutes'] = Variable<int>(reminderEveryMinutes.value);
+    }
+    if (reminderUntilMinutes.present) {
+      map['reminder_until_minutes'] = Variable<int>(reminderUntilMinutes.value);
+    }
     if (auto.present) {
       map['auto'] = Variable<bool>(auto.value);
     }
@@ -2122,6 +2242,8 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
           ..write('weekdays: $weekdays, ')
           ..write('reminderMinutes: $reminderMinutes, ')
           ..write('timeZone: $timeZone, ')
+          ..write('reminderEveryMinutes: $reminderEveryMinutes, ')
+          ..write('reminderUntilMinutes: $reminderUntilMinutes, ')
           ..write('auto: $auto, ')
           ..write('source: $source, ')
           ..write('createdAtUtc: $createdAtUtc, ')
@@ -10595,6 +10717,8 @@ typedef $$HabitsTableCreateCompanionBuilder = HabitsCompanion Function({
   Value<String> weekdays,
   Value<int?> reminderMinutes,
   Value<String?> timeZone,
+  Value<int?> reminderEveryMinutes,
+  Value<int?> reminderUntilMinutes,
   Value<bool> auto,
   Value<String> source,
   required String createdAtUtc,
@@ -10610,6 +10734,8 @@ typedef $$HabitsTableUpdateCompanionBuilder = HabitsCompanion Function({
   Value<String> weekdays,
   Value<int?> reminderMinutes,
   Value<String?> timeZone,
+  Value<int?> reminderEveryMinutes,
+  Value<int?> reminderUntilMinutes,
   Value<bool> auto,
   Value<String> source,
   Value<String> createdAtUtc,
@@ -10704,6 +10830,16 @@ class $$HabitsTableFilterComposer
 
   ColumnFilters<String> get timeZone => $composableBuilder(
     column: $table.timeZone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderEveryMinutes => $composableBuilder(
+    column: $table.reminderEveryMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reminderUntilMinutes => $composableBuilder(
+    column: $table.reminderUntilMinutes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10827,6 +10963,16 @@ class $$HabitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get reminderEveryMinutes => $composableBuilder(
+    column: $table.reminderEveryMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reminderUntilMinutes => $composableBuilder(
+    column: $table.reminderUntilMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get auto => $composableBuilder(
     column: $table.auto,
     builder: (column) => ColumnOrderings(column),
@@ -10882,6 +11028,16 @@ class $$HabitsTableAnnotationComposer
 
   GeneratedColumn<String> get timeZone =>
       $composableBuilder(column: $table.timeZone, builder: (column) => column);
+
+  GeneratedColumn<int> get reminderEveryMinutes => $composableBuilder(
+    column: $table.reminderEveryMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get reminderUntilMinutes => $composableBuilder(
+    column: $table.reminderUntilMinutes,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<bool> get auto =>
       $composableBuilder(column: $table.auto, builder: (column) => column);
@@ -10986,6 +11142,8 @@ class $$HabitsTableTableManager
                 Value<String> weekdays = const Value.absent(),
                 Value<int?> reminderMinutes = const Value.absent(),
                 Value<String?> timeZone = const Value.absent(),
+                Value<int?> reminderEveryMinutes = const Value.absent(),
+                Value<int?> reminderUntilMinutes = const Value.absent(),
                 Value<bool> auto = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<String> createdAtUtc = const Value.absent(),
@@ -11000,6 +11158,8 @@ class $$HabitsTableTableManager
                 weekdays: weekdays,
                 reminderMinutes: reminderMinutes,
                 timeZone: timeZone,
+                reminderEveryMinutes: reminderEveryMinutes,
+                reminderUntilMinutes: reminderUntilMinutes,
                 auto: auto,
                 source: source,
                 createdAtUtc: createdAtUtc,
@@ -11016,6 +11176,8 @@ class $$HabitsTableTableManager
                 Value<String> weekdays = const Value.absent(),
                 Value<int?> reminderMinutes = const Value.absent(),
                 Value<String?> timeZone = const Value.absent(),
+                Value<int?> reminderEveryMinutes = const Value.absent(),
+                Value<int?> reminderUntilMinutes = const Value.absent(),
                 Value<bool> auto = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 required String createdAtUtc,
@@ -11030,6 +11192,8 @@ class $$HabitsTableTableManager
                 weekdays: weekdays,
                 reminderMinutes: reminderMinutes,
                 timeZone: timeZone,
+                reminderEveryMinutes: reminderEveryMinutes,
+                reminderUntilMinutes: reminderUntilMinutes,
                 auto: auto,
                 source: source,
                 createdAtUtc: createdAtUtc,

@@ -122,6 +122,8 @@ List<SuggestionCandidate> habitTimeRule(CheckInFacts f) {
     ]..sort();
     if (times.length < 3) continue;
     final to = (times[times.length ~/ 2] ~/ 5) * 5;
+    // A habit that reminds all day has no single time to move.
+    if (h.reminderEveryMinutes != null) continue;
     final current = h.reminderMinutes;
     if (current != null && (to - current).abs() < 30) continue;
 

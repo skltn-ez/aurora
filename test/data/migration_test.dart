@@ -7,7 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('version 1 data survives the step to version 2', () async {
+  test('version 1 data survives the step to version 3', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -29,6 +29,17 @@ void main() {
       "created_at_utc) VALUES ('b1', 'Internet', 100, '2026-12-23', 't1', "
       "'2026-12-22T00:00:00Z')",
     );
+    await old.customStatement(
+      'ALTER TABLE habits DROP COLUMN reminder_every_minutes',
+    );
+    await old.customStatement(
+      'ALTER TABLE habits DROP COLUMN reminder_until_minutes',
+    );
+    await old.customStatement(
+      "INSERT INTO habits (id, name, kind, reminder_minutes, created_at_utc, "
+      "updated_at_utc) VALUES ('h1', 'Gym', 'check', 1080, "
+      "'2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')",
+    );
     await old.customStatement('PRAGMA user_version = 1');
     final int settingsBefore = (await old.select(old.settings).get()).length;
     await old.close();
@@ -44,6 +55,37 @@ void main() {
     expect((await db.select(db.settings).get()).length, settingsBefore);
     expect(await db.select(db.taskGroups).get(), isEmpty);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 2);
+    expect(row.data.values.single, 3);
+    final Habit habit = (await db.select(db.habits).get()).single;
+    expect(habit.reminderMinutes, 1080);
+    expect(habit.reminderEveryMinutes, isNull);
+  });
+
+  test('version 2 data survives the step to version 3', () async {
+    final Directory dir = Directory.systemTemp.createTempSync('aurora_mig2');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final File file = File('${dir.path}/aurora.sqlite');
+    final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await old.customStatement(
+      'ALTER TABLE habits DROP COLUMN reminder_every_minutes',
+    );
+    await old.customStatement(
+      'ALTER TABLE habits DROP COLUMN reminder_until_minutes',
+    );
+    await old.customStatement(
+      "INSERT INTO habits (id, name, kind, reminder_minutes, created_at_utc, "
+      "updated_at_utc) VALUES ('h1', 'Gym', 'check', 1080, "
+      "'2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement('PRAGMA user_version = 2');
+    await old.close();
+
+    final AuroraDatabase db = AuroraDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final Habit habit = (await db.select(db.habits).get()).single;
+    expect(habit.name, 'Gym');
+    expect(habit.reminderMinutes, 1080);
+    expect(habit.reminderEveryMinutes, isNull);
+    expect(habit.reminderUntilMinutes, isNull);
   });
 }

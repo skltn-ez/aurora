@@ -104,6 +104,14 @@ class Habits extends Table {
   IntColumn get reminderMinutes => integer().nullable()();
   TextColumn get timeZone => text().nullable()();
 
+  /// Minutes between reminders on one day, null = one reminder a day. The
+  /// first one is at [reminderMinutes].
+  IntColumn get reminderEveryMinutes => integer().nullable()();
+
+  /// Wall-clock minute of day after which repeats stop, null when there are
+  /// no repeats.
+  IntColumn get reminderUntilMinutes => integer().nullable()();
+
   /// True when progress is filled automatically (e.g. step counter).
   BoolColumn get auto => boolean().withDefault(const Constant(false))();
 

@@ -54,7 +54,7 @@ class AuroraDatabase extends _$AuroraDatabase {
   );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,6 +70,10 @@ class AuroraDatabase extends _$AuroraDatabase {
       if (from < 2) {
         await m.createTable(taskGroups);
         await m.addColumn(tasks, tasks.groupId);
+      }
+      if (from < 3) {
+        await m.addColumn(habits, habits.reminderEveryMinutes);
+        await m.addColumn(habits, habits.reminderUntilMinutes);
       }
     },
     beforeOpen: (details) async {

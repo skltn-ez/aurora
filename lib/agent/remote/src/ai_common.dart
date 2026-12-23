@@ -195,10 +195,17 @@ final class AiRequest {
 /// What a text request produced: a plain answer and, when the model picked
 /// an action, the app-level result to show or confirm.
 final class AiUnderstanding {
-  const AiUnderstanding({required this.text, this.result});
+  const AiUnderstanding({
+    required this.text,
+    this.result,
+    this.hasQuestion = false,
+  });
 
   final String text;
   final LocalAgentResult? result;
+
+  /// True when the service also sent a `question` action.
+  final bool hasQuestion;
 }
 
 /// The result of reading a photo.

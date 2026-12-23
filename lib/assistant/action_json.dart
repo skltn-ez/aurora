@@ -27,6 +27,8 @@ AssistantAction? actionFromJson(Object? raw) {
         goal: _intOrNull(m, 'goal', 0, 100000),
         unit: _str(m, 'unit', 20, allowEmpty: true),
         reminderMinutes: _intOrNull(m, 'reminder', 0, 1439),
+        everyMinutes: _zeroToNull(_intOrNull(m, 'every', 0, 1440)),
+        untilMinutes: _zeroToNull(_intOrNull(m, 'until', 0, 1439)),
       ),
       'logHabit' => LogHabitAction(
         habitId: _str(m, 'id', 80),
@@ -125,6 +127,8 @@ int? _intOrNull(Map<String, Object?> m, String k, int min, int max) {
   if (i < min || i > max) throw const FormatException('range');
   return i;
 }
+
+int? _zeroToNull(int? value) => value == 0 ? null : value;
 
 int _int(Map<String, Object?> m, String k, int min, int max) =>
     _intOrNull(m, k, min, max) ?? (throw const FormatException('missing'));

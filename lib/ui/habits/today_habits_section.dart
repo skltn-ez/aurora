@@ -31,6 +31,7 @@ class TodayHabitsSection extends StatelessWidget {
     final AuroraColors c = theme.colors;
     return AuroraCard(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 14),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[

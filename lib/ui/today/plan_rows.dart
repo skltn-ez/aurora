@@ -139,7 +139,7 @@ List<PlanRow> planRows({
           kind: PlanKind.habit,
           title: h.name,
           day: today,
-          minutes: h.habit.reminderMinutes,
+          minutes: _habitReminderMinute(h, clock, zone),
           sub: h.isCheck
               ? (h.full ? 'Habit, done' : 'Habit')
               : 'Habit, ${h.valueText}',
@@ -155,6 +155,25 @@ List<PlanRow> planRows({
     if (byTime != 0) return byTime;
     return a.title.toLowerCase().compareTo(b.title.toLowerCase());
   });
+}
+
+/// The next reminder still to come today, or the last one once all passed.
+int _habitReminderMinute(HabitVm h, AppClock clock, String zone) {
+  final Habit habit = h.habit;
+  final List<int> times = habitReminderTimes(
+    habit.reminderMinutes,
+    habit.reminderEveryMinutes,
+    habit.reminderUntilMinutes,
+  );
+  final int now = minuteOfDayInZone(
+    clock.now().toUtc(),
+    habit.timeZone ?? zone,
+    clock.zones,
+  );
+  for (final int minute in times) {
+    if (minute >= now) return minute;
+  }
+  return times.last;
 }
 
 PlanRow _taskRow(

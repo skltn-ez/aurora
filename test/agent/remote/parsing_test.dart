@@ -33,6 +33,20 @@ void _expectBad(Map<String, Object?> body) {
   );
 }
 
+Map<String, Object?> _habitBody({num everyMinutes = 0, num untilMinutes = 0}) =>
+    <String, Object?>{
+      ...actionBody(
+        action: 'add_habit',
+        habit: 'Drink water',
+        habitKind: 'check',
+        goal: 1,
+        repeat: 'daily',
+        time: '',
+      ),
+      'every_minutes': everyMinutes,
+      'until_minutes': untilMinutes,
+    };
+
 void main() {
   group('text answers are checked field by field', () {
     test('a valid task parses', () {
@@ -72,6 +86,111 @@ void main() {
     test('lead minutes out of range are rejected', () {
       _expectBad(<String, Object?>{..._valid(), 'lead_minutes': 5000});
       _expectBad(<String, Object?>{..._valid(), 'lead_minutes': 1.5});
+    });
+
+    test('a repeating habit carries its gap and end minute', () {
+      final AddHabit habit =
+          _parse(
+                actionBody(
+                  action: 'add_habit',
+                  habit: 'Drink water',
+                  habitKind: 'check',
+                  goal: 1,
+                  repeat: 'daily',
+                  time: '',
+                  everyMinutes: 60,
+                  untilMinutes: 1320,
+                ),
+              ).result!
+              as AddHabit;
+      expect(habit.name, 'Drink water');
+      expect(habit.time, isNull);
+      expect(habit.everyMinutes, 60);
+      expect(habit.untilMinutes, 1320);
+    });
+
+    test('zero or missing habit repeat fields mean none', () {
+      final AddHabit zero =
+          _parse(
+                actionBody(
+                  action: 'add_habit',
+                  habit: 'Gym',
+                  habitKind: 'check',
+                  goal: 1,
+                  repeat: 'daily',
+                  time: '18:00',
+                  everyMinutes: 0,
+                  untilMinutes: 0,
+                ),
+              ).result!
+              as AddHabit;
+      expect(zero.everyMinutes, isNull);
+      expect(zero.untilMinutes, isNull);
+      expect(zero.time, const LocalTime(18, 0));
+
+      final Map<String, Object?> old =
+          actionBody(
+              action: 'add_habit',
+              habit: 'Gym',
+              habitKind: 'check',
+              goal: 1,
+              repeat: 'daily',
+              time: '18:00',
+            )
+            ..remove('every_minutes')
+            ..remove('until_minutes');
+      final AddHabit missing = _parse(old).result! as AddHabit;
+      expect(missing.everyMinutes, isNull);
+      expect(missing.untilMinutes, isNull);
+    });
+
+    test('an end minute without a gap stays null', () {
+      final AddHabit habit =
+          _parse(
+                actionBody(
+                  action: 'add_habit',
+                  habit: 'Gym',
+                  habitKind: 'check',
+                  goal: 1,
+                  repeat: 'daily',
+                  time: '18:00',
+                  everyMinutes: 0,
+                  untilMinutes: 1320,
+                ),
+              ).result!
+              as AddHabit;
+      expect(habit.everyMinutes, isNull);
+      expect(habit.untilMinutes, isNull);
+    });
+
+    test('habit repeat fields out of range are rejected', () {
+      _expectBad(_habitBody(everyMinutes: 5000));
+      _expectBad(_habitBody(everyMinutes: -1));
+      _expectBad(_habitBody(everyMinutes: 1.5));
+      _expectBad(_habitBody(untilMinutes: 1440));
+      _expectBad(_habitBody(untilMinutes: -1));
+      _expectBad(_habitBody(untilMinutes: 1.5));
+    });
+
+    test('the schema and instructions include the habit repeat fields', () {
+      final Map<String, Object?> schema = understandSchema();
+      final props = schema['properties']! as Map<String, Object?>;
+      final actions = props['actions']! as Map<String, Object?>;
+      final items = actions['items']! as Map<String, Object?>;
+      expect(
+        items['required'],
+        containsAll(<String>['every_minutes', 'until_minutes']),
+      );
+      final itemProps = items['properties']! as Map<String, Object?>;
+      expect(itemProps['every_minutes'], <String, Object?>{'type': 'integer'});
+      expect(itemProps['until_minutes'], <String, Object?>{'type': 'integer'});
+      final String prompt = understandPrompt(sampleRequest());
+      expect(prompt, contains('every_minutes'));
+      expect(prompt, contains('until_minutes'));
+      expect(prompt, contains('8:00 am to 10:00 pm'));
+      expect(prompt, contains('unless your actions include that change'));
+      expect(prompt, contains('cloud limit'));
+      expect(prompt, contains('Claude Code'));
     });
 
     test('a title with control characters or too long is rejected', () {

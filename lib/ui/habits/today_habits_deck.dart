@@ -5,6 +5,7 @@ library;
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
@@ -35,16 +36,30 @@ class TodayHabitDeck extends StatefulWidget {
 
 class _TodayHabitDeckState extends State<TodayHabitDeck> {
   String? _topId;
-  double _drag = 0;
+  Offset _drag = Offset.zero;
   int _fly = 0;
-  int? _pointer;
-  Offset _start = Offset.zero;
-  bool _swiped = false;
+  Offset _flyOffset = Offset.zero;
+  bool _dragging = false;
   bool _suppressTap = false;
   Timer? _flyTimer;
 
   static const Duration _flyDuration = Duration(milliseconds: 220);
+  static const double _flyDistance = 400;
   static const Curve _ease = Cubic(0.2, 0.8, 0.2, 1);
+
+  late final _DeckDragRecognizer _dragRecognizer;
+
+  @override
+  void initState() {
+    super.initState();
+    _dragRecognizer = _DeckDragRecognizer(
+      canStart: () => _fly == 0 && widget.habits.isNotEmpty,
+      onDown: _onDragDown,
+      onMove: _onDragMove,
+      onEnd: _onDragEnd,
+      onCancel: _onDragCancel,
+    );
+  }
 
   @override
   void dispose() {
@@ -58,14 +73,31 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
     return index < 0 ? 0 : index;
   }
 
+  /// Positive goes to the previous habit (right/down), negative to the next
+  /// one (left/up). The longer axis decides, with the horizontal axis winning
+  /// a tie, so the order behind and the release target agree in every
+  /// direction and a vertical drag does not flicker as x crosses zero.
+  static int _direction(Offset offset) {
+    if (offset == Offset.zero) return 0;
+    if (offset.dx.abs() >= offset.dy.abs()) {
+      return offset.dx > 0
+          ? 1
+          : offset.dx < 0
+          ? -1
+          : 0;
+    }
+    return offset.dy > 0 ? 1 : -1;
+  }
+
   void _showHabit(String id) {
     _flyTimer?.cancel();
     setState(() {
       _topId = id;
-      _drag = 0;
+      _drag = Offset.zero;
       _fly = 0;
-      _pointer = null;
-      _swiped = false;
+      _flyOffset = Offset.zero;
+      _dragging = false;
+      _suppressTap = false;
     });
   }
 
@@ -74,17 +106,26 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
     if (!mounted) return;
     setState(() {
       _topId = id;
-      _drag = 0;
+      _drag = Offset.zero;
       _fly = 0;
+      _flyOffset = Offset.zero;
+      _dragging = false;
+      _suppressTap = false;
     });
   }
 
-  void _startFly(int to) {
+  void _startFly(int to, Offset drag) {
     final List<HabitVm> habits = widget.habits;
     final int topAt = _topIndex(habits);
     final String next = habits[(topAt - to + habits.length) % habits.length].id;
+    final Offset target = drag.distance == 0
+        ? Offset(_flyDistance * to, 0)
+        : drag / drag.distance * _flyDistance;
     _suppressTap = true;
-    setState(() => _fly = to);
+    setState(() {
+      _fly = to;
+      _flyOffset = target;
+    });
     final Duration duration = AuroraMotion.maybe(context, _flyDuration);
     if (duration == Duration.zero) {
       _commitFly(next);
@@ -94,38 +135,38 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
     }
   }
 
-  void _onPointerDown(PointerDownEvent event) {
-    if (_fly != 0) return;
-    _pointer = event.pointer;
-    _start = event.localPosition;
-    _swiped = false;
+  void _onDragDown() {
+    _dragging = false;
     _suppressTap = false;
-    _drag = 0;
+    _drag = Offset.zero;
   }
 
-  void _onPointerMove(PointerMoveEvent event) {
-    if (_pointer != event.pointer || _fly != 0) return;
-    final double dx = event.localPosition.dx - _start.dx;
-    final double dy = event.localPosition.dy - _start.dy;
-    if (!_swiped) {
-      if (dx.abs() < 8 || dx.abs() < dy.abs()) return;
-      _swiped = true;
-    }
-    setState(() => _drag = dx);
+  void _onDragMove(Offset offset) {
+    setState(() {
+      _dragging = true;
+      _suppressTap = true;
+      _drag = offset;
+    });
   }
 
-  void _onPointerUp(PointerEvent event) {
-    if (_pointer != event.pointer) return;
-    _pointer = null;
-    if (!_swiped) return;
-    final int to = _drag > 0 ? 1 : -1;
-    final int size = widget.habits.length;
+  void _onDragEnd(Offset offset) {
+    if (!_dragging) return;
+    _dragging = false;
     _suppressTap = true;
-    if (event is PointerCancelEvent || size < 2 || _drag.abs() < 60) {
-      setState(() => _drag = 0);
+    final int to = _direction(offset);
+    final int size = widget.habits.length;
+    if (size < 2 || offset.distance < 60 || to == 0) {
+      setState(() => _drag = Offset.zero);
     } else {
-      _startFly(to);
+      _startFly(to, offset);
     }
+  }
+
+  void _onDragCancel() {
+    if (!_dragging) return;
+    _dragging = false;
+    _suppressTap = true;
+    setState(() => _drag = Offset.zero);
   }
 
   void _tap(HabitVm vm) {
@@ -144,15 +185,9 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
     final int size = habits.length;
     if (size == 0) return const SizedBox.shrink();
     final int topAt = _topIndex(habits);
-    final int way = _fly != 0
-        ? _fly
-        : _drag > 0
-        ? 1
-        : _drag < 0
-        ? -1
-        : 0;
-    final double gone = _fly != 0 ? 1 : math.min(1, _drag.abs() / 180);
-    final bool dragging = _pointer != null && _swiped && _fly == 0;
+    final int way = _fly != 0 ? _fly : _direction(_drag);
+    final double gone = _fly != 0 ? 1 : math.min(1, _drag.distance / 180);
+    final bool dragging = _dragging && _fly == 0;
 
     final List<({int i, int back, HabitVm vm})> order =
         <({int i, int back, HabitVm vm})>[];
@@ -164,17 +199,34 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
     }
     order.sort((a, b) => b.back.compareTo(a.back));
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        ClipRect(
-          child: SizedBox(
-            height: habitDeckCardHeight(context) + 20,
-            child: Listener(
-              onPointerDown: _onPointerDown,
-              onPointerMove: _onPointerMove,
-              onPointerUp: _onPointerUp,
-              onPointerCancel: _onPointerUp,
+    final double deckHeight = habitDeckCardHeight(context) + 20;
+    return SizedBox(
+      width: double.infinity,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: <Widget>[
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              SizedBox(height: deckHeight),
+              if (size > 1) _dots(habits, topAt),
+            ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: deckHeight,
+            child: RawGestureDetector(
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              gestures: <Type, GestureRecognizerFactory>{
+                _DeckDragRecognizer:
+                    GestureRecognizerFactoryWithHandlers<_DeckDragRecognizer>(
+                      () => _dragRecognizer,
+                      (_) {},
+                    ),
+              },
               child: Stack(
                 clipBehavior: Clip.none,
                 children: <Widget>[
@@ -186,7 +238,7 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
                       back: entry.back,
                       gone: gone,
                       offset: _fly != 0
-                          ? _fly * 400.0
+                          ? _flyOffset
                           : size > 1
                           ? _drag
                           : _drag / 4,
@@ -199,9 +251,8 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
               ),
             ),
           ),
-        ),
-        if (size > 1) _dots(habits, topAt),
-      ],
+        ],
+      ),
     );
   }
 
@@ -259,6 +310,94 @@ class _TodayHabitDeckState extends State<TodayHabitDeck> {
   }
 }
 
+/// Claims the pointer after about 8 px of movement in any direction, before
+/// the page's vertical scroll recognizer can take it. A tap never claims.
+class _DeckDragRecognizer extends OneSequenceGestureRecognizer {
+  _DeckDragRecognizer({
+    required this.canStart,
+    required this.onDown,
+    required this.onMove,
+    required this.onEnd,
+    required this.onCancel,
+  });
+
+  static const double _claimDistance = 8;
+
+  final bool Function() canStart;
+  final VoidCallback onDown;
+  final ValueChanged<Offset> onMove;
+  final ValueChanged<Offset> onEnd;
+  final VoidCallback onCancel;
+
+  int? _pointer;
+  Offset _start = Offset.zero;
+  bool _claimed = false;
+
+  @override
+  void addAllowedPointer(PointerDownEvent event) {
+    if (_pointer != null || !canStart()) return;
+    super.addAllowedPointer(event);
+    _pointer = event.pointer;
+    _start = event.localPosition;
+    _claimed = false;
+    onDown();
+  }
+
+  @override
+  void handleEvent(PointerEvent event) {
+    final int? pointer = _pointer;
+    if (pointer == null || event.pointer != pointer) return;
+    if (event is PointerMoveEvent) {
+      final Offset moved = event.localPosition - _start;
+      if (!_claimed) {
+        if (moved.distance < _claimDistance) return;
+        _claimed = true;
+        resolve(GestureDisposition.accepted);
+      }
+      onMove(moved);
+    } else if (event is PointerUpEvent) {
+      final Offset moved = event.localPosition - _start;
+      if (_claimed) {
+        onMove(moved);
+        onEnd(moved);
+      } else {
+        resolve(GestureDisposition.rejected);
+      }
+      _clear(pointer);
+    } else if (event is PointerCancelEvent) {
+      if (_claimed) {
+        onCancel();
+      } else {
+        resolve(GestureDisposition.rejected);
+      }
+      _clear(pointer);
+    }
+  }
+
+  void _clear(int pointer) {
+    _pointer = null;
+    _claimed = false;
+    stopTrackingPointer(pointer);
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    if (pointer == _pointer) _claimed = true;
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    if (pointer != _pointer) return;
+    _clear(pointer);
+  }
+
+  @override
+  String get debugDescription => 'habit card drag';
+
+  @override
+  void didStopTrackingLastPointer(int pointer) {}
+}
+
 /// One card in the deck. The top card slides and tilts with the finger; the
 /// cards behind rise and scale as [gone] goes 0 -> 1.
 class _DeckCard extends StatelessWidget {
@@ -279,7 +418,7 @@ class _DeckCard extends StatelessWidget {
   final bool isTop;
   final int back;
   final double gone;
-  final double offset;
+  final Offset offset;
   final bool animate;
   final bool flying;
   final VoidCallback onTap;
@@ -298,14 +437,17 @@ class _DeckCard extends StatelessWidget {
                   ? const Duration(milliseconds: 220)
                   : const Duration(milliseconds: 300),
             );
-      moved = TweenAnimationBuilder<double>(
-        tween: Tween<double>(begin: 0, end: offset),
+      moved = TweenAnimationBuilder<Offset>(
+        tween: Tween<Offset>(begin: Offset.zero, end: offset),
         duration: duration,
         curve: _TodayHabitDeckState._ease,
-        builder: (BuildContext context, double x, Widget? child) {
+        builder: (BuildContext context, Offset value, Widget? child) {
           return Transform.translate(
-            offset: Offset(x, 0),
-            child: Transform.rotate(angle: x * math.pi / 7200, child: child),
+            offset: value,
+            child: Transform.rotate(
+              angle: value.dx * math.pi / 7200,
+              child: child,
+            ),
           );
         },
         child: face,

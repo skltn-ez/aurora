@@ -4,6 +4,7 @@ library;
 export 'aurora_database.dart';
 export 'change_log.dart';
 export 'defaults.dart';
+export 'habit_times.dart';
 export 'event_identity.dart';
 export 'export.dart';
 export 'ids.dart';

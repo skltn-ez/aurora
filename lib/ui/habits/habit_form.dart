@@ -80,8 +80,21 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
   late String _unit;
   late Set<int> _days;
   late int? _remind;
+  late bool _repeat;
+  late int _every;
+  late int _until;
 
   static const Set<int> _allDays = <int>{0, 1, 2, 3, 4, 5, 6};
+  static const List<int> _everyChoices = <int>[
+    15,
+    30,
+    45,
+    60,
+    120,
+    180,
+    240,
+    360,
+  ];
 
   @override
   void initState() {
@@ -93,6 +106,14 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
     _unit = vm?.unit ?? 'glasses';
     _days = vm == null ? Set<int>.of(_allDays) : Set<int>.of(vm.weekdays);
     _remind = vm?.habit.reminderMinutes;
+    final repeat = cleanHabitRepeat(
+      vm?.habit.reminderMinutes,
+      vm?.habit.reminderEveryMinutes,
+      vm?.habit.reminderUntilMinutes,
+    );
+    _repeat = repeat != null;
+    _every = repeat?.every ?? 60;
+    _until = repeat?.until ?? defaultHabitUntilMinutes;
     final List<String> bodies = vm == null
         ? const <String>[]
         : vm.steps.map((HabitStep s) => s.body).toList();
@@ -169,6 +190,85 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
     });
   }
 
+  void _addTime() {
+    setState(() {
+      _remind = 8 * 60;
+      _repeat = false;
+    });
+  }
+
+  void _removeReminder() {
+    setState(() {
+      _remind = null;
+      _repeat = false;
+      _every = 60;
+      _until = defaultHabitUntilMinutes;
+    });
+  }
+
+  void _setRepeat(bool repeat) {
+    if (repeat == _repeat) return;
+    setState(() {
+      _repeat = repeat;
+      if (repeat) {
+        // The time already picked stays the first one when it can repeat.
+        if (cleanHabitRepeat(_remind, 60, defaultHabitUntilMinutes) == null) {
+          _remind = defaultHabitFromMinutes;
+        }
+        _until = defaultHabitUntilMinutes;
+        _every = 60;
+      } else {
+        _every = 60;
+        _until = defaultHabitUntilMinutes;
+      }
+    });
+  }
+
+  void _stepFrom(int delta) {
+    setState(() {
+      final int current = _remind ?? defaultHabitFromMinutes;
+      final int candidate = current + delta;
+      if (candidate < 0 || candidate > 1439) return;
+      if (cleanHabitRepeat(candidate, _every, _until) != null) {
+        _remind = candidate;
+      }
+    });
+  }
+
+  void _stepUntil(int delta) {
+    setState(() {
+      final int candidate = _until + delta;
+      if (candidate < 0 || candidate > 1439) return;
+      if (cleanHabitRepeat(_remind, _every, candidate) != null) {
+        _until = candidate;
+      }
+    });
+  }
+
+  void _stepEvery(int direction) {
+    setState(() {
+      int next = _every;
+      if (direction > 0) {
+        for (final int gap in _everyChoices) {
+          if (gap > _every) {
+            next = gap;
+            break;
+          }
+        }
+      } else {
+        for (final int gap in _everyChoices.reversed) {
+          if (gap < _every) {
+            next = gap;
+            break;
+          }
+        }
+      }
+      if (next != _every && cleanHabitRepeat(_remind, next, _until) != null) {
+        _every = next;
+      }
+    });
+  }
+
   Future<void> _save() async {
     final String name = _name.text.trim();
     if (name.isEmpty || _days.isEmpty) return;
@@ -180,6 +280,9 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
         : const <String>[];
     // A routine with no steps left is a plain check-off, as the design does.
     final String kind = _kind == 'steps' && steps.isEmpty ? 'check' : _kind;
+    final repeat = _repeat && _remind != null
+        ? cleanHabitRepeat(_remind, _every, _until)
+        : null;
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final HistoryRepository history = ref.read(historyRepositoryProvider);
     final HabitActions actions = ref.read(habitActionsProvider);
@@ -196,6 +299,8 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
             goal: kind == 'count' ? _goal : null,
             unit: kind == 'count' ? _unit : null,
             reminderMinutes: _remind,
+            reminderEveryMinutes: repeat?.every,
+            reminderUntilMinutes: repeat?.until,
             steps: steps,
           );
         } else {
@@ -207,6 +312,8 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
             goal: kind == 'count' ? _goal : null,
             unit: kind == 'count' ? _unit : null,
             reminderMinutes: _remind,
+            reminderEveryMinutes: repeat?.every,
+            reminderUntilMinutes: repeat?.until,
             zone: zone,
           );
           await actions.update(updated, steps: steps);
@@ -297,8 +404,17 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
         HabitDaysPicker(selected: _days, onToggle: _toggleDay),
         HabitReminderRow(
           reminder: _remind,
-          onAddTime: () => setState(() => _remind = 8 * 60),
-          onStep: _stepReminder,
+          repeating: _repeat,
+          every: _every,
+          until: _until,
+          onAddTime: _addTime,
+          onRemove: _removeReminder,
+          onStepTime: _stepReminder,
+          onOnce: () => _setRepeat(false),
+          onRepeat: () => _setRepeat(true),
+          onFromStep: _stepFrom,
+          onUntilStep: _stepUntil,
+          onEveryStep: _stepEvery,
         ),
         AuroraPillButton(
           label: _cta,

@@ -2,6 +2,8 @@
 /// water") for the local agent.
 library;
 
+import 'package:aurora/data/habit_times.dart';
+
 import 'models.dart';
 import 'repeat_parser.dart';
 import 'text_utils.dart';
@@ -27,6 +29,173 @@ final RegExp _habitWordPattern = RegExp(
   caseSensitive: false,
 );
 
+/// A reminder gap said in one habit sentence ("every hour", "hourly").
+class ParsedHabitInterval {
+  const ParsedHabitInterval({required this.everyMinutes, required this.span});
+
+  final int everyMinutes;
+  final AgentSpan span;
+}
+
+/// The first and last minute a repeating habit may ring between.
+class ParsedHabitRange {
+  const ParsedHabitRange({
+    required this.from,
+    required this.until,
+    required this.span,
+  });
+
+  final LocalTime from;
+  final LocalTime until;
+  final AgentSpan span;
+}
+
+const String _intervalNumber =
+    r'(?:\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|'
+    r'twelve|twenty|thirty|forty|fifty|sixty)';
+
+final RegExp _hourlyIntervalPattern = RegExp(
+  r'\b(?:(?:every|each)\s+(?:one\s+)?hour|hourly)\b',
+  caseSensitive: false,
+);
+
+final RegExp _intervalPattern = RegExp(
+  '\\b(?:every|each)\\s+(?:half[\\s-]+(?:an?[\\s-]+)?hours?|'
+  '($_intervalNumber)\\s*(hours?|hrs?|minutes?|mins?))\\b',
+  caseSensitive: false,
+);
+
+ParsedHabitInterval? parseHabitInterval(String text) {
+  final RegExpMatch? hourly = _hourlyIntervalPattern.firstMatch(text);
+  if (hourly != null) {
+    return ParsedHabitInterval(
+      everyMinutes: 60.clamp(minHabitEveryMinutes, maxHabitEveryMinutes),
+      span: AgentSpan(hourly.start, hourly.end),
+    );
+  }
+  final RegExpMatch? match = _intervalPattern.firstMatch(text);
+  if (match == null) {
+    return null;
+  }
+  final String? raw = match.group(1);
+  final int minutes;
+  if (raw == null) {
+    minutes = 30;
+  } else {
+    final int? amount = wordNumber(raw);
+    if (amount == null || amount <= 0) {
+      return null;
+    }
+    final String unit = match.group(2)!.toLowerCase();
+    minutes = unit.startsWith('h') ? amount * 60 : amount;
+  }
+  // "every 24 hours" is once a day, not a gap inside the day.
+  if (minutes > maxHabitEveryMinutes) {
+    return null;
+  }
+  return ParsedHabitInterval(
+    everyMinutes: minutes.clamp(minHabitEveryMinutes, maxHabitEveryMinutes),
+    span: AgentSpan(match.start, match.end),
+  );
+}
+
+const String _rangeHour =
+    r'(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|'
+    r'twelve)';
+
+final RegExp _rangePattern = RegExp(
+  '\\b(?:from|between)\\s+($_rangeHour)(?::(\\d{2}))?\\s*'
+  r'(am|pm|a\.?m\.?|p\.?m\.?)?\s*(?:to|until|till|and)\s+'
+  '($_rangeHour)(?::(\\d{2}))?'
+  r'(?:\s*(am|pm|a\.?m\.?|p\.?m\.?))?(?![\w:])',
+  caseSensitive: false,
+);
+
+/// Only one end said: "from 9 am", "starting at 9", "until 6 pm".
+final RegExp _oneEndPattern = RegExp(
+  r'\b(from|starting(?:\s+(?:at|from))?|until|till)\s+'
+  '($_rangeHour)(?::(\\d{2}))?'
+  r'(?:\s*(am|pm|a\.?m\.?|p\.?m\.?))?(?![\w:])',
+  caseSensitive: false,
+);
+
+int? _parseRangeHour(String raw) => int.tryParse(raw) ?? wordNumber(raw);
+
+String? _normalizeMeridiem(String? raw) {
+  if (raw == null || raw.isEmpty) {
+    return null;
+  }
+  return raw.toLowerCase().replaceAll('.', '');
+}
+
+ParsedHabitRange? parseHabitRange(String text) {
+  final RegExpMatch? match = _rangePattern.firstMatch(text);
+  if (match == null) {
+    return _parseOneEnd(text);
+  }
+  final int? hour = _parseRangeHour(match.group(1)!);
+  final int? untilHour = _parseRangeHour(match.group(4)!);
+  if (hour == null || untilHour == null) {
+    return null;
+  }
+  final int minute = int.tryParse(match.group(2) ?? '0') ?? 0;
+  final int untilMinute = int.tryParse(match.group(5) ?? '0') ?? 0;
+  final LocalTime? from = clockTimeFrom(
+    hour,
+    minute,
+    _normalizeMeridiem(match.group(3)),
+  );
+  final LocalTime? until = clockTimeFrom(
+    untilHour,
+    untilMinute,
+    _normalizeMeridiem(match.group(6)),
+  );
+  if (from == null || until == null) {
+    return null;
+  }
+  return ParsedHabitRange(
+    from: from,
+    until: until,
+    span: AgentSpan(match.start, match.end),
+  );
+}
+
+ParsedHabitRange? _parseOneEnd(String text) {
+  final RegExpMatch? match = _oneEndPattern.firstMatch(text);
+  final int? hour = match == null ? null : _parseRangeHour(match.group(2)!);
+  if (match == null || hour == null) {
+    return null;
+  }
+  final LocalTime? said = clockTimeFrom(
+    hour,
+    int.tryParse(match.group(3) ?? '0') ?? 0,
+    _normalizeMeridiem(match.group(4)),
+  );
+  if (said == null) {
+    return null;
+  }
+  final bool isEnd =
+      match.group(1)!.toLowerCase().endsWith('til') ||
+      match.group(1)!.toLowerCase() == 'till';
+  return ParsedHabitRange(
+    from: isEnd
+        ? const LocalTime(
+            defaultHabitFromMinutes ~/ 60,
+            defaultHabitFromMinutes % 60,
+          )
+        : said,
+    until: isEnd
+        ? said
+        : const LocalTime(
+            defaultHabitUntilMinutes ~/ 60,
+            defaultHabitUntilMinutes % 60,
+          ),
+    span: AgentSpan(match.start, match.end),
+  );
+}
+
+bool _overlaps(AgentSpan a, AgentSpan b) => a.start < b.end && b.start < a.end;
+
 final RegExp _goalUnitPattern = RegExp(
   r'(\d[\d,]*(?:\.\d+)?)\s*'
   r'(pages?|glasses?|cups?|steps?|minutes?|mins?|hours?|hrs?|km|'
@@ -49,15 +218,26 @@ String _stripHabitPrefixes(String text, List<AgentSpan> ranges) {
     r'(?:habit|routine)s?\s+(?:of|to|for)\s*)?',
     caseSensitive: false,
   );
-  for (int i = 0; i < 6; i++) {
+  final RegExp remind = RegExp(
+    r'^\s*(?:remind(?:er)?\s+(?:me\s+)?(?:to|about)\s+|'
+    r'rem(?:i|e|a)?nd\s+me\s+(?:(?:to|about)\s+)?)',
+    caseSensitive: false,
+  );
+  for (int i = 0; i < 8; i++) {
     final String blanked = blankRanges(text, ranges);
     final RegExpMatch? match = leading.firstMatch(blanked);
-    if (match == null ||
-        match.end <= match.start ||
-        blanked.substring(match.start, match.end).trim().isEmpty) {
-      break;
+    if (match != null &&
+        match.end > match.start &&
+        blanked.substring(match.start, match.end).trim().isNotEmpty) {
+      ranges.add(AgentSpan(match.start, match.end));
+      continue;
     }
-    ranges.add(AgentSpan(match.start, match.end));
+    final RegExpMatch? remindMatch = remind.firstMatch(blanked);
+    if (remindMatch != null && remindMatch.end > remindMatch.start) {
+      ranges.add(AgentSpan(remindMatch.start, remindMatch.end));
+      continue;
+    }
+    break;
   }
   return blankRanges(text, ranges);
 }
@@ -71,19 +251,37 @@ LocalAgentResult? parseHabitCreate(
   if (trimmed.isEmpty || trimmed.endsWith('?')) {
     return null;
   }
-  if (looksLikeTaskCommand(trimmed)) {
+  final ParsedHabitInterval? interval = parseHabitInterval(trimmed);
+  if (looksLikeTaskCommand(trimmed) && interval == null) {
     return null;
   }
 
   final ParsedRepeat? repeat = parseRepeat(trimmed);
   final bool habitWord = _habitWordPattern.hasMatch(trimmed);
-  if (repeat == null && !habitWord) {
+  if (repeat == null && !habitWord && interval == null) {
     return null;
   }
 
-  final List<AgentSpan> ranges = <AgentSpan>[if (repeat != null) repeat.span];
+  final List<AgentSpan> ranges = <AgentSpan>[
+    if (repeat != null) repeat.span,
+    if (interval != null) interval.span,
+  ];
+  final ParsedHabitRange? range = interval == null
+      ? null
+      : parseHabitRange(trimmed);
+  if (range != null) {
+    ranges.add(range.span);
+  }
 
-  final RegExpMatch? goalMatch = _goalUnitPattern.firstMatch(trimmed);
+  final RegExpMatch? candidate = _goalUnitPattern.firstMatch(trimmed);
+  final RegExpMatch? goalMatch =
+      candidate != null &&
+          !ranges.any(
+            (AgentSpan span) =>
+                _overlaps(AgentSpan(candidate.start, candidate.end), span),
+          )
+      ? candidate
+      : null;
   double? goal;
   String unit = '';
   if (goalMatch != null) {
@@ -93,7 +291,7 @@ LocalAgentResult? parseHabitCreate(
   }
 
   final ParsedWhen? when = parseWhen(
-    trimmed,
+    blankRanges(trimmed, ranges),
     now,
     periodHint: repeat?.periodHint,
     allowDayOnly: false,
@@ -118,7 +316,11 @@ LocalAgentResult? parseHabitCreate(
     ranges.add(AgentSpan(match.start, match.end));
     blanked = blankRanges(trimmed, ranges);
   }
-  stripNameSyntax(trimmed, ranges, hasWhen: repeat != null || when != null);
+  stripNameSyntax(
+    trimmed,
+    ranges,
+    hasWhen: repeat != null || when != null || interval != null,
+  );
   blanked = blankRanges(trimmed, ranges);
   String name = collapseWhitespace(blanked);
   name = name.replaceAll(RegExp(r'\s+'), ' ').trim();
@@ -154,7 +356,26 @@ LocalAgentResult? parseHabitCreate(
   }
 
   final AgentSpan? titleSpan = nonBlankSpan(blanked);
-  final LocalTime? time = when?.time ?? repeat?.defaultTime;
+  final LocalTime? time;
+  final int? everyMinutes;
+  final int? untilMinutes;
+  if (interval != null) {
+    everyMinutes = interval.everyMinutes;
+    if (range != null) {
+      time = range.from;
+      untilMinutes = range.until.minutesSinceMidnight;
+    } else {
+      time = const LocalTime(
+        defaultHabitFromMinutes ~/ 60,
+        defaultHabitFromMinutes % 60,
+      );
+      untilMinutes = defaultHabitUntilMinutes;
+    }
+  } else {
+    everyMinutes = null;
+    untilMinutes = null;
+    time = when?.time ?? repeat?.defaultTime;
+  }
   return AddHabit(
     name: capitalizeFirst(name),
     kind: kind,
@@ -162,7 +383,12 @@ LocalAgentResult? parseHabitCreate(
     unit: habitUnit,
     repeat: repeat?.repeat ?? const TaskRepeat.daily(),
     time: time,
-    spans: AgentSpans(title: titleSpan, time: when?.spans ?? repeat?.span),
+    everyMinutes: everyMinutes,
+    untilMinutes: untilMinutes,
+    spans: AgentSpans(
+      title: titleSpan,
+      time: when?.spans ?? range?.span ?? interval?.span ?? repeat?.span,
+    ),
   );
 }
 
@@ -309,6 +535,15 @@ LocalAgentResult? parseHabitLog(
   final String trimmed = text.trim();
   if (trimmed.isEmpty || trimmed.endsWith('?')) {
     return null;
+  }
+
+  // A sentence with a gap between reminders ("hourly", "every 2 hours") makes
+  // a habit. Handle it before meal words such as "drink" could claim it.
+  if (parseHabitInterval(trimmed) != null) {
+    final LocalAgentResult? created = parseHabitCreate(trimmed, now, context);
+    if (created != null) {
+      return created;
+    }
   }
 
   final RegExpMatch? match = _logVerbPattern.firstMatch(trimmed);

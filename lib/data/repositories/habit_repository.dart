@@ -6,6 +6,7 @@ import 'package:drift/drift.dart';
 
 import '../aurora_database.dart';
 import '../change_log.dart';
+import '../habit_times.dart';
 import '../ids.dart';
 import '../models.dart';
 import '../snapshots.dart';
@@ -45,12 +46,19 @@ class HabitRepository {
     String? unit,
     Set<int> weekdays = const {0, 1, 2, 3, 4, 5, 6},
     int? reminderMinutes,
+    int? reminderEveryMinutes,
+    int? reminderUntilMinutes,
     String? timeZone,
     bool auto = false,
     List<String> steps = const [],
     String source = 'user',
     String who = 'user',
   }) => db.transaction(() async {
+    final repeat = cleanHabitRepeat(
+      reminderMinutes,
+      reminderEveryMinutes,
+      reminderUntilMinutes,
+    );
     final id = newId();
     final now = ctx.clock().toUtc().toIso8601String();
     await db
@@ -65,6 +73,8 @@ class HabitRepository {
             weekdays: weekdaysCsv(weekdays),
             reminderMinutes: reminderMinutes,
             timeZone: reminderMinutes == null ? null : timeZone,
+            reminderEveryMinutes: repeat?.every,
+            reminderUntilMinutes: repeat?.until,
             auto: auto,
             source: source,
             createdAtUtc: now,

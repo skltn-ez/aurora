@@ -364,37 +364,42 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
             ],
           ),
           const SizedBox(height: 8),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                Text(
                   'Time',
                   style: theme.text.body16.copyWith(
                     fontWeight: FontWeight.w600,
                     color: c.ink,
                   ),
                 ),
-              ),
-              if (_time == null)
-                SheetChip(
-                  label: 'Add a time',
-                  selected: false,
-                  semanticLabel: 'Add a time',
-                  onTap: () => setState(() => _time = _defaultTime(settings)),
-                )
-              else
-                AuroraStepper(
-                  value: clockText(_time!),
-                  semanticLabel: 'Time',
-                  decreaseLabel: 'Less, time',
-                  increaseLabel: 'More, time',
-                  onDecrease: () => setState(
-                    () => _time = ((_time! - 15) % 1440 + 1440) % 1440,
+                if (_time == null)
+                  SheetChip(
+                    label: 'Add a time',
+                    selected: false,
+                    semanticLabel: 'Add a time',
+                    onTap: () => setState(() => _time = _defaultTime(settings)),
+                  )
+                else
+                  AuroraStepper(
+                    value: clockText(_time!),
+                    semanticLabel: 'Time',
+                    decreaseLabel: 'Less, time',
+                    increaseLabel: 'More, time',
+                    onDecrease: () => setState(
+                      () => _time = ((_time! - 15) % 1440 + 1440) % 1440,
+                    ),
+                    onIncrease: () =>
+                        setState(() => _time = (_time! + 15) % 1440),
                   ),
-                  onIncrease: () =>
-                      setState(() => _time = (_time! + 15) % 1440),
-                ),
-            ],
+              ],
+            ),
           ),
           if (_time != null) ...<Widget>[
             const SizedBox(height: 16),

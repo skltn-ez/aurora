@@ -134,6 +134,10 @@ class Planner {
       case AddTask():
         out.addAll(_addTask(r, fromService, group));
       case AddHabit():
+        final every = r.everyMinutes;
+        final reminder =
+            r.time?.minutesSinceMidnight ??
+            (every == null ? null : defaultHabitFromMinutes);
         out.add(
           ActStep(
             AddHabitAction(
@@ -142,7 +146,9 @@ class Planner {
               weekdays: _habitDays(r.repeat),
               goal: r.kind == HabitKind.count ? r.goal.round() : null,
               unit: r.unit,
-              reminderMinutes: r.time?.minutesSinceMidnight,
+              reminderMinutes: reminder,
+              everyMinutes: every,
+              untilMinutes: every == null ? null : r.untilMinutes,
             ),
             fromService: fromService,
           ),

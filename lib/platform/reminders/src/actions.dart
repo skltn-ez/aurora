@@ -95,12 +95,33 @@ Future<void> _markHabitDone(
         who: 'user',
       );
     case 'count':
-      await repo.setEntry(
-        habitId: habit.id,
-        day: payload.day,
-        value: habit.goal ?? 1,
-        who: 'user',
+      final times = habitReminderTimes(
+        habit.reminderMinutes,
+        habit.reminderEveryMinutes,
+        habit.reminderUntilMinutes,
       );
+      final repeating =
+          cleanHabitRepeat(
+            habit.reminderMinutes,
+            habit.reminderEveryMinutes,
+            habit.reminderUntilMinutes,
+          ) !=
+          null;
+      if (repeating) {
+        final goal = habit.goal ?? 1;
+        var share = (goal / times.length).ceil();
+        if (share < 1) share = 1;
+        // One Done press must never finish the whole goal at once.
+        if (goal > 1 && share >= goal) share = goal - 1;
+        await repo.adjustCount(habit.id, payload.day, share, who: 'user');
+      } else {
+        await repo.setEntry(
+          habitId: habit.id,
+          day: payload.day,
+          value: habit.goal ?? 1,
+          who: 'user',
+        );
+      }
     case 'steps':
       final steps = await (db.select(
         db.habitSteps,

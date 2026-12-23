@@ -92,7 +92,7 @@ class TaskRow extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
-                      final double trailingCap = constraints.maxWidth * 0.5;
+                      final double trailingCap = constraints.maxWidth * 0.58;
                       return Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[

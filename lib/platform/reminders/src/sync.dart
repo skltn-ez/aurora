@@ -146,9 +146,24 @@ class ReminderSync {
       for (final t in inputs.tasks)
         if (!t.done) 'task:${t.id}:${t.day}',
       for (final e in inputs.events) 'event:${e.id}:${e.day}',
-      for (final h in inputs.habits)
-        if (!h.done) 'habit:${h.id}:${h.day}',
     };
+    for (final h in inputs.habits) {
+      if (h.done) continue;
+      final repeating =
+          cleanHabitRepeat(h.reminderMinutes, h.everyMinutes, h.untilMinutes) !=
+          null;
+      for (final minute in habitReminderTimes(
+        h.reminderMinutes,
+        h.everyMinutes,
+        h.untilMinutes,
+      )) {
+        activeKeys.add(
+          repeating
+              ? 'habit:${h.id}:${h.day}:$minute'
+              : 'habit:${h.id}:${h.day}',
+        );
+      }
+    }
     final exactAllowed = await _gateway.canScheduleExact();
     final settings = SettingsRepository(db, ctx);
     final storedMode = await settings.getString(_exactModeKey);
@@ -312,14 +327,27 @@ class ReminderSync {
         final day = addDays(fromDay, i);
         if (!planned.contains(weekdayOf(day))) continue;
         final entry = entriesByKey['${h.id}:$day'];
+        final repeating =
+            cleanHabitRepeat(
+              h.reminderMinutes,
+              h.reminderEveryMinutes,
+              h.reminderUntilMinutes,
+            ) !=
+            null;
+        final done = HabitRepository.isDone(h, stepCounts[h.id] ?? 0, entry);
         habits.add(
           HabitReminderItem(
             id: h.id,
             name: h.name,
             day: day,
             reminderMinutes: h.reminderMinutes!,
+            everyMinutes: h.reminderEveryMinutes,
+            untilMinutes: h.reminderUntilMinutes,
             timeZone: h.timeZone,
-            done: HabitRepository.isDone(h, stepCounts[h.id] ?? 0, entry),
+            // A repeating check-off keeps reminding for the rest of the day:
+            // every hour means every hour. Repeating count/steps still stop
+            // once their goal is reached.
+            done: repeating && h.kind == 'check' ? false : done,
           ),
         );
       }
