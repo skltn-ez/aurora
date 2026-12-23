@@ -63,6 +63,7 @@ String whatsNextAhead(
   );
   int wait = at.difference(clock.now().toUtc()).inMinutes;
   if (wait < 0) wait = 0;
+  if (wait == 0) return 'Now';
   if (wait < 60) return 'In $wait min';
   final int hours = (wait / 60).round();
   return 'In $hours hour${wait < 90 ? '' : 's'}';

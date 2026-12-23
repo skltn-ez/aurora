@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 
 import 'aurora_database.dart';
+import 'settings_keys.dart';
 import 'export.dart';
 
 /// Why a file cannot be restored.
@@ -110,11 +111,18 @@ class RestoreService {
     await db.delete(db.taskGroups).go();
     // Settings and categories are only touched when the file has them, so an
     // older copy without those keys leaves the phone's rows alone.
-    if (copy.hasSettings) await db.delete(db.settings).go();
+    // Facts about this phone stay as they are: a copy made on another phone,
+    // or before a reinstall, knows nothing about its permissions.
+    if (copy.hasSettings) {
+      await (db.delete(
+        db.settings,
+      )..where((s) => s.key.isNotIn(phoneOnlySettings))).go();
+    }
     if (copy.hasCategories) await db.delete(db.categories).go();
 
     // Parents before children.
     for (final row in copy.settings) {
+      if (phoneOnlySettings.contains(row.key)) continue;
       await db.into(db.settings).insert(row);
     }
     for (final row in copy.categories) {

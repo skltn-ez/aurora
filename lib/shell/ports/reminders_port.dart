@@ -11,11 +11,14 @@ final class AuroraRemindersPort implements RemindersPort {
   AuroraRemindersPort({
     this.permissions = const ReminderPermissions(),
     this.gateway,
+    this.now = DateTime.now,
   });
+
+  final DateTime Function() now;
 
   final ReminderPermissions permissions;
 
-  /// Shows the test notification. Null means the real notification plugin.
+  /// Sets the test reminder. Null means the real notification plugin.
   final AlarmGateway? gateway;
 
   @override
@@ -37,12 +40,19 @@ final class AuroraRemindersPort implements RemindersPort {
     try {
       final AlarmGateway target =
           gateway ?? FlutterAlarmGateway(FlutterLocalNotificationsPlugin());
-      await target.showNow(
-        id: 0x7e57,
-        title: 'Test reminder',
-        body: 'This is how your reminders will look.',
-        payload: '',
-        snoozeLabel: 'Snooze',
+      // A real alarm, set the same way as every reminder, so it also proves
+      // that reminders ring with the app closed.
+      await target.scheduleAlarm(
+        AlarmRequest(
+          id: 0x7e57,
+          title: 'Test reminder',
+          body: 'Reminders work on this phone.',
+          ringAtUtc: now().toUtc().add(const Duration(minutes: 1)),
+          zone: 'UTC',
+          payload: '',
+          exact: await target.canScheduleExact(),
+          snoozeLabel: 'Snooze',
+        ),
       );
       return true;
     } catch (_) {

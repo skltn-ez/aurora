@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Status-bar icon for reminders: a simple white bell on transparent.
-     Referenced by name from Dart, so res/values/keep.xml keeps it when
+     Referenced by name from Dart, so res/raw/keep.xml keeps it when
      resource shrinking runs. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

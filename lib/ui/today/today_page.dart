@@ -11,6 +11,7 @@ import '../shared/shared.dart';
 import 'agenda_data.dart';
 import 'calendar_names.dart';
 import 'group_filter.dart';
+import 'reminders_off_card.dart';
 import 'today_actions.dart';
 import 'today_cards.dart';
 import 'today_format.dart';
@@ -145,6 +146,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
           children: <Widget>[
             _header(context, clock, today, leftCount),
+            const RemindersOffCard(),
             if (showNext) ...<Widget>[
               const SizedBox(height: 14),
               WhatsNextCard(

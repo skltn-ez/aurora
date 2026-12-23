@@ -59,3 +59,11 @@ abstract final class SettingKeys {
   /// The device's IANA zone, kept so wall times resolve after travel.
   static const timeZone = 'timeZone';
 }
+
+/// Settings that describe this phone and not the user, so a copy put back
+/// never changes them: whether notification permission was asked for, and how
+/// alarms were last set.
+const Set<String> phoneOnlySettings = <String>{
+  'notificationsAsked',
+  'reminderExactAlarms',
+};

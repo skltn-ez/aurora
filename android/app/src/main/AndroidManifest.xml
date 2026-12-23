@@ -28,6 +28,11 @@
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:enableOnBackInvokedCallback="true">
+        <!-- Dart names this icon as text, which the release build cannot see.
+             Without it no reminder can be set. res/raw/keep.xml keeps it too. -->
+        <meta-data
+            android:name="com.skltn.aurora.notification_icon"
+            android:resource="@drawable/ic_notification" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

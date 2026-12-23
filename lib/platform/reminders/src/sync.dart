@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../../data/data.dart';
@@ -37,6 +38,10 @@ class _PlanInputs {
 
 /// Settings row remembering whether pending alarms were last set as exact
 /// or inexact, so a permission change re-arms them in the new mode.
+/// True while Aurora could not set its reminders on this phone. Today warns
+/// about it, because a reminder that fails in silence is worse than none.
+final ValueNotifier<bool> remindersFailed = ValueNotifier<bool>(false);
+
 const String _exactModeKey = 'reminderExactAlarms';
 
 class ReminderSync {
@@ -100,8 +105,15 @@ class ReminderSync {
   /// Initialise the notification plugin once. Idempotent. Skipped when a
   /// custom [AlarmGateway] was injected (tests): there is no real plugin to
   /// initialise and taps arrive through [handleNotificationResponse].
-  Future<void> initialize() {
-    return _initFuture ??= _initialize();
+  Future<void> initialize() async {
+    try {
+      await (_initFuture ??= _initialize());
+    } catch (_) {
+      // Try again on the next sync instead of failing until a restart.
+      _initFuture = null;
+      remindersFailed.value = true;
+      rethrow;
+    }
   }
 
   Future<void> _initialize() async {
@@ -179,6 +191,7 @@ class ReminderSync {
       await settings.setString(_exactModeKey, '$exactAllowed', who: 'aurora');
     }
     lastReport = report;
+    remindersFailed.value = report.failed > 0;
     return report;
   }
 

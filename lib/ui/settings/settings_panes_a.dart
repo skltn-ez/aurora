@@ -339,7 +339,7 @@ class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
         ),
       SettingsActionRow(
         label: 'Test it',
-        sub: 'See how a reminder looks',
+        sub: 'Rings in 1 minute, also with Aurora closed',
         cta: 'Send one',
         onTap: _busy
             ? null
@@ -348,14 +348,26 @@ class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
                 final ScaffoldMessengerState messenger = ScaffoldMessenger.of(
                   context,
                 );
-                final bool ok = await _port.testReminder();
+                NotificationAccess access = await _port.notificationAccess();
+                if (access == NotificationAccess.denied) {
+                  access = await _port.requestNotifications();
+                }
+                final bool off =
+                    access == NotificationAccess.denied ||
+                    access == NotificationAccess.permanentlyDenied;
+                final bool ok = !off && await _port.testReminder();
                 if (!mounted) return;
-                setState(() => _busy = false);
+                setState(() {
+                  _busy = false;
+                  _notifications = access;
+                });
                 showSettingsToast(
                   messenger,
-                  ok
-                      ? 'Test reminder sent'
-                      : "Couldn't send a test reminder. Try again.",
+                  off
+                      ? 'Turn notifications on first.'
+                      : ok
+                      ? 'It rings in 1 minute. You can close Aurora.'
+                      : "Couldn't set a test reminder. Try again.",
                 );
               },
       ),

@@ -215,7 +215,8 @@ abstract class RemindersPort {
   /// Ask for exact alarms where the OS supports asking.
   Future<bool?> requestExactAlarms();
 
-  /// Show a test reminder notification right now. False when unavailable.
+  /// Set a test reminder that rings in one minute, through a real alarm.
+  /// False when unavailable.
   Future<bool> testReminder();
 
   /// Open the system notification settings for this app.

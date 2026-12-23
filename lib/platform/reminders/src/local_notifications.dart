@@ -12,7 +12,7 @@ import 'time_zones.dart';
 
 /// The Android drawable used as the status-bar icon: a white bell on
 /// transparent (`res/drawable/ic_notification.xml`, kept alive for the
-/// resource shrinker by `res/values/keep.xml`).
+/// resource shrinker by `res/raw/keep.xml`).
 const String kAndroidNotificationIcon = 'ic_notification';
 
 /// The reminders notification channel.

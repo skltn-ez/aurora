@@ -114,7 +114,7 @@ void main() {
       final _Rig rig = _Rig(
         replies: <Reply>[
           (_) => jsonReply(textBody(AiService.own, 'OK')),
-          (_) => jsonReply(textBody(AiService.own, 'cat')),
+          (_) => jsonReply(textBody(AiService.own, 'green and yellow')),
           (_) => http.Response.bytes(
             const <int>[0x49, 0x44, 0x33, 0x04, 0x00],
             200,

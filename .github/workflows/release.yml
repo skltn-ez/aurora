@@ -158,6 +158,8 @@ jobs:
             echo "$BADGING" | grep -q "name='com.skltn.aurora'" || { echo "::error::The $KIND APK has the wrong package name."; exit 1; }
             echo "$BADGING" | grep -q "versionCode='$CODE'" || { echo "::error::The $KIND APK has the wrong version code."; exit 1; }
             echo "$BADGING" | grep -q "versionName='$NAME'" || { echo "::error::The $KIND APK has the wrong version name."; exit 1; }
+            # The shrinker removed this icon until 0.1.6, and then no reminder can be set.
+            "$AAPT2" dump resources "$APK" | grep -q "drawable/ic_notification" || { echo "::error::The $KIND APK has no notification icon, so no reminder can ring."; exit 1; }
             echo "$KIND APK: signed, package and version checked."
           done
           mv "$RUNNER_TEMP/out/universal.apk" "$RUNNER_TEMP/out/aurora-$NAME.apk"
