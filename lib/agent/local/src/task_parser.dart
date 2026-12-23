@@ -12,26 +12,26 @@ import 'time_parser.dart';
 const String _taskCommands =
     // "remind", plus the usual typos ("remnd", "remaind").
     r'rem(?:i|e|a)?nd\s+me\s*(?:(?:to|about)\s+)?|'
-    r'set\s+(?:a\s+|an\s+)?reminders?\s+(?:to\s+|for\s+)?|'
+    r'set\s+(?:a\s+|an\s+)?(?:reminders?|remainders?)\s+(?:to\s+|for\s+)?|'
     r'remember\s+to\s+|'
     r"(?:dont|don'?t|do\s+not)\s+forget\s+(?:to\s+)?|"
     // Romanised Nepali "yaad dilau" (remind me).
     r'yaad\s+dila\w*\s+(?:(?:ma|malai|mlai|hami)\s+)?|'
     r'add\s+(?:(?:this|it|that)\s+)?to\s+(?:my\s+|the\s+)?'
-    r'(?:reminders?|tasks?|to-?dos?|list)\s*[:,]?\s*|'
-    r'add\s+(?:(?:this|a|an)\s+)?(?:reminders?|tasks?|to-?dos?)\s*[:,]\s*|'
+    r'(?:reminders?|remainders?|tasks?|to-?dos?|list)\s*[:,]?\s*|'
+    r'add\s+(?:(?:this|a|an)\s+)?(?:reminders?|remainders?|tasks?|to-?dos?)\s*[:,]\s*|'
     r'(?:add|create|make)\s+(?:(?:a|an|the|my)\s+)?(?:new\s+)?'
-    r'(?:tasks?|reminders?|to-?dos?)\s+'
+    r'(?:tasks?|reminders?|remainders?|to-?dos?)\s+'
     r'(?:(?:with\s+the\s+(?:name|title)|name\s+is|named|called|titled)\b\s*:?\s*)|'
     r'add\s+(?:(?:this|a|an)\s+)?'
-    r'(?:(?:reminders?|tasks?|to-?dos?)\s+(?:to|for)\s+|'
-    r'to\s+my\s+(?:tasks?|reminders?|to-?dos?|list|calendar)\s*[:,]?\s*|'
-    r'reminders?\s+(?:to|for)\s+)?|'
-    r'new\s+(?:reminders?|tasks?|to-?dos?)\s*[:,]?\s*|'
-    r'to\s+my\s+(?:tasks?|reminders?|to-?dos?|list|calendar)\s*[:,]\s*|'
+    r'(?:(?:reminders?|remainders?|tasks?|to-?dos?)\s+(?:to|for)\s+|'
+    r'to\s+my\s+(?:tasks?|reminders?|remainders?|to-?dos?|list|calendar)\s*[:,]?\s*|'
+    r'(?:reminders?|remainders?)\s+(?:to|for)\s+)?|'
+    r'new\s+(?:reminders?|remainders?|tasks?|to-?dos?)\s*[:,]?\s*|'
+    r'to\s+my\s+(?:tasks?|reminders?|remainders?|to-?dos?|list|calendar)\s*[:,]\s*|'
     r'to\s+do\s*[:,]\s*|'
-    r'(?:tasks?|to-?dos?|reminders?)\s*[:,]\s*|'
-    r'reminders?\s+(?:(?:to|about)\s+)?';
+    r'(?:tasks?|to-?dos?|reminders?|remainders?)\s*[:,]\s*|'
+    r'(?:reminders?|remainders?)\s+(?:(?:to|about)\s+)?';
 
 /// Command prefixes that turn plain text into a task. The match's group 1
 /// tells whether the user asked for a reminder (default time applies).
@@ -51,7 +51,7 @@ final RegExp _latePrefixPattern = RegExp(
 
 final RegExp _trailingListPattern = RegExp(
   r'\s+(?:to|in|on)\s+(?:my\s+|the\s+)?'
-  r'(?:tasks?|reminders?|to-?dos?|list|calendar)(?:\s+list)?\s*[.!]*$',
+  r'(?:tasks?|reminders?|remainders?|to-?dos?|list|calendar)(?:\s+list)?\s*[.!]*$',
   caseSensitive: false,
 );
 
@@ -139,7 +139,35 @@ bool _bareTextLooksLikeTask(String text, {required bool hasWhen}) {
     return false;
   }
   if (RegExp(
-    r'^(?:no|skip|thik|bhok|huncha|ok|okay|bought|took|ate|had|drank)\b|\b(?:cha|chha|lagyo|bhayo|huncha)\s*$',
+    r'^(?:no|skip|thik|bhok|huncha|ok|okay|bought|took|ate|had|drank|'
+    r'spent|paid|received|earned|got(?!\s+to\b)|income(?!\s+tax)|kharcha)\b|'
+    r'\b(?:cha|chha|lagyo|bhayo|huncha)\s*$',
+    caseSensitive: false,
+  ).hasMatch(trimmed)) {
+    return false;
+  }
+  // Past-tense money records with no amount ("i spent a lot today",
+  // "we paid the bill") are statements, not tasks.
+  if (RegExp(
+    r'\b(?:i|we)\s+(?:have\s+)?(?:spent|paid|received|earned|bought|got(?!\s+to\b))\b',
+    caseSensitive: false,
+  ).hasMatch(trimmed)) {
+    return false;
+  }
+  // "make it 6" and "change that to 7" are follow-ups on the last thing, not
+  // new tasks. "Fix this chair" names its own thing and is one.
+  if (RegExp(
+    r'^(?:make|set|do|turn|fix|change|move)\s+'
+    r'(?:(?:it|them)\b|(?:that|this|those|these)'
+    r'(?:\s*[.!?]*$|\s+(?:to|at|on|for|by|from|in|as|today|tomorrow|\d)\b))',
+    caseSensitive: false,
+  ).hasMatch(trimmed)) {
+    return false;
+  }
+  // A repeat or interval opener that habit parsing refused ("every few
+  // hours stretch") is not a one-off task either.
+  if (RegExp(
+    r'^(?:every|each|hourly)\b',
     caseSensitive: false,
   ).hasMatch(trimmed)) {
     return false;
@@ -187,7 +215,7 @@ bool _headIsOnlyWhen(String head, DateTime now) {
 final RegExp _deleteTaskPattern = RegExp(
   r'^\s*(?:(?:please|hey|ok(?:ay)?|aurora|so|um)[,\s!]+)*'
   r'(?:delete|remove|cancel)\s+(?:the\s+|my\s+)?(.+?)\s+'
-  r'(?:tasks?|reminders?|to-?dos?|appointments?)\s*[.!?]*$',
+  r'(?:tasks?|reminders?|remainders?|to-?dos?|appointments?)\s*[.!?]*$',
   caseSensitive: false,
 );
 
@@ -579,8 +607,8 @@ LocalAgentResult? parseTask(
   // A leftover command word or a bare one-word fragment is not a task,
   // unless a time or day was said ("dentist on friday 10am").
   if (RegExp(
-        r'^(?:add|remind|remember|forget|task|todo|to-do|reminder|spent|paid|'
-        r'bought|log|eat|had|drank|thanks?|thank\s+you)$',
+        r'^(?:add|remind|remember|forget|task|todo|to-do|reminder|remainder|'
+        r'spent|paid|bought|log|eat|had|drank|thanks?|thank\s+you)$',
         caseSensitive: false,
       ).hasMatch(title) ||
       (!hasPrefix && !title.contains(' ') && when == null)) {

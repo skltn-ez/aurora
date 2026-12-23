@@ -43,7 +43,8 @@ class _ClockMatch {
 }
 
 final RegExp _relativePattern = RegExp(
-  r'\bin\s+(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten)\s*'
+  r'\bin\s+(\d+|an?|one|two|too|three|four|for|five|six|seven|eight|nine|'
+  r'ten)\s*'
   r'(minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\b'
   // "in 3 days time", but not "in 3 days time to ...".
   r"(?:'?\s+time(?=\s*(?:[.!,]|at\b|$)))?",
@@ -56,8 +57,11 @@ int? _wordNumber(String raw) {
     'an': 1,
     'one': 1,
     'two': 2,
+    // Misheard clock words: "too" for "two", "for" for "four".
+    'too': 2,
     'three': 3,
     'four': 4,
+    'for': 4,
     'five': 5,
     'six': 6,
     'seven': 7,
@@ -75,10 +79,19 @@ int? _wordNumber(String raw) {
   return int.tryParse(raw) ?? values[raw.toLowerCase()];
 }
 
-/// Digits or clock-hour words ("half past three", "five o'clock").
+/// Digits or clock-hour words ("half past three", "five o'clock"). "too"
+/// and "for" are the usual mishearings of "two" and "four", but only right
+/// after a word that leads to a time: "wait for pm approval" has no hour.
 const String _hourToken =
     r'(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|'
-    r'eleven|twelve)';
+    r'eleven|twelve|(?<=\b(?:at|past|to|from|until|till)\s)(?:too|for))';
+
+/// What may follow an hour said as a word after "at". Without this, "look at
+/// two flats" would be a time.
+const String _afterWordHour =
+    r"(?=\s*(?:$|[.,!?;]|\b(?:o['’]?clock|am|pm|sharp|today|tonight|tomorrow|"
+    r'tmrw|on|in|every|each|and|then|to|for|with|please|this|next|monday|'
+    r'tuesday|wednesday|thursday|friday|saturday|sunday)\b))';
 
 final RegExp _colonClockPattern = RegExp(
   r'\b(?:at\s+)?(\d{1,2}):(\d{2})\s*(am|pm|a\.m\.|p\.m\.)?\b',
@@ -86,12 +99,13 @@ final RegExp _colonClockPattern = RegExp(
 );
 
 final RegExp _ampmClockPattern = RegExp(
-  r'\b(?:at\s+)?(\d{1,2})\s*(am|pm|a\.m\.|p\.m\.)\b',
+  '\\b(?:at\\s+)?($_hourToken)\\s*(am|pm|a\\.m\\.|p\\.m\\.)\\b',
   caseSensitive: false,
 );
 
 final RegExp _atHourPattern = RegExp(
-  r"\bat\s+(\d{1,2})(?::(\d{2}))?(?:\s*o['’]?clock)?\b",
+  "\\bat\\s+(\\d{1,2}|$_hourToken$_afterWordHour)(?::(\\d{2}))?"
+  "(?:\\s*o['’]?clock)?\\b",
   caseSensitive: false,
 );
 
@@ -223,7 +237,11 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
   }
 
   for (final RegExpMatch match in _ampmClockPattern.allMatches(text)) {
-    final int hour = int.parse(match.group(1)!);
+    final int? hour =
+        int.tryParse(match.group(1)!) ?? _wordNumber(match.group(1)!);
+    if (hour == null) {
+      continue;
+    }
     final LocalTime? time = _clockFromParts(
       hour: hour,
       minute: 0,
@@ -237,7 +255,11 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
   }
 
   for (final RegExpMatch match in _bajePattern.allMatches(text)) {
-    final int hour = int.parse(match.group(1)!);
+    final int? hour =
+        int.tryParse(match.group(1)!) ?? _wordNumber(match.group(1)!);
+    if (hour == null) {
+      continue;
+    }
     final int minute = int.tryParse(match.group(2) ?? '0') ?? 0;
     final LocalTime? time = _clockFromParts(
       hour: hour,
@@ -260,7 +282,11 @@ _ClockMatch? _parseClock(String text, String? periodHint) {
   }
 
   for (final RegExpMatch match in _atHourPattern.allMatches(text)) {
-    final int hour = int.parse(match.group(1)!);
+    final int? hour =
+        int.tryParse(match.group(1)!) ?? _wordNumber(match.group(1)!);
+    if (hour == null) {
+      continue;
+    }
     final int? minute = match.group(2) == null
         ? null
         : int.tryParse(match.group(2)!);
@@ -311,7 +337,8 @@ final RegExp _dayPartPattern = RegExp(
 
 /// Romanised Nepali "5 baje" (5 o'clock), "5 bajey", "5 baje ko".
 final RegExp _bajePattern = RegExp(
-  r'\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:baje|bajey)(?:\s+ko)?\b',
+  '\\b(?:at\\s+)?($_hourToken)(?::(\\d{2}))?\\s*(?:baje|bajey)'
+  r'(?:\s+ko)?\b',
   caseSensitive: false,
 );
 
@@ -372,8 +399,8 @@ class ParsedLead {
 }
 
 final RegExp _leadBeforePattern = RegExp(
-  r'\b(\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|eleven|'
-  r'twelve|twenty|thirty|forty|fifty|sixty)\s+'
+  r'\b(\d+|an?|one|two|too|three|four|(?<=\bme\s)for|five|six|seven|eight|'
+  r'nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty)\s+'
   r'(minutes?|mins?|hours?|hrs?|days?)\s+before\b',
   caseSensitive: false,
 );

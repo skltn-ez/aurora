@@ -77,6 +77,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 61 reminders in hard cases | OpenCode, Freepi deepseek-v4.1-flash (three at once) | logic | yes, with fixes | right about Snooze and deleted tasks; changed a limit that was meant to be so | 8 min |
 | 23 Dec | 62 export and restore of every column | OpenCode, coarena gpt-6-luna | logic | yes, with fixes | thorough test, did not compile when the daily limit ran out | 5 min |
 | 23 Dec | 63a and 63b cut-off text | OpenCode, Freepi deepseek-v4.1-flash (three at once) | screen | half | 7 of 10 points right, no tests, two files did not compile | 20 min |
+| 23 Dec | 64 Undo of every kind of change | OpenCode, Freepi deepseek-v4.1-flash | logic | yes, with fixes | a strong test with five type mistakes; the app had no fault | 26 min |
+| 23 Dec | 59 everyday sentences in Talk | Devin, swe-2-flash-medium | logic | yes, with fixes | careful and complete, over 120 sentences; some new rules went too far and lost normal tasks | 60 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

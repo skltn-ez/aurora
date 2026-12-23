@@ -161,7 +161,7 @@ void _stripLeadingCommandLabel(String text, List<AgentSpan> ranges) {
   ).hasMatch(before);
   if (!afterCommand) return;
   final RegExp label = RegExp(
-    r'^(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:habits?|routines?|tasks?|reminders?|to-?dos?)\b\s*:?\s*',
+    r'^(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:habits?|routines?|tasks?|reminders?|remainders?|to-?dos?)\b\s*:?\s*',
     caseSensitive: false,
   );
   final String rest = blanked.substring(start);
@@ -175,7 +175,7 @@ void _stripLeadingCommandLabel(String text, List<AgentSpan> ranges) {
     caseSensitive: false,
   ).hasMatch(after);
   final bool taskLabel = RegExp(
-    r'^(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:tasks?|reminders?|to-?dos?)\b',
+    r'^(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:tasks?|reminders?|remainders?|to-?dos?)\b',
     caseSensitive: false,
   ).hasMatch(rest);
   if (!hasWrapper && !taskLabel) return;
@@ -188,7 +188,7 @@ void _stripNameStart(String text, List<AgentSpan> ranges) {
   if (start < 0) return;
   final String before = text.substring(0, start);
   final bool afterNameWord = RegExp(
-    r'\b(?:habits?|routines?|tasks?|reminders?|to-?dos?)\b\s*[:,]?\s*$',
+    r'\b(?:habits?|routines?|tasks?|reminders?|remainders?|to-?dos?)\b\s*[:,]?\s*$',
     caseSensitive: false,
   ).hasMatch(before);
   if (!afterNameWord) return;

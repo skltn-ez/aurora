@@ -374,7 +374,7 @@ MealParseOutcome parseMeal(
   blankPattern(
     RegExp(
       r'\b(?:i|we|ma|malai|mero|just|already|today|yesterday|please|log|logged|add|added|'
-      r'record|recorded)\b',
+      r'record|recorded|um|so|hey|hi|hello|ok|okay|aurora|really|actually)\b',
       caseSensitive: false,
     ),
   );

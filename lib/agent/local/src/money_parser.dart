@@ -253,7 +253,7 @@ String _spendingCategory(String note, LocalAgentContext context) {
     return 'Eating out';
   }
   final RegExp travel = RegExp(
-    r'taxi|bus|fuel|petrol|ride|ticket|parking|transport|train|uber|auto|'
+    r'taxi|bus|fuel|petrol|ride|parking|transport|train|uber|auto|'
     r'flight',
     caseSensitive: false,
   );
@@ -545,7 +545,7 @@ LocalAgentResult? parseMoney(
         r'\b(?:got\s+paid|got\s+(?:my\s+)?salary|received|earned|got\s+(?:rs\.?\s*)?\d[\d,.]*\s+from)\b',
         caseSensitive: false,
       ).hasMatch(lower) ||
-      RegExp(r'\bincome\b', caseSensitive: false).hasMatch(lower);
+      RegExp(r'\bincome\b(?!\s+tax)', caseSensitive: false).hasMatch(lower);
   final bool expenseVerb = RegExp(
     r'\b(?:spent|spend|paid|pay|bought|kharcha)\b',
     caseSensitive: false,
@@ -610,7 +610,8 @@ LocalAgentResult? parseMoney(
     trimmed,
     ranges,
     r'i|we|me|my|the|a|an|on|for|from|of|at|to|in|with|today|yesterday|ma|le|bhayo|'
-    r'tonight|please|just|already|have|had',
+    r'tonight|please|just|already|have|had|um|so|hey|ok|okay|aurora|really|'
+    r'actually|income',
   );
   final String blanked = blankRanges(trimmed, ranges);
   final AgentSpan? noteSpan = nonBlankSpan(blanked);

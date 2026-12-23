@@ -14,10 +14,10 @@ import 'time_parser.dart';
 bool looksLikeTaskCommand(String text) {
   return RegExp(
     r'^(?:please\s+|hey\s+|ok(?:ay)?[,!\s]+|aurora[,!\s]+)*'
-    r'(?:remind\b|set\s+(?:a\s+|an\s+)?reminders?\b|remember\s+to\b|'
-    r'add\b.{0,40}\bto\s+my\s+(?:tasks?|reminders?|to-?dos?|list)\b|'
+    r'(?:remind\b|set\s+(?:a\s+|an\s+)?(?:reminders?|remainders?)\b|remember\s+to\b|'
+    r'add\b.{0,40}\bto\s+my\s+(?:tasks?|reminders?|remainders?|to-?dos?|list)\b|'
     r'(?:add|create|make)\s+(?:(?:a|an|the|my)\s+)?(?:new\s+)?'
-    r'(?:tasks?|reminders?|to-?dos?)\s+'
+    r'(?:tasks?|reminders?|remainders?|to-?dos?)\s+'
     r'(?:(?:with\s+the\s+(?:name|title)|name\s+is|named|called|titled)\b)|'
     r'new\s+(?:task|reminder|to-?do)\b|(?:task|to-?do)\s*:)',
     caseSensitive: false,
@@ -51,8 +51,8 @@ class ParsedHabitRange {
 }
 
 const String _intervalNumber =
-    r'(?:\d{1,4}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|'
-    r'twelve|twenty|thirty|forty|fifty|sixty)';
+    r'(?:\d{1,4}|one|two|too|three|four|for|five|six|seven|eight|nine|ten|'
+    r'eleven|twelve|twenty|thirty|forty|fifty|sixty)';
 
 final RegExp _hourlyIntervalPattern = RegExp(
   r'\b(?:(?:every|each)\s+(?:one\s+)?hour|hourly)\b',
@@ -100,8 +100,8 @@ ParsedHabitInterval? parseHabitInterval(String text) {
 }
 
 const String _rangeHour =
-    r'(?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|'
-    r'twelve)';
+    r'(?:\d{1,2}|one|two|too|three|four|for|five|six|seven|eight|nine|ten|'
+    r'eleven|twelve)';
 
 final RegExp _rangePattern = RegExp(
   '\\b(?:from|between)\\s+($_rangeHour)(?::(\\d{2}))?\\s*'
@@ -209,8 +209,10 @@ final RegExp _goalUnitPattern = RegExp(
 /// [ranges]; returns the remaining blanked text.
 String _stripHabitPrefixes(String text, List<AgentSpan> ranges) {
   final RegExp leading = RegExp(
-    r'^\s*(?:(?:please|hey|ok(?:ay)?|aurora)[,\s!]+)*'
-    r"(?:(?:i\s+)?(?:want|wanna|would\s+like|'?d\s+like|need|have\s+to)"
+    r'^\s*(?:(?:please|hey|hi|hello|ok(?:ay)?|aurora|so|um|just|really|'
+    r'actually)[,\s!]+)*'
+    r"(?:(?:(?:i|we|you|he|she|they)\s+)?"
+    r"(?:want|wanna|would\s+like|'?d\s+like|need|have\s+to)"
     r"\s+(?:to\s+)?|let'?s\s+|help\s+me\s+)?"
     r'(?:(?:add|create|make|track|start|build|new|set\s+up)\s+)?'
     r'\s*(?:(?:a|an|my|the)\s+)?'
@@ -325,9 +327,13 @@ LocalAgentResult? parseHabitCreate(
   String name = collapseWhitespace(blanked);
   name = name.replaceAll(RegExp(r'\s+'), ' ').trim();
   name = name.replaceAll(RegExp(r'[.!?,;:]+$'), '').trim();
-  // A trailing "for"/"every" leftover belongs to the repeat phrase.
+  // A trailing "for"/"every"/"please" leftover belongs to the repeat phrase
+  // or is voice filler.
   name = name.replaceAll(
-    RegExp(r'\s+(?:for|every)\s*$', caseSensitive: false),
+    RegExp(
+      r'\s+(?:for|every|please|just|really|actually)\s*$',
+      caseSensitive: false,
+    ),
     '',
   );
   if (name.isEmpty ||
@@ -537,9 +543,37 @@ LocalAgentResult? parseHabitLog(
     return null;
   }
 
-  // A sentence with a gap between reminders ("hourly", "every 2 hours") makes
-  // a habit. Handle it before meal words such as "drink" could claim it.
-  if (parseHabitInterval(trimmed) != null) {
+  // A sentence with a gap between reminders ("hourly", "every 2 hours"), a
+  // repeat ("every day", "daily") or the word "habit" makes a habit, not a
+  // one-off log: "drink 8 glasses of water daily" is the habit. Past-tense
+  // logs ("i drank water every day") stay logs.
+  final RegExpMatch? logMatch = _logVerbPattern.firstMatch(trimmed);
+  final bool pastLog =
+      logMatch != null &&
+      const {
+        'drank',
+        'ate',
+        'eaten',
+        'had',
+        'walked',
+        'ran',
+        'jogged',
+        'cycled',
+        'swam',
+      }.contains(logMatch.group(1)!.toLowerCase());
+  // "log my habit water" ticks off a habit that is already there.
+  final bool askedToLog =
+      logMatch != null &&
+      const {
+        'log',
+        'record',
+        'count',
+        'did',
+      }.contains(logMatch.group(1)!.toLowerCase());
+  if (!pastLog &&
+      (parseHabitInterval(trimmed) != null ||
+          parseRepeat(trimmed) != null ||
+          (!askedToLog && _habitWordPattern.hasMatch(trimmed)))) {
     final LocalAgentResult? created = parseHabitCreate(trimmed, now, context);
     if (created != null) {
       return created;
