@@ -68,6 +68,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 53 "every hour" in Talk, replies from what was saved | OpenCode, Freepi deepseek-v4.1-flash, then deepseek-v4.1-flash-free | logic | yes, with fixes | Freepi stopped to ask three times and did half; the free one finished it, but missed "until 6 pm" and "every 24 hours" | 35 min |
 | 23 Dec | 54 habit form with repeats | OpenCode, deepseek-v4.1-flash-free | screen | yes, with fixes | overflow with large text, "Every: Every hour", Repeat reset the time | 6 min |
 | 23 Dec | 55 moving the habit cards freely | OpenCode, tokenharbour2 deepseek-v4.1-flash:free | screen | yes, unfinished | good gesture code; its free allowance ended before the tests | 20 min |
+| 23 Dec | 56 categories in Talk | OpenCode, Freepi deepseek-v4.1-flash | logic | yes, with fixes | stopped to ask seven times; lost the category with the default reminder time | 40 min |
+| 23 Dec | 57 habit form layout | OpenCode, Freepi deepseek-v4.1-flash | screen | yes, with fixes | good layout, wrong checks in its own tests | 6 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

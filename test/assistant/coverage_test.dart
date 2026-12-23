@@ -160,6 +160,7 @@ void main() {
           settings: env.settings,
         ),
         currency: 'Rs',
+        groups: env.groups,
       );
       return planner.plan(ChangeTask(words: words, shiftMinutes: minutes));
     }
@@ -174,6 +175,7 @@ void main() {
         food: env.food,
         money: env.money,
         memory: env.memory,
+        groups: env.groups,
       );
       final act = steps.single as ActStep;
       await runner.run(act.action);

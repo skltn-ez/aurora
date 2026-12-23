@@ -72,6 +72,7 @@ class AssistantEngine implements Assistant {
       food: food,
       money: money,
       memory: memory,
+      groups: groups,
     );
     _answers = Answers(
       db: db,

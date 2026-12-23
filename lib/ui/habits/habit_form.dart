@@ -20,6 +20,7 @@ Future<void> showHabitForm(BuildContext context, {String? habitId}) {
   return showAuroraBottomSheet<void>(
     context: context,
     semanticLabel: habitId == null ? 'New habit' : 'Edit habit',
+    bodyScrolls: false,
     builder: (BuildContext sheetContext) => Consumer(
       builder: (BuildContext context, WidgetRef ref, Widget? _) {
         if (habitId == null) {
@@ -329,100 +330,102 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 16,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: AuroraTextField(
-                controller: _name,
-                hintText: 'Name your habit',
-                semanticLabel: 'Habit name',
-                onChanged: (_) => setState(() {}),
-                style: theme.text.input24Semi,
-                filled: false,
-                borderRadius: 8,
-                minHeight: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
+    return AuroraSheetBody(
+      header: Row(
+        children: <Widget>[
+          Expanded(
+            child: AuroraTextField(
+              controller: _name,
+              hintText: 'Name your habit',
+              semanticLabel: 'Habit name',
+              onChanged: (_) => setState(() {}),
+              style: theme.text.input24Semi,
+              filled: false,
+              borderRadius: 8,
+              minHeight: 44,
+              padding: EdgeInsets.zero,
+            ),
+          ),
+          const SizedBox(width: 12),
+          AuroraIconButton(
+            icon: Icon(Icons.close, size: 18, color: c.ink),
+            semanticLabel: 'Close',
+            onPressed: () => Navigator.of(context).maybePop(),
+            backgroundColor: c.soft,
+            foregroundColor: c.ink,
+            iconSize: 18,
+            visualSize: 44,
+          ),
+        ],
+      ),
+      footer: AuroraPillButton(
+        label: _cta,
+        expanded: true,
+        minHeight: 56,
+        onPressed: _save,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: <Widget>[
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: <Widget>[
+              Text(
+                'How you track it',
+                style: theme.text.body15.copyWith(color: c.mute),
               ),
-            ),
-            const SizedBox(width: 12),
-            AuroraIconButton(
-              icon: Icon(Icons.close, size: 18, color: c.ink),
-              semanticLabel: 'Close',
-              onPressed: () => Navigator.of(context).maybePop(),
-              backgroundColor: c.soft,
-              foregroundColor: c.ink,
-              iconSize: 18,
-              visualSize: 44,
-            ),
-          ],
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: <Widget>[
-            Text(
-              'How you track it',
-              style: theme.text.body15.copyWith(color: c.mute),
-            ),
-            AuroraSegmentedOptions<String>(
-              options: _habitKinds
-                  .map(
-                    (({String id, String label}) k) =>
-                        AuroraSegmentedOption<String>(
-                          value: k.id,
-                          label: k.label,
-                        ),
-                  )
-                  .toList(),
-              selected: _kind,
-              onSelected: _setKind,
-              // All three kinds must show without sideways scrolling, so
-              // "Routine" is never cut off at 360 px.
-              wrap: true,
-            ),
-          ],
-        ),
-        if (_kind == 'count')
-          HabitGoalBlock(
-            goal: _goal,
-            unit: _unit,
-            step: _goalStep,
-            onGoalDelta: _goalDelta,
-            onUnit: _unitPicked,
+              AuroraSegmentedOptions<String>(
+                options: _habitKinds
+                    .map(
+                      (({String id, String label}) k) =>
+                          AuroraSegmentedOption<String>(
+                            value: k.id,
+                            label: k.label,
+                          ),
+                    )
+                    .toList(),
+                selected: _kind,
+                onSelected: _setKind,
+                // All three kinds must show without sideways scrolling,
+                // so "Routine" is never cut off at 360 px.
+                wrap: true,
+              ),
+            ],
           ),
-        if (_kind == 'steps')
-          HabitStepsEditor(
-            steps: _steps,
-            onAddStep: _addStep,
-            onDropStep: _dropStep,
+          if (_kind == 'count')
+            HabitGoalBlock(
+              goal: _goal,
+              unit: _unit,
+              step: _goalStep,
+              onGoalDelta: _goalDelta,
+              onUnit: _unitPicked,
+            ),
+          if (_kind == 'steps')
+            HabitStepsEditor(
+              steps: _steps,
+              onAddStep: _addStep,
+              onDropStep: _dropStep,
+            ),
+          HabitDaysPicker(selected: _days, onToggle: _toggleDay),
+          HabitReminderRow(
+            reminder: _remind,
+            repeating: _repeat,
+            every: _every,
+            until: _until,
+            onAddTime: _addTime,
+            onRemove: _removeReminder,
+            onStepTime: _stepReminder,
+            onOnce: () => _setRepeat(false),
+            onRepeat: () => _setRepeat(true),
+            onFromStep: _stepFrom,
+            onUntilStep: _stepUntil,
+            onEveryStep: _stepEvery,
           ),
-        HabitDaysPicker(selected: _days, onToggle: _toggleDay),
-        HabitReminderRow(
-          reminder: _remind,
-          repeating: _repeat,
-          every: _every,
-          until: _until,
-          onAddTime: _addTime,
-          onRemove: _removeReminder,
-          onStepTime: _stepReminder,
-          onOnce: () => _setRepeat(false),
-          onRepeat: () => _setRepeat(true),
-          onFromStep: _stepFrom,
-          onUntilStep: _stepUntil,
-          onEveryStep: _stepEvery,
-        ),
-        AuroraPillButton(
-          label: _cta,
-          expanded: true,
-          minHeight: 56,
-          onPressed: _save,
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

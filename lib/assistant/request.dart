@@ -81,6 +81,11 @@ class RequestBuilder {
     final foodToday = aboutFood ? await _foodToday(today) : <String>[];
     final recent = await _recentMessages(text, replaces: replaces);
 
+    final groupRows = await (db.select(
+      db.taskGroups,
+    )..orderBy([(g) => OrderingTerm.asc(g.position)])).get();
+    final groupNames = [for (final g in groupRows) g.name];
+
     return AiRequest(
       text: text,
       today: DateTime.parse(today),
@@ -94,6 +99,7 @@ class RequestBuilder {
         habits: habits,
         foodToday: foodToday,
         spendingThisMonth: spending,
+        groups: groupNames,
       ),
     );
   }

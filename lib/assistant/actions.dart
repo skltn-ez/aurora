@@ -194,6 +194,8 @@ final class ChangeTaskAction extends AssistantAction {
     this.day,
     this.timeMinutes,
     this.leadMinutes,
+    this.groupName,
+    this.createsGroup = false,
   });
 
   final String taskId;
@@ -204,6 +206,14 @@ final class ChangeTaskAction extends AssistantAction {
   final String? day;
   final int? timeMinutes;
   final int? leadMinutes;
+
+  /// The group (category) to move the task into, by name, or null to leave
+  /// the task where it is. A group that does not exist is created first.
+  final String? groupName;
+
+  /// True when [groupName] did not exist when the card was made, so the card
+  /// can say so. The runner decides again when it runs.
+  final bool createsGroup;
 
   @override
   CardKind get cardKind => CardKind.change;
@@ -223,7 +233,25 @@ final class ChangeTaskAction extends AssistantAction {
     'day': day,
     'time': timeMinutes,
     'lead': leadMinutes,
+    'groupName': groupName,
+    'createsGroup': createsGroup,
   };
+}
+
+/// Make a new task group (category) called [name].
+final class CreateGroupAction extends AssistantAction {
+  const CreateGroupAction({required this.name});
+
+  final String name;
+
+  @override
+  CardKind get cardKind => CardKind.category;
+
+  @override
+  String get type => 'createGroup';
+
+  @override
+  Map<String, Object?> toJson() => {'t': type, 'name': name};
 }
 
 final class DeleteTaskAction extends AssistantAction {
@@ -424,6 +452,9 @@ final class PatternAction extends AssistantAction {
 
 /// The longest "remind me before" the assistant accepts: 30 days.
 const int maxLeadMinutes = 30 * 1440;
+
+/// The longest a task group (category) name may be: the group sheet's own rule.
+const int kGroupNameMax = 20;
 
 /// [text] with its first letter as a capital. Words with their own capitals,
 /// such as "iPhone", stay as typed.

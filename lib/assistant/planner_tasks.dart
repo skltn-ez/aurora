@@ -2,7 +2,12 @@ part of 'planner.dart';
 
 /// Steps for tasks: adding with repeats, changing by words, and matching.
 extension _TaskSteps on Planner {
-  List<Step> _addTask(AddTask r, bool fromService, TaskGroup? group) {
+  List<Step> _addTask(
+    AddTask r,
+    bool fromService,
+    TaskGroup? group, {
+    String? newGroupName,
+  }) {
     // A service may leave the group's words in the title it gives back.
     final title = group == null
         ? r.title.trim()
@@ -25,7 +30,7 @@ extension _TaskSteps on Planner {
       leadMinutes: lead,
       repeat: repeat,
       groupId: group?.id,
-      groupName: group?.name,
+      groupName: group?.name ?? newGroupName,
     );
     switch (r.repeat.type) {
       case RepeatType.never:
@@ -108,11 +113,27 @@ extension _TaskSteps on Planner {
     }
     final saidDay = r.day == null ? null : dayKey(r.day!);
     final title = r.title?.trim();
+    final saidGroup = r.group?.trim() ?? '';
     if (saidDay == null &&
         r.time == null &&
         (title == null || title.isEmpty) &&
-        r.leadMinutes == null) {
+        r.leadMinutes == null &&
+        saidGroup.isEmpty) {
       return SayStep('What should I change about "${task.title}"?');
+    }
+    if (saidGroup.isNotEmpty && saidGroup.length > kGroupNameMax) {
+      return SayStep('A category name can be at most $kGroupNameMax letters.');
+    }
+    // The group the task already sits in: naming it changes nothing.
+    final TaskGroup? group = saidGroup.isEmpty
+        ? null
+        : await _groupByName(saidGroup);
+    final alreadyThere =
+        group != null && task.groupId != null && task.groupId == group.id;
+    if (saidGroup.isNotEmpty && alreadyThere && _onlyGroup(r)) {
+      unchanged?.add(task.title);
+      if (fromService) return null;
+      return SayStep(alreadySetAnswer(task.title));
     }
     // Only what differs is kept: naming what is already there is no change.
     // A repeat found on a later day keeps its start day when that day is named.
@@ -129,7 +150,12 @@ extension _TaskSteps on Planner {
     final lead = r.leadMinutes == task.reminderLeadMinutes
         ? null
         : r.leadMinutes;
-    if (day == null && time == null && newTitle == null && lead == null) {
+    final moveGroup = saidGroup.isEmpty || alreadyThere ? null : saidGroup;
+    if (day == null &&
+        time == null &&
+        newTitle == null &&
+        lead == null &&
+        moveGroup == null) {
       unchanged?.add(task.title);
       if (fromService) return null;
       return SayStep(alreadySetAnswer(task.title));
@@ -142,9 +168,28 @@ extension _TaskSteps on Planner {
         day: day,
         timeMinutes: time,
         leadMinutes: lead,
+        groupName: moveGroup,
+        createsGroup: moveGroup != null && group == null,
       ),
       fromService: fromService,
     );
+  }
+
+  /// True when a group is the only thing the request changes.
+  bool _onlyGroup(ChangeTask r) =>
+      r.day == null &&
+      r.time == null &&
+      r.leadMinutes == null &&
+      (r.title == null || r.title!.trim().isEmpty) &&
+      r.shiftMinutes == null;
+
+  /// The group named [name], as the group sheet matches it.
+  Future<TaskGroup?> _groupByName(String name) async {
+    final wanted = name.trim().toLowerCase();
+    for (final g in await groups.groups()) {
+      if (g.name.trim().toLowerCase() == wanted) return g;
+    }
+    return null;
   }
 
   /// A time said without am or pm keeps the task's own half of the day, or

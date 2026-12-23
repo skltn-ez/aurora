@@ -185,6 +185,7 @@ final class AddTask extends LocalAgentResult {
     this.time,
     this.leadMinutes = 0,
     this.repeat = const TaskRepeat.never(),
+    this.group,
     super.spans,
   });
 
@@ -193,6 +194,10 @@ final class AddTask extends LocalAgentResult {
   final LocalTime? time;
   final int leadMinutes;
   final TaskRepeat repeat;
+
+  /// The group (category) to put the new task in, by name. The runner makes
+  /// the group first when it does not exist yet, in the same undoable step.
+  final String? group;
 }
 
 enum HabitKind { check, count, steps }
@@ -249,11 +254,16 @@ final class ChangeTask extends LocalAgentResult {
     this.leadMinutes,
     this.timeUnclear = false,
     this.shiftMinutes,
+    this.group,
     super.spans,
   });
 
   final String words;
   final DateTime? day;
+
+  /// The group (category) to move the task into, by name. Null means keep the
+  /// group the task is in.
+  final String? group;
 
   /// The new clock time. When [timeUnclear] is true the hour was said
   /// without am/pm ("move gym to 7") and the app picks the next matching
@@ -267,6 +277,13 @@ final class ChangeTask extends LocalAgentResult {
   /// ("push my meeting by an hour" is 60). Null when no shift was said. The
   /// app applies it to the stored time and keeps the day.
   final int? shiftMinutes;
+}
+
+/// Make a new task group (category) called [name]. Nothing else changes.
+final class CreateGroup extends LocalAgentResult {
+  const CreateGroup({required this.name, super.spans});
+
+  final String name;
 }
 
 /// Delete the task the user named with [words].
@@ -447,7 +464,9 @@ class LocalAgentContext {
     this.currency = 'Rs',
     this.customCategories = const <String>[],
     this.habitNames = const <String>[],
+    this.groupNames = const <String>[],
     this.foodEntries = const <FoodEntry>[],
+    this.skipGroups = false,
   });
 
   final LocalTime defaultReminderTime;
@@ -455,5 +474,13 @@ class LocalAgentContext {
   final String currency;
   final List<String> customCategories;
   final List<String> habitNames;
+
+  /// The names of the task groups (categories) the user already has.
+  final List<String> groupNames;
+
+  /// When true, "add … to Study group" is read as a plain task add, so the
+  /// old group-word path can decide. Used for a grouping verb with no task.
+  final bool skipGroups;
+
   final List<FoodEntry> foodEntries;
 }

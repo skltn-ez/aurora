@@ -181,6 +181,8 @@ class ShellActions {
         openSettings(pane: 'mem');
       case CardKind.change:
         toast("That change can't be edited.");
+      case CardKind.category:
+        toast('You can change categories in any task.');
     }
   }
 }

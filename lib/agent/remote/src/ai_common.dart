@@ -156,12 +156,16 @@ final class AiAppData {
     this.habits = const <String>[],
     this.foodToday = const <String>[],
     this.spendingThisMonth = const <String>[],
+    this.groups = const <String>[],
   });
 
   final List<String> tasks;
   final List<String> habits;
   final List<String> foodToday;
   final List<String> spendingThisMonth;
+
+  /// The names of the task categories the user already has.
+  final List<String> groups;
 }
 
 /// One request from the user. Memory facts are passed in already filtered by

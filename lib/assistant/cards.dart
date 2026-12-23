@@ -109,6 +109,7 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     DeleteTaskAction() || DeleteLastTaskAction() => 'Should I delete this?',
     ChangeTaskAction() => 'Should I change this?',
     CompleteTaskAction() => 'Should I mark this done?',
+    CreateGroupAction() => 'Should I add this category?',
     _ => 'Should I add this?',
   },
   CardState.added => switch (a) {
@@ -122,7 +123,20 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     RememberAction() || PatternAction() => "I'll remember",
     ForgetAction() => 'Forgotten',
     CompleteTaskAction() => 'Done',
-    ChangeTaskAction() => 'Task changed',
+    ChangeTaskAction(
+      :final groupName,
+      :final day,
+      :final timeMinutes,
+      :final newTitle,
+    ) =>
+      groupName != null &&
+              groupName.isNotEmpty &&
+              day == null &&
+              timeMinutes == null &&
+              newTitle == null
+          ? 'Task moved'
+          : 'Task changed',
+    CreateGroupAction() => 'Category added',
     DeleteTaskAction() || DeleteLastTaskAction() => 'Task deleted',
   },
   CardState.undone => 'Undone',
@@ -130,6 +144,7 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     RememberAction() || PatternAction() => 'Not remembered',
     DeleteTaskAction() || DeleteLastTaskAction() => 'Kept',
     ChangeTaskAction() || CompleteTaskAction() => 'Not changed',
+    CreateGroupAction() => 'Not added',
     _ => 'Not added',
   },
 };
@@ -192,14 +207,19 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     :final newTitle,
     :final day,
     :final timeMinutes,
+    :final groupName,
+    :final createsGroup,
   ) =>
     (
       newTitle ?? title,
       [
+        if (groupName != null && groupName.isNotEmpty)
+          createsGroup ? 'In $groupName, new category' : 'In $groupName',
         if (day != null) dayLabel(day, today),
         if (timeMinutes != null) clockText(timeMinutes),
       ].join(', ').ifEmpty('Changed'),
     ),
+  CreateGroupAction(:final name) => (name, 'New category'),
   DeleteTaskAction(:final title) => (title, 'Removes the task'),
   DeleteLastTaskAction(:final title) => (title, 'The newest task'),
   AddMealAction(:final mealType, :final lines) => (

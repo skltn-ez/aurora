@@ -8,6 +8,59 @@ import '../../data/data.dart';
 import '../shared/shared.dart';
 import 'habit_view.dart';
 
+/// Every stepper in the habit form is given this width, so all minus buttons
+/// share one x and all plus buttons share one x. Two 48 px button footprints
+/// plus the value column.
+const double _stepperValueWidth = 92;
+const double _stepperWidth = _stepperValueWidth + 48 + 48;
+
+/// Pins a stepper to the form's shared width, which also stops a long value
+/// such as "10:30 pm" from widening the value column.
+class _FormStepper extends StatelessWidget {
+  const _FormStepper({required this.stepper});
+
+  final Widget stepper;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(width: _stepperWidth, child: stepper);
+  }
+}
+
+/// One control row inside a section: the label on the left, the control at
+/// the right, wrapping cleanly at narrow widths and large text.
+class _FormRow extends StatelessWidget {
+  const _FormRow({required this.label, required this.control});
+
+  final String label;
+  final Widget control;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: <Widget>[
+          Text(
+            label,
+            style: theme.text.body16.copyWith(
+              fontWeight: FontWeight.w600,
+              color: c.ink,
+            ),
+          ),
+          control,
+        ],
+      ),
+    );
+  }
+}
+
 /// Daily goal stepper plus the unit choices for a count habit.
 class HabitGoalBlock extends StatelessWidget {
   const HabitGoalBlock({
@@ -27,33 +80,23 @@ class HabitGoalBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final AuroraTheme theme = AuroraTheme.of(context);
-    final AuroraColors c = theme.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 10,
+      spacing: 8,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                'Daily goal',
-                style: theme.text.body16.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: c.ink,
-                ),
-              ),
-            ),
-            AuroraStepper(
+        _FormRow(
+          label: 'Daily goal',
+          control: _FormStepper(
+            stepper: AuroraStepper(
               value: habitAmount(goal),
               semanticLabel: 'daily goal',
-              valueMinWidth: 84,
+              valueMinWidth: _stepperValueWidth,
               decreaseLabel: 'Less, daily goal',
               increaseLabel: 'More, daily goal',
               onDecrease: () => onGoalDelta(-step),
               onIncrease: () => onGoalDelta(step),
             ),
-          ],
+          ),
         ),
         AuroraSegmentedOptions<String>(
           options: habitUnits.keys
@@ -252,105 +295,120 @@ class HabitReminderRow extends StatelessWidget {
     final int? remind = reminder;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 10,
+      spacing: 8,
       children: <Widget>[
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: <Widget>[
-              Text(
-                'Remind me',
-                style: theme.text.body16.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: c.ink,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            // The heading shares the section label style and always carries the
+            // way back out: "Add a time" when there is none, else "Remove".
+            SizedBox(
+              width: double.infinity,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: <Widget>[
+                    Text(
+                      'Remind me',
+                      style: theme.text.body15.copyWith(color: c.mute),
+                    ),
+                    if (remind == null)
+                      AuroraPillButton(
+                        label: 'Add a time',
+                        kind: AuroraPillButtonKind.soft,
+                        minHeight: 44,
+                        onPressed: onAddTime,
+                      )
+                    else
+                      _RemoveReminderButton(onRemove: onRemove),
+                  ],
                 ),
               ),
-              if (remind == null)
-                AuroraPillButton(
-                  label: 'Add a time',
-                  kind: AuroraPillButtonKind.soft,
-                  minHeight: 44,
-                  padding: const EdgeInsets.symmetric(horizontal: 18),
-                  onPressed: onAddTime,
-                ),
-            ],
-          ),
+            ),
+            if (remind != null)
+              // The heading row is 44 px high for its link, so it brings its own
+              // space below the words.
+              AuroraSegmentedOptions<String>(
+                options: const <AuroraSegmentedOption<String>>[
+                  AuroraSegmentedOption<String>(value: 'once', label: 'Once'),
+                  AuroraSegmentedOption<String>(
+                    value: 'repeat',
+                    label: 'Repeat',
+                  ),
+                ],
+                selected: repeating ? 'repeat' : 'once',
+                onSelected: (String value) {
+                  if (value == 'repeat') {
+                    onRepeat();
+                  } else {
+                    onOnce();
+                  }
+                },
+                wrap: true,
+              ),
+          ],
         ),
         if (remind != null) ...<Widget>[
           if (!repeating)
-            Wrap(
-              alignment: WrapAlignment.end,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 4,
-              runSpacing: 4,
-              children: <Widget>[
-                AuroraStepper(
+            _FormRow(
+              label: 'Time',
+              control: _FormStepper(
+                stepper: AuroraStepper(
                   value: clockText(remind),
                   semanticLabel: 'reminder time',
-                  valueMinWidth: 92,
+                  valueMinWidth: _stepperValueWidth,
                   decreaseLabel: 'Less, reminder time',
                   increaseLabel: 'More, reminder time',
                   onDecrease: () => onStepTime(-15),
                   onIncrease: () => onStepTime(15),
                 ),
-                _RemoveReminderButton(onRemove: onRemove),
-              ],
+              ),
             ),
-          AuroraSegmentedOptions<String>(
-            options: const <AuroraSegmentedOption<String>>[
-              AuroraSegmentedOption<String>(value: 'once', label: 'Once'),
-              AuroraSegmentedOption<String>(value: 'repeat', label: 'Repeat'),
-            ],
-            selected: repeating ? 'repeat' : 'once',
-            onSelected: (String value) {
-              if (value == 'repeat') {
-                onRepeat();
-              } else {
-                onOnce();
-              }
-            },
-            wrap: true,
-          ),
           if (repeating) ...<Widget>[
-            _RepeatStepperRow(
+            _FormRow(
               label: 'From',
-              trailing: _RemoveReminderButton(onRemove: onRemove),
-              stepper: AuroraStepper(
-                value: clockText(remind),
-                semanticLabel: 'from time',
-                valueMinWidth: 92,
-                decreaseLabel: 'Less, from time',
-                increaseLabel: 'More, from time',
-                onDecrease: () => onFromStep(-15),
-                onIncrease: () => onFromStep(15),
+              control: _FormStepper(
+                stepper: AuroraStepper(
+                  value: clockText(remind),
+                  semanticLabel: 'from time',
+                  valueMinWidth: _stepperValueWidth,
+                  decreaseLabel: 'Less, from time',
+                  increaseLabel: 'More, from time',
+                  onDecrease: () => onFromStep(-15),
+                  onIncrease: () => onFromStep(15),
+                ),
               ),
             ),
-            _RepeatStepperRow(
+            _FormRow(
               label: 'Until',
-              stepper: AuroraStepper(
-                value: clockText(until),
-                semanticLabel: 'until time',
-                valueMinWidth: 92,
-                decreaseLabel: 'Less, until time',
-                increaseLabel: 'More, until time',
-                onDecrease: () => onUntilStep(-15),
-                onIncrease: () => onUntilStep(15),
+              control: _FormStepper(
+                stepper: AuroraStepper(
+                  value: clockText(until),
+                  semanticLabel: 'until time',
+                  valueMinWidth: _stepperValueWidth,
+                  decreaseLabel: 'Less, until time',
+                  increaseLabel: 'More, until time',
+                  onDecrease: () => onUntilStep(-15),
+                  onIncrease: () => onUntilStep(15),
+                ),
               ),
             ),
-            _RepeatStepperRow(
+            _FormRow(
               label: 'Every',
-              stepper: AuroraStepper(
-                value: habitGapText(every),
-                semanticLabel: 'every',
-                valueMinWidth: 92,
-                decreaseLabel: 'Less, every',
-                increaseLabel: 'More, every',
-                onDecrease: () => onEveryStep(-1),
-                onIncrease: () => onEveryStep(1),
+              control: _FormStepper(
+                stepper: AuroraStepper(
+                  value: habitGapText(every),
+                  semanticLabel: 'every',
+                  valueMinWidth: _stepperValueWidth,
+                  decreaseLabel: 'Less, every',
+                  increaseLabel: 'More, every',
+                  onDecrease: () => onEveryStep(-1),
+                  onIncrease: () => onEveryStep(1),
+                ),
               ),
             ),
             Text(
@@ -369,46 +427,9 @@ String _reminderCountText(int from, int every, int until) {
   return '$count ${count == 1 ? 'reminder' : 'reminders'} a day';
 }
 
-/// A repeat control row: label on the left, stepper on the right, wrapping
-/// cleanly at narrow widths and large text.
-class _RepeatStepperRow extends StatelessWidget {
-  const _RepeatStepperRow({
-    required this.label,
-    required this.stepper,
-    this.trailing,
-  });
-
-  final String label;
-  final Widget stepper;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final AuroraTheme theme = AuroraTheme.of(context);
-    final AuroraColors c = theme.colors;
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 8,
-        runSpacing: 4,
-        children: <Widget>[
-          Text(
-            label,
-            style: theme.text.body16.copyWith(
-              fontWeight: FontWeight.w600,
-              color: c.ink,
-            ),
-          ),
-          stepper,
-          ?trailing,
-        ],
-      ),
-    );
-  }
-}
-
+/// The "Remove" link at the right of the reminder heading. The word's right
+/// edge lines up with the buttons and pills above it, so it carries no
+/// padding on its right side while keeping a 44 px touch height.
 class _RemoveReminderButton extends StatelessWidget {
   const _RemoveReminderButton({required this.onRemove});
 
@@ -426,12 +447,9 @@ class _RemoveReminderButton extends StatelessWidget {
         child: Center(
           widthFactor: 1,
           heightFactor: 1,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            child: Text(
-              'Remove',
-              style: theme.text.button15.copyWith(color: c.link),
-            ),
+          child: Text(
+            'Remove',
+            style: theme.text.button15.copyWith(color: c.link),
           ),
         ),
       ),

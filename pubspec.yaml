@@ -1,7 +1,7 @@
 name: aurora
 description: "A personal assistant that keeps your data on your phone."
 publish_to: 'none'
-version: 0.1.2+3
+version: 0.1.3+4
 
 environment:
   sdk: ^3.14.4

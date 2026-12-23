@@ -123,6 +123,7 @@ extension _ServiceAnswers on AssistantEngine {
           time: r.time,
           leadMinutes: lead,
           repeat: r.repeat,
+          group: r.group,
           spans: r.spans,
         ),
         Several(:final results) => Several(
@@ -203,6 +204,7 @@ extension _ServiceAnswers on AssistantEngine {
     calendar: calendar,
     answers: _answers,
     currency: currency,
+    groups: groups,
     hasPhotoReader: _canReadPhotos,
   );
 
@@ -218,6 +220,7 @@ extension _ServiceAnswers on AssistantEngine {
       SettingKeys.reminderLeadMinutes,
       fallback: 10,
     );
+    final groupRows = await groups.groups();
     return LocalAgentContext(
       defaultReminderTime: LocalTime(reminder ~/ 60 % 24, reminder % 60),
       defaultLeadMinutes: lead,
@@ -227,6 +230,7 @@ extension _ServiceAnswers on AssistantEngine {
           if (c.kind == 'expense' && !c.builtin) c.name,
       ],
       habitNames: [for (final h in habitRows) h.name],
+      groupNames: [for (final g in groupRows) g.name],
     );
   }
 
@@ -265,6 +269,10 @@ extension _ServiceAnswers on AssistantEngine {
     LocalAgentContext localCtx, {
     required bool answersTitle,
   }) async {
+    // "add wash car to Study group": a grouping verb naming no open task is a
+    // new task in that group, as it was before groups could be moved into.
+    final grouped = await _groupOnlyAdd(text, parsed, localCtx);
+    if (grouped != null) return grouped;
     final adds = isTaskAddResult(parsed);
     if (!adds && parsed is! CompleteTask) return (parsed, null);
     final match = extractGroup(text, await groups.groups());
@@ -280,6 +288,69 @@ extension _ServiceAnswers on AssistantEngine {
     if (matchTask(words, open) is! NoTaskMatch) return (done, null);
     final added = LocalAgent.parse('add ${match.text}', ctx.now(), localCtx);
     return added is AddTask ? (added, match.group) : (parsed, null);
+  }
+
+  /// The old add path for "add X to the Study group" when no open task is
+  /// named, or null when the request is a real move.
+  Future<(LocalAgentResult, TaskGroup?)?> _groupOnlyAdd(
+    String text,
+    LocalAgentResult parsed,
+    LocalAgentContext localCtx,
+  ) async {
+    if (parsed is! ChangeTask || parsed.group == null) return null;
+    if (parsed.day != null ||
+        parsed.time != null ||
+        parsed.title != null ||
+        parsed.leadMinutes != null ||
+        parsed.shiftMinutes != null) {
+      return null;
+    }
+    final first = text
+        .trim()
+        .replaceFirst(
+          RegExp(
+            r'^(?:(?:please|hey|hi|hello|ok(?:ay)?|aurora|so|um)[,\s!]+)+',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .split(RegExp(r'\s+'))
+        .first
+        .toLowerCase();
+    if (first != 'add' && first != 'put') return null;
+    final open = await openTasks(db, tasks, ctx.today());
+    if (matchTask(parsed.words, open) is! NoTaskMatch) return null;
+    // The old add path: read the words again without the group reading, so
+    // the day, time and repeat come from the same parser as any other add.
+    final add = LocalAgent.parse(
+      'add ${parsed.words}',
+      ctx.now(),
+      LocalAgentContext(
+        defaultReminderTime: localCtx.defaultReminderTime,
+        defaultLeadMinutes: localCtx.defaultLeadMinutes,
+        currency: localCtx.currency,
+        customCategories: localCtx.customCategories,
+        habitNames: localCtx.habitNames,
+        groupNames: localCtx.groupNames,
+        foodEntries: localCtx.foodEntries,
+        skipGroups: true,
+      ),
+    );
+    if (add is! AddTask) return null;
+    // The category may not exist yet, so its name travels on the task and the
+    // planner makes it in the same undoable step.
+    return (
+      AddTask(
+        title: add.title,
+        day: add.day,
+        time: add.time,
+        leadMinutes: add.leadMinutes,
+        repeat: add.repeat,
+        group: parsed.group,
+        spans: add.spans,
+      ),
+      null,
+    );
   }
 
   Future<GroupMatch> _taskGroup(String text, LocalAgentResult parsed) async {

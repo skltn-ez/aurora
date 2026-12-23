@@ -14,11 +14,16 @@ class AuroraBottomSheet extends StatefulWidget {
     this.semanticLabel,
     this.padding = const EdgeInsets.fromLTRB(20, 0, 20, 28),
     this.onDragToClose,
+    this.bodyScrolls = true,
   });
 
   final Widget child;
   final String? semanticLabel;
   final EdgeInsetsGeometry padding;
+
+  /// Whether the sheet scrolls [child]. When false the child is handed the
+  /// padding and scrolls itself.
+  final bool bodyScrolls;
 
   /// Called when the drag strip at the top is pulled down far enough.
   final VoidCallback? onDragToClose;
@@ -52,6 +57,32 @@ class _AuroraBottomSheetState extends State<AuroraBottomSheet> {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     const Widget dragStrip = SizedBox(height: 24, width: double.infinity);
+    final Widget body = widget.bodyScrolls
+        ? Flexible(
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (ScrollMetricsNotification notification) {
+                final bool can = notification.metrics.maxScrollExtent > 0.5;
+                if (can != _canScroll) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) {
+                      setState(() => _canScroll = can);
+                    }
+                  });
+                }
+                return false;
+              },
+              child: SingleChildScrollView(
+                physics: _canScroll
+                    ? const ClampingScrollPhysics()
+                    : const NeverScrollableScrollPhysics(),
+                padding: widget.padding,
+                child: widget.child,
+              ),
+            ),
+          )
+        : Flexible(
+            child: Padding(padding: widget.padding, child: widget.child),
+          );
     Widget content = Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -69,28 +100,7 @@ class _AuroraBottomSheetState extends State<AuroraBottomSheet> {
           )
         else
           dragStrip,
-        Flexible(
-          child: NotificationListener<ScrollMetricsNotification>(
-            onNotification: (ScrollMetricsNotification notification) {
-              final bool can = notification.metrics.maxScrollExtent > 0.5;
-              if (can != _canScroll) {
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (mounted) {
-                    setState(() => _canScroll = can);
-                  }
-                });
-              }
-              return false;
-            },
-            child: SingleChildScrollView(
-              physics: _canScroll
-                  ? const ClampingScrollPhysics()
-                  : const NeverScrollableScrollPhysics(),
-              padding: widget.padding,
-              child: widget.child,
-            ),
-          ),
-        ),
+        body,
       ],
     );
     if (widget.semanticLabel != null) {
@@ -113,6 +123,111 @@ class _AuroraBottomSheetState extends State<AuroraBottomSheet> {
   }
 }
 
+/// The inside of a sheet opened with `bodyScrolls: false`: [header] (the title
+/// and the close button) and [footer] (the main button) stay in place while
+/// [child] scrolls between them. On a very short screen the footer scrolls
+/// with the rest, so the fields keep enough room.
+class AuroraSheetBody extends StatefulWidget {
+  const AuroraSheetBody({
+    super.key,
+    required this.header,
+    required this.child,
+    this.footer,
+  });
+
+  final Widget header;
+  final Widget child;
+  final Widget? footer;
+
+  @override
+  State<AuroraSheetBody> createState() => _AuroraSheetBodyState();
+}
+
+class _AuroraSheetBodyState extends State<AuroraSheetBody> {
+  bool _above = false;
+  bool _below = false;
+
+  bool _onMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return false;
+    final bool above = metrics.extentBefore > 0.5;
+    final bool below = metrics.extentAfter > 0.5;
+    if (above != _above || below != _below) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _above = above;
+            _below = below;
+          });
+        }
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData mq = MediaQuery.of(context);
+    final Widget? footer = widget.footer;
+    final double room =
+        (mq.size.height - mq.viewInsets.bottom) / mq.textScaler.scale(1);
+    final bool pinned = footer != null && room > 400;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        widget.header,
+        const SizedBox(height: 12),
+        _EdgeLine(visible: _above),
+        Flexible(
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (ScrollMetricsNotification n) =>
+                n.depth == 0 && _onMetrics(n.metrics),
+            child: NotificationListener<ScrollUpdateNotification>(
+              onNotification: (ScrollUpdateNotification n) =>
+                  n.depth == 0 && _onMetrics(n.metrics),
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    widget.child,
+                    if (footer != null && !pinned) ...<Widget>[
+                      const SizedBox(height: 16),
+                      footer,
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (pinned) ...<Widget>[
+          _EdgeLine(visible: _below),
+          const SizedBox(height: 12),
+          footer,
+        ],
+      ],
+    );
+  }
+}
+
+/// A hairline that shows there is more to scroll. Its height is always kept,
+/// so nothing moves when it appears.
+class _EdgeLine extends StatelessWidget {
+  const _EdgeLine({required this.visible});
+
+  final bool visible;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 1,
+    child: ColoredBox(
+      color: visible ? Theme.of(context).dividerColor : const Color(0x00000000),
+    ),
+  );
+}
+
 /// Shows [AuroraBottomSheet] above the keyboard, with a drag-to-close modal
 /// route. When the system asks for reduced motion the sheet appears and
 /// disappears without sliding.
@@ -122,6 +237,7 @@ Future<T?> showAuroraBottomSheet<T>({
   String? semanticLabel,
   bool isDismissible = true,
   bool enableDrag = true,
+  bool bodyScrolls = true,
 }) {
   final bool reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
   final AnimationStyle style = AnimationStyle(
@@ -152,6 +268,7 @@ Future<T?> showAuroraBottomSheet<T>({
               constraints: BoxConstraints(maxHeight: maxHeight),
               child: AuroraBottomSheet(
                 semanticLabel: semanticLabel,
+                bodyScrolls: bodyScrolls,
                 onDragToClose: enableDrag
                     ? () => Navigator.of(sheetContext).maybePop()
                     : null,

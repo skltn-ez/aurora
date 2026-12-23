@@ -89,6 +89,7 @@ class Planner {
     required this.calendar,
     required this.answers,
     required this.currency,
+    required this.groups,
     this.hasPhotoReader,
   });
 
@@ -100,6 +101,7 @@ class Planner {
   final CalendarRepository calendar;
   final Answers answers;
   final String currency;
+  final GroupRepository groups;
 
   /// Whether a photo can be read right now. Null means no photo reader.
   final Future<bool> Function()? hasPhotoReader;
@@ -132,7 +134,16 @@ class Planner {
           await _add(out, child, fromService, group, unchanged);
         }
       case AddTask():
-        out.addAll(_addTask(r, fromService, group));
+        final named = r.group?.trim() ?? '';
+        final known = named.isEmpty ? null : await _groupByName(named);
+        out.addAll(
+          _addTask(
+            r,
+            fromService,
+            group ?? known,
+            newGroupName: named.isEmpty || known != null ? null : named,
+          ),
+        );
       case AddHabit():
         final every = r.everyMinutes;
         final reminder =
@@ -187,6 +198,16 @@ class Planner {
       case ChangeTask():
         final step = await _change(r, fromService, unchanged);
         if (step != null) out.add(step);
+      case CreateGroup(:final name):
+        final kept = name.trim();
+        final existing = await _groupByName(kept);
+        out.add(
+          existing == null
+              ? ActStep(CreateGroupAction(name: kept), fromService: fromService)
+              : SayStep(
+                  'You already have a category called "${existing.name}".',
+                ),
+        );
       case DeleteTask():
         final candidates = await openTasks(db, tasks, _today);
         final m = matchTask(r.words, candidates);

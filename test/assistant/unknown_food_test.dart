@@ -58,6 +58,7 @@ void main() {
           settings: env.settings,
         ),
         currency: 'Rs',
+        groups: env.groups,
         hasPhotoReader: () async => reader,
       );
       final parsed = LocalAgent.parse(

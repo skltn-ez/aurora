@@ -47,7 +47,11 @@ AssistantAction? actionFromJson(Object? raw) {
         day: m['day'] == null ? null : _day(m, 'day'),
         timeMinutes: _intOrNull(m, 'time', 0, 1439),
         leadMinutes: _intOrNull(m, 'lead', 0, maxLeadMinutes),
+        // Cards saved before groups could be changed have neither field.
+        groupName: _strOrNull(m, 'groupName', 20),
+        createsGroup: m['createsGroup'] == true,
       ),
+      'createGroup' => CreateGroupAction(name: _str(m, 'name', kGroupNameMax)),
       'delete' => DeleteTaskAction(
         taskId: _str(m, 'id', 80),
         title: _str(m, 'title', 200),

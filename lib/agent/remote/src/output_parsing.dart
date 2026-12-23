@@ -57,7 +57,11 @@ const String understandInstructions =
     'clearly misheard. Tool names are often misheard, such as "cloud limit" '
     'or "cloud code" for "Claude limit" or "Claude Code"; correct these only '
     'when the sentence is about AI, and keep "cloud" when it means weather '
-    'or storage.';
+    'or storage. Categories (groups) hold tasks. To put an existing task in a '
+    'category, use change_task with the field group and never add_task. When '
+    'the user says it or that, use the task from the recent messages. If a '
+    'category is wanted but no name was said, use the action question and ask '
+    'for its name. Never add a task whose title is a command about categories.';
 
 const String foodPhotoInstructions =
     'You estimate the food in one photo. List each different food once, with the '
@@ -91,6 +95,7 @@ const Set<String> _actions = {
   'forget_fact',
   'list_facts',
   'question',
+  'create_group',
 };
 
 const Set<String> _responseKeys = {'answer', 'actions'};
@@ -112,6 +117,7 @@ const Set<String> _actionKeys = {
   'unit',
   'amount',
   'category',
+  'group',
   'note',
   'currency',
   'meal_type',
@@ -163,6 +169,7 @@ String understandPrompt(AiRequest request) {
     _writeList(out, 'recent messages', request.recent, 6, 200);
   }
   _writeList(out, 'open tasks', request.data.tasks, 20, 120);
+  _writeList(out, 'task categories', request.data.groups, 20, 40);
   _writeList(out, 'habits', request.data.habits, 20, 120);
   _writeList(out, 'food today', request.data.foodToday, 20, 120);
   _writeList(
@@ -254,6 +261,7 @@ Map<String, Object?> _actionSchema() => <String, Object?>{
     'unit': _string,
     'amount': _number,
     'category': _string,
+    'group': _string,
     'note': _string,
     'currency': _string,
     'meal_type': _enum(const {'breakfast', 'lunch', 'dinner', 'snack'}),
@@ -363,9 +371,11 @@ AiUnderstanding parseUnderstanding(
       throw const AiError(AiErrorKind.badResponse);
     }
     // Some services leave the newer habit fields out; a missing field is 0.
+    // The group field is also recent: a missing one means no group.
     final Map<String, Object?> action = Map<String, Object?>.from(entry)
       ..putIfAbsent('every_minutes', () => 0)
-      ..putIfAbsent('until_minutes', () => 0);
+      ..putIfAbsent('until_minutes', () => 0)
+      ..putIfAbsent('group', () => '');
     _checkKeys(action, _actionKeys);
     _checkAllFields(action, today: today, currency: currency);
     final LocalAgentResult? result = _actionResult(action, today, currency);
@@ -402,6 +412,7 @@ LocalAgentResult? _actionResult(
       time: _time(m, 'time'),
       leadMinutes: _int(m, 'lead_minutes', min: 0, max: 1440),
       repeat: _repeat(m),
+      group: _groupName(m),
     ),
     'add_habit' => _addHabit(m),
     'log_habit' => LogHabit(
@@ -410,6 +421,7 @@ LocalAgentResult? _actionResult(
     ),
     'complete_task' => CompleteTask(words: _str(m, 'title', max: 200)),
     'change_task' => _changeTask(m, today),
+    'create_group' => CreateGroup(name: _requiredGroupName(m)),
     'delete_task' => DeleteTask(words: _str(m, 'task', max: 200)),
     'delete_last' => const DeleteLast(),
     'undo_last' => const UndoLast(),
@@ -453,14 +465,20 @@ LocalAgentResult _addHabit(Map<String, Object?> m) {
 }
 
 /// `change_task` must change at least one thing; every field left at its
-/// sentinel ("", null day/time, 0 lead) keeps the current value.
+/// sentinel ("", null day/time, 0 lead) keeps the current value. A group on
+/// its own is a valid change.
 LocalAgentResult _changeTask(Map<String, Object?> m, DateTime today) {
   final String words = _str(m, 'task', max: 200);
   final DateTime? day = _day(m, 'day', today);
   final LocalTime? time = _time(m, 'time');
   final String title = _str(m, 'title', max: 200, allowEmpty: true);
   final int lead = _int(m, 'lead_minutes', min: 0, max: 1440);
-  if (day == null && time == null && title.isEmpty && lead == 0) {
+  final String? group = _groupName(m);
+  if (day == null &&
+      time == null &&
+      title.isEmpty &&
+      lead == 0 &&
+      group == null) {
     throw const AiError(AiErrorKind.badResponse);
   }
   return ChangeTask(
@@ -469,7 +487,20 @@ LocalAgentResult _changeTask(Map<String, Object?> m, DateTime today) {
     time: time,
     title: title.isEmpty ? null : title,
     leadMinutes: lead == 0 ? null : lead,
+    group: group,
   );
+}
+
+/// The group name an action asks for, or null when none was said.
+String? _groupName(Map<String, Object?> m) {
+  final String group = _str(m, 'group', max: 20, allowEmpty: true);
+  return group.isEmpty ? null : group;
+}
+
+/// The group name a `create_group` action needs; an empty one is refused.
+String _requiredGroupName(Map<String, Object?> m) {
+  final String group = _str(m, 'group', max: 20);
+  return group;
 }
 
 /// Parses a food photo answer.
@@ -706,6 +737,7 @@ void _checkAllFields(
   _str(m, 'unit', max: 20, allowEmpty: true);
   _num(m, 'amount', min: -1, max: 10000000);
   _str(m, 'category', max: 40, allowEmpty: true);
+  _str(m, 'group', max: 20, allowEmpty: true);
   _str(m, 'note', max: 200, allowEmpty: true);
   _currency(m, 'currency', currency);
   _enumField(m, 'meal_type', const {'breakfast', 'lunch', 'dinner', 'snack'});

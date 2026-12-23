@@ -47,6 +47,7 @@ class ActionRunner {
     required this.food,
     required this.money,
     required this.memory,
+    required this.groups,
   });
 
   final AuroraDatabase db;
@@ -57,6 +58,7 @@ class ActionRunner {
   final FoodRepository food;
   final MoneyRepository money;
   final MemoryRepository memory;
+  final GroupRepository groups;
 
   /// [inSameWrite] runs in the same transaction, after the action, and gets
   /// the id of the row the action touched. If it throws, the action is undone.
@@ -88,7 +90,13 @@ class ActionRunner {
   Future<String?> _apply(AssistantAction a) async {
     switch (a) {
       case AddTaskAction():
-        final t = await _createTask(a);
+        // A group that does not exist yet has a name and no id: it is made
+        // first, in the same undoable step. A deleted one is not made again.
+        final named = a.groupId == null ? a.groupName?.trim() ?? '' : '';
+        final t = await _createTask(
+          a,
+          groupId: named.isEmpty ? null : (await _groupNamed(named)).id,
+        );
         return t.id;
       case AddHabitAction():
         final h = await habits.createHabit(
@@ -132,21 +140,41 @@ class ActionRunner {
       case ChangeTaskAction():
         final t = await _requireTask(a.taskId);
         final time = a.timeMinutes;
-        await tasks.updateTask(
-          t.copyWith(
-            title: a.newTitle ?? t.title,
-            day: a.day ?? t.day,
-            timeMinutes: time == null
-                ? const Value.absent()
-                : Value<int?>(time),
-            timeZone: time == null || t.timeZone != null
-                ? const Value.absent()
-                : Value<String?>(ctx.zoneName),
-            reminderLeadMinutes: a.leadMinutes ?? t.reminderLeadMinutes,
-          ),
-          who: _who,
-        );
+        final group = a.groupName?.trim();
+        final movesGroup = group != null && group.isNotEmpty;
+        // A group on its own is one write: only the move, so the change log
+        // keeps a single row for it.
+        final onlyGroup =
+            movesGroup &&
+            a.newTitle == null &&
+            a.day == null &&
+            time == null &&
+            a.leadMinutes == null;
+        if (!onlyGroup) {
+          await tasks.updateTask(
+            t.copyWith(
+              title: a.newTitle ?? t.title,
+              day: a.day ?? t.day,
+              timeMinutes: time == null
+                  ? const Value.absent()
+                  : Value<int?>(time),
+              timeZone: time == null || t.timeZone != null
+                  ? const Value.absent()
+                  : Value<String?>(ctx.zoneName),
+              reminderLeadMinutes: a.leadMinutes ?? t.reminderLeadMinutes,
+            ),
+            who: _who,
+          );
+        }
+        // A group named by words is created only when it does not exist yet,
+        // in the same undoable step as the move.
+        if (movesGroup) {
+          final target = await _groupNamed(group);
+          await tasks.setGroup(a.taskId, target.id, who: _who);
+        }
         return a.taskId;
+      case CreateGroupAction():
+        return (await _groupNamed(a.name)).id;
       case DeleteTaskAction():
         await _requireTask(a.taskId);
         await tasks.deleteTask(a.taskId, who: _who);
@@ -195,7 +223,8 @@ class ActionRunner {
     }
   }
 
-  Future<Task> _createTask(AddTaskAction a) async {
+  Future<Task> _createTask(AddTaskAction a, {String? groupId}) async {
+    final String? group = groupId ?? a.groupId;
     try {
       return await tasks.createTask(
         title: a.title,
@@ -203,12 +232,12 @@ class ActionRunner {
         timeMinutes: a.timeMinutes,
         reminderLeadMinutes: a.leadMinutes,
         repeat: a.repeat,
-        groupId: a.groupId,
+        groupId: group,
         who: _who,
       );
     } on ArgumentError {
       // The group may have been deleted while the card/question was waiting.
-      if (a.groupId == null) rethrow;
+      if (group == null) rethrow;
       return await tasks.createTask(
         title: a.title,
         day: a.day,
@@ -226,6 +255,34 @@ class ActionRunner {
     )..where((x) => x.id.equals(id))).getSingleOrNull();
     if (t == null) throw const WriteRefused('that task is no longer there');
     return t;
+  }
+
+  /// The group called [name], made with the first unused colour when there is
+  /// none yet. Names match case-insensitively, as the group sheet's do.
+  Future<TaskGroup> _groupNamed(String name) async {
+    if (name.isEmpty) {
+      throw const WriteRefused('a category needs a name');
+    }
+    if (name.length > kGroupNameMax) {
+      throw WriteRefused(
+        'a category name can be at most $kGroupNameMax letters',
+      );
+    }
+    final known = await groups.findByName(name);
+    if (known != null) return known;
+    try {
+      return await groups.createGroup(
+        name: name,
+        color: await groups.nextColor(),
+        who: _who,
+      );
+    } on GroupNameProblem {
+      // Another card may have made it a moment ago, or the name is not one
+      // the group sheet would take.
+      final raced = await groups.findByName(name);
+      if (raced != null) return raced;
+      throw const WriteRefused('that name cannot be used for a category');
+    }
   }
 
   String? _memoryId(MemoryResult r) => switch (r) {

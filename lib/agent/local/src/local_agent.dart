@@ -7,6 +7,7 @@ library;
 
 import 'day_parser.dart';
 import 'food_parser.dart';
+import 'group_parser.dart';
 import 'habit_parser.dart';
 import 'memory_parser.dart';
 import 'models.dart';
@@ -69,6 +70,18 @@ class LocalAgent {
             'What should I add? Say it in one message, such as "2000 income '
             'from my brother".',
       );
+    }
+
+    // A category (group) made by words, or a task moved into one. A request
+    // whose task or name is missing asks for it and saves nothing.
+    if (!context.skipGroups) {
+      final LocalAgentResult? groupCommand = parseGroupCommand(
+        trimmed,
+        context,
+      );
+      if (groupCommand != null) {
+        return groupCommand;
+      }
     }
 
     final String? unclearAmount = unclearAmountSuggestion(trimmed);
