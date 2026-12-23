@@ -83,6 +83,9 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 65 odd answers from the AI | Devin, swe-2-flash-medium | logic | yes, with a fix | over 170 cases and real gaps closed; one new rule would have refused normal yes or no habits | about 15 min |
 | 23 Dec | 66 labels and size of every button | Freepi, then Devin | UI | no, nothing written | both used up their daily allowance while still reading; done by the reviewer with a small shared check | none |
 | 23 Dec | 67 chores that start with "look at" or "change" | Agentastic, Particle-1, high | logic | yes, with a small fix | real causes found, only allowed files touched, tests run and reported truthfully; one rule was too wide ("move the dentist" became a new task) | 10 min |
+| 24 Dec | 68 ticking habits and tasks from Talk | Agentastic, Particle-1, high | logic | yes, with two small fixes | right cause, 11 files, honest report; read the whole chat history to find the last item, and missed "Yeah Done" with a capital | 20 min |
+| 24 Dec | 69 vague plans and repeated reminders | Agentastic, Particle-1, high | logic | yes | finished after the PC went offline once and was resumed | about 30 min with the break |
+| 24 Dec | 70 simpler "Your own keys" screen | Agentastic, Particle-1, high | screens | yes, unchanged | also found and fixed the title under the status bar; checked large text and small phones | 25 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.
