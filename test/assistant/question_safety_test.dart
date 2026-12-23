@@ -293,39 +293,42 @@ void main() {
       },
     );
 
-    test("What's for tomorrow keeps a task and reads the date out", () async {
-      final task = await env.tasks.createTask(
-        title: 'Call the bank',
-        day: '2025-12-23',
-        timeMinutes: 660,
-      );
-      final beforeChanges = (await changes()).length;
-      final ai = FakeAi()
-        ..script.add(
-          claudeText(
-            understandText([
-              aiAction(
-                action: 'change_task',
-                task: 'call the bank',
-                day: '2025-12-23',
-                time: '11:00',
-              ),
-            ], answer: 'Tomorrow (2025-12-23), you have Call the bank.'),
-          ),
+    test(
+      'an answer about tomorrow keeps the task and reads the date out',
+      () async {
+        final task = await env.tasks.createTask(
+          title: 'Call the bank',
+          day: '2025-12-23',
+          timeMinutes: 660,
         );
-      final rig = Rig(env, transport: ai.transport);
-      await rig.saveClaudeKey();
+        final beforeChanges = (await changes()).length;
+        final ai = FakeAi()
+          ..script.add(
+            claudeText(
+              understandText([
+                aiAction(
+                  action: 'change_task',
+                  task: 'call the bank',
+                  day: '2025-12-23',
+                  time: '11:00',
+                ),
+              ], answer: 'Tomorrow (2025-12-23), you have Call the bank.'),
+            ),
+          );
+        final rig = Rig(env, transport: ai.transport);
+        await rig.saveClaudeKey();
 
-      await rig.engine.send("What's for tomorrow");
+        await rig.engine.send('When do I call the bank tomorrow');
 
-      expect((await tasks()).single, task);
-      expect(await changes(), hasLength(beforeChanges));
-      expect(await changeCards(rig), isEmpty);
-      expect(
-        textsOf(await rig.chat()),
-        contains('Tomorrow (Tuesday, 23 December), you have Call the bank.'),
-      );
-    });
+        expect((await tasks()).single, task);
+        expect(await changes(), hasLength(beforeChanges));
+        expect(await changeCards(rig), isEmpty);
+        expect(
+          textsOf(await rig.chat()),
+          contains('Tomorrow (Tuesday, 23 December), you have Call the bank.'),
+        );
+      },
+    );
 
     test(
       'a request that names the day of a repeat keeps its start day',

@@ -30,11 +30,89 @@ class Answers {
 
   Future<String> answer(QuestionKind kind) => switch (kind) {
     QuestionKind.whatsNext => _whatsNext(),
+    QuestionKind.tomorrow => _tomorrow(),
     QuestionKind.today => _today(),
     QuestionKind.foodLeft => _foodLeft(),
     QuestionKind.budgetLeft => _budgetLeft(),
     QuestionKind.weekSummary => _week(),
   };
+
+  Future<String> _tomorrow() async {
+    final today = ctx.today();
+    final tomorrow = addDays(today, 1);
+    // Early in the morning "tomorrow" often means the day that has just
+    // begun, so answer both days in that window.
+    if (ctx.now().hour < 4) {
+      final first = await _dayLine('Today', today);
+      final second = await _dayLine('Tomorrow', tomorrow);
+      return '$first\n$second';
+    }
+    return _dayLine('Tomorrow', tomorrow);
+  }
+
+  Future<String> _dayLine(String label, String day) async {
+    final heading = _dayHeading(day);
+    final items = <(int?, String)>[];
+    for (final o in await tasks.occurrencesBetween(day, day)) {
+      if (o.done) continue;
+      items.add((o.timeMinutes, o.task.title));
+    }
+    final events = calendar.mergedItemsOf(
+      await calendar.watchRange(day, day).first,
+    );
+    for (final e in events) {
+      items.add((e.allDay ? null : e.startMinutes, e.title));
+    }
+    if (items.isEmpty) {
+      return 'Nothing is planned for ${label.toLowerCase()}, $heading.';
+    }
+    items.sort((a, b) {
+      final at = a.$1;
+      final bt = b.$1;
+      if (at == null && bt == null) return a.$2.compareTo(b.$2);
+      if (at == null) return 1;
+      if (bt == null) return -1;
+      final byTime = at.compareTo(bt);
+      return byTime != 0 ? byTime : a.$2.compareTo(b.$2);
+    });
+    final shown = items.take(6).toList();
+    final more = items.length - shown.length;
+    String body;
+    if (more > 0) {
+      body = '${shown.map(_itemText).join(', ')} and $more more';
+    } else if (shown.length == 1) {
+      body = _itemText(shown.single);
+    } else {
+      body =
+          '${shown.take(shown.length - 1).map(_itemText).join(', ')} and '
+          '${_itemText(shown.last)}';
+    }
+    return '$label, $heading: $body.';
+  }
+
+  String _itemText((int?, String) item) {
+    final (at, title) = item;
+    return at == null ? title : '$title at ${clockText(at)}';
+  }
+
+  String _dayHeading(String day) {
+    final p = parseDay(day);
+    const months = [
+      'January',
+      'February',
+      'March',
+      'April',
+      'May',
+      'June',
+      'July',
+      'August',
+      'September',
+      'October',
+      'November',
+      'December',
+    ];
+    return '${weekdayName(day)} ${p.day} ${months[p.month - 1]}';
+  }
 
   Future<String> _whatsNext() async {
     final today = ctx.today();

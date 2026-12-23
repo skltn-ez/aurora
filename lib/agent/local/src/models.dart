@@ -387,7 +387,14 @@ final class RefusedSecret extends LocalAgentResult {
   };
 }
 
-enum QuestionKind { whatsNext, today, foodLeft, budgetLeft, weekSummary }
+enum QuestionKind {
+  whatsNext,
+  tomorrow,
+  today,
+  foodLeft,
+  budgetLeft,
+  weekSummary,
+}
 
 final class Question extends LocalAgentResult {
   const Question({required this.kind, super.spans});

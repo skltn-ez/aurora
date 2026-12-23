@@ -83,6 +83,23 @@ LocalAgentResult? parseQuestion(String text) {
     return const Question(kind: QuestionKind.foodLeft);
   }
 
+  if (!RegExp(
+        r'\b(calories?|kcal|food|protein|carbs?|fat|eat|eating|ate|drank|'
+        r'meal|dinner|lunch|breakfast|snack|budget|afford|money|spend|spent|'
+        r'spending|cost|paid|pay|bought|buy|income|salary|rent|bill|bills|'
+        r'cash|price|prices|and|then)\b',
+      ).hasMatch(low) &&
+      RegExp(
+        r"\bwhat'?s (?:for|on|happening) tomorrow\b|"
+        r"\bwhat is (?:for|on|happening) tomorrow\b|"
+        r"\bwhat'?s tomorrow\b(?!')|\bwhat is tomorrow\b(?!')|"
+        r'\bwhat do i have tomorrow\b|'
+        r'\bdo i have anything tomorrow\b|\banything tomorrow\b|'
+        r"\bshow me tomorrow\b|\btomorrow'?s plan\b",
+      ).hasMatch(low)) {
+    return const Question(kind: QuestionKind.tomorrow);
+  }
+
   if (RegExp(
     r"\bwhat'?s next\b|\bwhat is next\b|\bwhats next\b|"
     r"\bwhat'?s coming up\b|\bwhat do i have next\b|\bnext up\b|"
