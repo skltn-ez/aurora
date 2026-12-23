@@ -20,6 +20,9 @@ const String _taskCommands =
     r'add\s+(?:(?:this|it|that)\s+)?to\s+(?:my\s+|the\s+)?'
     r'(?:reminders?|tasks?|to-?dos?|list)\s*[:,]?\s*|'
     r'add\s+(?:(?:this|a|an)\s+)?(?:reminders?|tasks?|to-?dos?)\s*[:,]\s*|'
+    r'(?:add|create|make)\s+(?:(?:a|an|the|my)\s+)?(?:new\s+)?'
+    r'(?:tasks?|reminders?|to-?dos?)\s+'
+    r'(?:(?:with\s+the\s+(?:name|title)|name\s+is|named|called|titled)\b\s*:?\s*)|'
     r'add\s+(?:(?:this|a|an)\s+)?'
     r'(?:(?:reminders?|tasks?|to-?dos?)\s+(?:to|for)\s+|'
     r'to\s+my\s+(?:tasks?|reminders?|to-?dos?|list|calendar)\s*[:,]?\s*|'
@@ -532,6 +535,8 @@ LocalAgentResult? parseTask(
     }
     ranges.add(AgentSpan(tail.start, tail.end));
   }
+
+  stripNameSyntax(trimmed, ranges, hasWhen: when != null || repeat != null);
 
   stripEdgeWords(
     trimmed,

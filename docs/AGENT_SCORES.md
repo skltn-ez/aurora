@@ -10,7 +10,8 @@ Claude reviews every piece and fills in this file from what the review found, no
 - Tidying code without changing behavior: Antigravity, gemini-4-hydrogen-medium. Quick and exact in its first task.
 - Free models through OpenCode, one equal trial task: coarena deepseek-v4-1-flash was the most exact but has a small daily limit. tokenharbour deepseek-v4.1-flash is the everyday choice: fast, no limit met so far.
 - iceman-free (OpenCode): new on 22 December. Fast, follows a precise brief well and can do several at once. Its logic needs a careful review.
-- Freepi: only through OpenCode in a separate copy of the public code. Not tried yet.
+- Freepi: only through OpenCode in a separate copy of the public code. Good code, but it stops to ask questions and needs a careful review of the edge cases.
+- On 23 December apinex answered "subscription expired" and quotum never got past its free queue.
 
 Everyone's reports say "done" too early. Always run the tests again and read the code.
 
@@ -53,6 +54,12 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 22 Dec | 39 own services in "Your own keys" | OpenCode, iceman-free | screen | yes, with fixes | tangled pick rules, Undo needed the page to stay open, five wrong test set-ups. The file split was exact | - |
 | 22 Dec | 40 group filter on Today and What's next | OpenCode, iceman-free | screen | yes, with fixes | the filter could stay on with no way back, a second copy of the groups provider, several wrong test set-ups | - |
 | 22 Dec | 41 sample data to add and remove | OpenCode, iceman-free | data, screen | yes, with fixes | clean removal and good tests, but check-ins would have sent notifications about made-up rows, spending notes did not match their categories, habits looked newer than their entries | 14 min |
+| 22 and 23 Dec | 42 putting an exported copy back, no screen | OpenCode, Freepi deepseek-v4.1-flash, tests finished by deepseek-v4.1-flash-free | data | mostly | one table name wrong. Freepi often stops to ask a question, so its tests stayed half done; the second agent finished them exactly | - |
+| 23 Dec | 43 each food in a photo once | OpenCode, Freepi deepseek-v4.1-flash | logic | yes | nothing | - |
+| 23 Dec | 44 a question never changes data | OpenCode, Freepi deepseek-v4.1-flash | logic | no | the main case still showed a card, a repeating task could move, did not compile; right after one round of corrections | about 25 min |
+| 23 Dec | 45 "a habit named Gym" | OpenCode, iceman-free | logic | yes | one wrong test, long silent pauses | 13 min |
+| 23 Dec | 47 what is planned for tomorrow | OpenCode, tokenharbour2 deepseek-v4.1-flash | logic | yes | one sentence too many matched | 6 min |
+| 23 Dec | 48 "add it as income" and unclear amounts | OpenCode, coarena gpt-6-luna | logic | mostly | replaced a general hint everywhere to make its own test pass | 5 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.
@@ -65,3 +72,13 @@ Task: which service reads photos, the sheet when none does, and tests for both. 
 | apinex, deepseek-v4.1-flash | 25 min | 18 of 18 | all passed | exact but slow, few requests a minute |
 | tokenharbour, mimo-v2.6-flash | over 45 min | 18 of 18 | some failed | stopped, too slow |
 | crowllm, deepseek-v4-flash | over 25 min | 12 of 18 | some failed | stopped, its answers kept breaking off |
+
+## A small task for newly added models
+Task: a repeating-date function, a bug fix in a time label, and tests, in a tiny JavaScript project outside Aurora. 26 extra tests were kept secret, and the untouched project passes 1. Not comparable with the table above. A model was stopped after 5 minutes without visible progress.
+
+| Date | Model | Time | Secret tests | Its own tests | Notes |
+|---|---|---|---|---|---|
+| 22 Dec | freepi, deepseek-v4.1-flash | 1 min | 26 of 26 | all passed | fast and exact |
+| 23 Dec | tokenharbour2, deepseek-v4-flash | stopped at 5 min | 1 of 26 | none written | read the files, then went silent |
+| 23 Dec | tokenharbour2, mimo-v2.5 | stopped at 5 min | 1 of 26 | none written | read the files, then went silent |
+| 22 and 23 Dec | quotum, officina-deepseek-v4-1-flash-1214-uncensored | stopped at 10 min, twice | 1 of 26 | none written | server refused: "model unavailable", then "free busy" and "free queue full" |

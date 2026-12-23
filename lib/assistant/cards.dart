@@ -158,14 +158,28 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
         if (repeat == 'week') 'every ${weekdayName(day)}',
       ].join(', '),
     ),
-  AddHabitAction(:final name, :final kind, :final goal, :final unit) => (
-    name,
-    switch (kind) {
-      'count' => 'Goal ${goal ?? 1} $unit'.trim(),
-      'steps' => 'Steps',
-      _ => 'Check off each day',
-    },
-  ),
+  AddHabitAction(
+    :final name,
+    :final kind,
+    :final goal,
+    :final unit,
+    :final weekdays,
+    :final reminderMinutes,
+  ) =>
+    (
+      name,
+      () {
+        final String timeSuffix = reminderMinutes == null
+            ? ''
+            : ', ${clockText(reminderMinutes)}';
+        final String days = _habitDaysText(weekdays);
+        return switch (kind) {
+          'count' => 'Goal ${goal ?? 1} $unit$timeSuffix'.trim(),
+          'steps' => 'Steps$timeSuffix',
+          _ => 'Check off $days$timeSuffix',
+        };
+      }(),
+    ),
   LogHabitAction(:final name, :final amount) => (name, 'Logged $amount'),
   CompleteTaskAction(:final title, :final day) => (title, dayLabel(day, today)),
   ChangeTaskAction(
@@ -214,6 +228,36 @@ String topicLabel(String topic) => switch (topic) {
   'money' => 'Money',
   _ => 'How to talk to you',
 };
+
+String _habitDaysText(List<int> weekdays) {
+  final Set<int> days = weekdays.toSet();
+  const List<int> all = <int>[0, 1, 2, 3, 4, 5, 6];
+  const List<int> workdays = <int>[0, 1, 2, 3, 4];
+  const List<String> names = <String>[
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+  if (days.length == 7 && all.every(days.contains)) {
+    return 'each day';
+  }
+  if (days.length == 5 && workdays.every(days.contains)) {
+    return 'on weekdays';
+  }
+  final List<int> sorted = days.toList()..sort();
+  final List<String> labels = <String>[
+    for (final int d in sorted)
+      if (d >= 0 && d < 7) names[d],
+  ];
+  if (labels.isEmpty) return 'each day';
+  if (labels.length == 1) return labels.first;
+  if (labels.length == 2) return '${labels[0]} and ${labels[1]}';
+  return '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
+}
 
 /// "Today", "Tomorrow" or "Wed 24 Dec".
 String dayLabel(String day, String today) {

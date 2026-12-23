@@ -14,6 +14,9 @@ bool looksLikeTaskCommand(String text) {
     r'^(?:please\s+|hey\s+|ok(?:ay)?[,!\s]+|aurora[,!\s]+)*'
     r'(?:remind\b|set\s+(?:a\s+|an\s+)?reminders?\b|remember\s+to\b|'
     r'add\b.{0,40}\bto\s+my\s+(?:tasks?|reminders?|to-?dos?|list)\b|'
+    r'(?:add|create|make)\s+(?:(?:a|an|the|my)\s+)?(?:new\s+)?'
+    r'(?:tasks?|reminders?|to-?dos?)\s+'
+    r'(?:(?:with\s+the\s+(?:name|title)|name\s+is|named|called|titled)\b)|'
     r'new\s+(?:task|reminder|to-?do)\b|(?:task|to-?do)\s*:)',
     caseSensitive: false,
   ).hasMatch(text.trim());
@@ -115,6 +118,8 @@ LocalAgentResult? parseHabitCreate(
     ranges.add(AgentSpan(match.start, match.end));
     blanked = blankRanges(trimmed, ranges);
   }
+  stripNameSyntax(trimmed, ranges, hasWhen: repeat != null || when != null);
+  blanked = blankRanges(trimmed, ranges);
   String name = collapseWhitespace(blanked);
   name = name.replaceAll(RegExp(r'\s+'), ' ').trim();
   name = name.replaceAll(RegExp(r'[.!?,;:]+$'), '').trim();

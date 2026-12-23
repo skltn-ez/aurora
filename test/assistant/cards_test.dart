@@ -1,4 +1,6 @@
+import 'package:aurora/assistant/actions.dart';
 import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/data/data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -173,5 +175,76 @@ void main() {
     expect(await tasks(), isEmpty);
     final rows = await slowRig.rows();
     expect(rows.map((ChatMessage r) => r.who).toList(), ['me']);
+  });
+
+  group('describe AddHabitAction', () {
+    test('daily check habit shows time', () {
+      const action = AddHabitAction(
+        name: 'Gym',
+        kind: 'check',
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+        reminderMinutes: 18 * 60,
+      );
+      final words = describe(action, today: '2025-12-22', currency: 'Rs');
+      expect(words.$1, 'Gym');
+      expect(words.$2, 'Check off each day, 6:00 pm');
+    });
+
+    test('chosen weekdays show names', () {
+      const action = AddHabitAction(
+        name: 'Gym',
+        kind: 'check',
+        weekdays: [0, 4],
+        reminderMinutes: 7 * 60,
+      );
+      final words = describe(action, today: '2025-12-22', currency: 'Rs');
+      expect(words.$2, 'Check off Mon and Fri, 7:00 am');
+    });
+
+    test('weekdays Mon-Fri show on weekdays', () {
+      const action = AddHabitAction(
+        name: 'Read',
+        kind: 'check',
+        weekdays: [0, 1, 2, 3, 4],
+        reminderMinutes: 21 * 60,
+      );
+      final words = describe(action, today: '2025-12-22', currency: 'Rs');
+      expect(words.$2, 'Check off on weekdays, 9:00 pm');
+    });
+
+    test('count habit shows goal and time', () {
+      const action = AddHabitAction(
+        name: 'Water',
+        kind: 'count',
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+        goal: 8,
+        unit: 'glasses',
+        reminderMinutes: 18 * 60,
+      );
+      final words = describe(action, today: '2025-12-22', currency: 'Rs');
+      expect(words.$2, 'Goal 8 glasses, 6:00 pm');
+    });
+
+    test('steps habit shows time', () {
+      const action = AddHabitAction(
+        name: 'Walk',
+        kind: 'steps',
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+        goal: 10000,
+        reminderMinutes: 8 * 60,
+      );
+      final words = describe(action, today: '2025-12-22', currency: 'Rs');
+      expect(words.$2, 'Steps, 8:00 am');
+    });
+
+    test('no time omits suffix', () {
+      const action = AddHabitAction(
+        name: 'Meditate',
+        kind: 'check',
+        weekdays: [0, 1, 2, 3, 4, 5, 6],
+      );
+      final words = describe(action, today: '2025-12-22', currency: 'Rs');
+      expect(words.$2, 'Check off each day');
+    });
   });
 }

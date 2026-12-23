@@ -133,3 +133,113 @@ String plainMeridiem(String text) => text.replaceAllMapped(
   (Match m) =>
       '${m.group(1)}${'${m.group(2)}m'.padLeft(m.group(0)!.length - m.group(1)!.length)}',
 );
+
+/// Strips name wrappers and trailing repeat/join words that are not part of the
+/// name itself, extending [ranges]. [hasWhen] is true when a repeat, day or
+/// time phrase was found.
+void stripNameSyntax(
+  String text,
+  List<AgentSpan> ranges, {
+  required bool hasWhen,
+}) {
+  _stripLeadingCommandLabel(text, ranges);
+  _stripNameStart(text, ranges);
+  if (hasWhen) {
+    _stripTrailingJoinWords(text, ranges);
+  }
+  _stripSurroundingQuotes(text, ranges);
+}
+
+void _stripLeadingCommandLabel(String text, List<AgentSpan> ranges) {
+  final String blanked = blankRanges(text, ranges);
+  final int start = blanked.indexOf(RegExp(r'\S'));
+  if (start < 0) return;
+  final String before = text.substring(0, start);
+  final bool afterCommand = RegExp(
+    r'\b(?:add|create|make|new|set|remind\s+me\s+about)\b',
+    caseSensitive: false,
+  ).hasMatch(before);
+  if (!afterCommand) return;
+  final RegExp label = RegExp(
+    r'^(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:habits?|routines?|tasks?|reminders?|to-?dos?)\b\s*:?\s*',
+    caseSensitive: false,
+  );
+  final String rest = blanked.substring(start);
+  final RegExpMatch? m = label.firstMatch(rest);
+  if (m == null) return;
+  // Only strip the label when followed by a name wrapper or when the
+  // command is clearly "add/create/make/set (new) task/reminder/todo ...".
+  final String after = rest.substring(m.end);
+  final bool hasWrapper = RegExp(
+    r'^(?:with\s+the\s+(?:name|title)|name\s+is|named|called|titled)\b',
+    caseSensitive: false,
+  ).hasMatch(after);
+  final bool taskLabel = RegExp(
+    r'^(?:(?:a|an|the|my)\s+)?(?:new\s+)?(?:tasks?|reminders?|to-?dos?)\b',
+    caseSensitive: false,
+  ).hasMatch(rest);
+  if (!hasWrapper && !taskLabel) return;
+  ranges.add(AgentSpan(start, start + m.end));
+}
+
+void _stripNameStart(String text, List<AgentSpan> ranges) {
+  final String blanked = blankRanges(text, ranges);
+  final int start = blanked.indexOf(RegExp(r'\S'));
+  if (start < 0) return;
+  final String before = text.substring(0, start);
+  final bool afterNameWord = RegExp(
+    r'\b(?:habits?|routines?|tasks?|reminders?|to-?dos?)\b\s*[:,]?\s*$',
+    caseSensitive: false,
+  ).hasMatch(before);
+  if (!afterNameWord) return;
+
+  final RegExp leading = RegExp(
+    r'^(?:with\s+the\s+name|with\s+the\s+title|name\s+is|named|called|titled)'
+    r'\s*:?\s*',
+    caseSensitive: false,
+  );
+  final String rest = blanked.substring(start);
+  final RegExpMatch? m = leading.firstMatch(rest);
+  if (m == null) return;
+  ranges.add(AgentSpan(start, start + m.end));
+}
+
+void _stripTrailingJoinWords(String text, List<AgentSpan> ranges) {
+  final RegExp trailing = RegExp(
+    r'[\s,]+(?:(?:and|that|which)\s+)?'
+    r'(?:and\s+it\s+repeats|that\s+repeats|which\s+repeats|'
+    r'it\s+repeats|and\s+repeat\s+it|and\s+set\s+the\s+time\s+to|'
+    r'and\s+set\s+it\s+to|and\s+remind\s+me|'
+    r'set\s+the\s+time\s+to|set\s+it\s+to|remind\s+me|'
+    r'repeats|repeating|repeat|at)'
+    r'\s*$',
+    caseSensitive: false,
+  );
+  for (int i = 0; i < 6; i++) {
+    final String blanked = blankRanges(text, ranges);
+    final RegExpMatch? m = trailing.firstMatch(blanked);
+    if (m == null || m.end <= m.start) break;
+    if (blanked.substring(0, m.start).trim().isEmpty) break;
+    ranges.add(AgentSpan(m.start, m.end));
+  }
+}
+
+void _stripSurroundingQuotes(String text, List<AgentSpan> ranges) {
+  final String blanked = blankRanges(text, ranges);
+  final String trimmedLeft = blanked.trimLeft();
+  final int leftTrim = blanked.length - trimmedLeft.length;
+  final String trimmed = trimmedLeft.trimRight();
+  final int end = leftTrim + trimmed.length;
+  if (trimmed.length < 2) return;
+  final String open = text[leftTrim];
+  final String? close = switch (open) {
+    '"' => '"',
+    "'" => "'",
+    '\u201C' => '\u201D',
+    '\u2018' => '\u2019',
+    _ => null,
+  };
+  if (close == null || text[end - 1] != close) return;
+  ranges.add(AgentSpan(leftTrim, leftTrim + 1));
+  ranges.add(AgentSpan(end - 1, end));
+}
