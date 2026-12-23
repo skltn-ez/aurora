@@ -94,6 +94,126 @@ String ownVoiceSub(OwnServiceView s) {
   return 'Hears: ${ownVoicePart(s.hear)}, speaks: ${ownVoicePart(s.say)}';
 }
 
+/// One service as the "Your own keys" pane and its picker show it: [name]
+/// is the row's title and [detail] the quiet line under it. A saved key or
+/// an own service can be changed from the picker ([canChange]).
+class ServiceChoice {
+  const ServiceChoice({
+    required this.id,
+    required this.name,
+    required this.detail,
+    this.canChange = false,
+  });
+
+  final String id;
+  final String name;
+  final String detail;
+  final bool canChange;
+
+  /// The pane's one line: "Claude, key ends in ab12", "Built in, no key
+  /// needed", "MyBox, gpt-4o". Details that already start with the name
+  /// (built in, the phone's own voice) are not repeated.
+  String get line {
+    if (detail.isEmpty) return name;
+    if (detail.startsWith(name)) return detail;
+    return '$name, $detail';
+  }
+}
+
+String _keyDetail(Map<String, String> savedKeys, String id) {
+  final String? last4 = savedKeys[id];
+  return last4 == null ? 'Add your key' : 'key ends in $last4';
+}
+
+/// A saved own service is ready for the agent once it has a model.
+bool ownAgentReady(OwnServiceView s) => s.ai != null && s.ai!.isNotEmpty;
+
+/// A saved own service is ready for voice once it can hear or speak.
+bool ownVoiceReady(OwnServiceView s) =>
+    (s.hear != null && s.hear!.isNotEmpty) ||
+    (s.say != null && s.say!.isNotEmpty);
+
+String ownAgentDetail(OwnServiceView s) =>
+    ownAgentReady(s) ? s.ai! : 'Pick a model';
+
+String ownVoiceDetail(OwnServiceView s) =>
+    ownVoiceReady(s) ? ownVoiceSub(s) : 'Pick a model';
+
+/// The agent services in the order the pane's pills used to show them.
+List<ServiceChoice> agentChoices({
+  required Map<String, String> savedKeys,
+  required List<OwnServiceView> services,
+}) {
+  return <ServiceChoice>[
+    const ServiceChoice(
+      id: 'builtin',
+      name: 'Built in',
+      detail: 'Built in, no key needed',
+    ),
+    for (final (String id, String name) in _keyedAgents)
+      ServiceChoice(
+        id: id,
+        name: name,
+        detail: _keyDetail(savedKeys, id),
+        canChange: savedKeys.containsKey(id),
+      ),
+    for (final OwnServiceView s in services)
+      ServiceChoice(
+        id: s.id,
+        name: s.name,
+        detail: ownAgentDetail(s),
+        canChange: true,
+      ),
+    const ServiceChoice(
+      id: '__own_add__',
+      name: '+ Add another service',
+      detail: 'Any OpenAI-compatible service',
+    ),
+  ];
+}
+
+/// The voice services in the order the pane's pills used to show them.
+List<ServiceChoice> voiceChoices({
+  required Map<String, String> savedKeys,
+  required List<OwnServiceView> services,
+}) {
+  return <ServiceChoice>[
+    const ServiceChoice(
+      id: 'phone',
+      name: "Phone's own",
+      detail: "Phone's own, no key needed",
+    ),
+    for (final (String id, String name) in _keyedVoices)
+      ServiceChoice(
+        id: id,
+        name: name,
+        detail: _keyDetail(savedKeys, id),
+        canChange: savedKeys.containsKey(id),
+      ),
+    for (final OwnServiceView s in services)
+      ServiceChoice(
+        id: s.id,
+        name: s.name,
+        detail: ownVoiceDetail(s),
+        canChange: true,
+      ),
+    const ServiceChoice(
+      id: '__own_add__',
+      name: '+ Add another service',
+      detail: 'Any OpenAI-compatible service',
+    ),
+  ];
+}
+
+/// The pane's line for [id], falling back to the first choice when the
+/// selected service is not in the list.
+String serviceChoiceLine(List<ServiceChoice> choices, String id) {
+  for (final ServiceChoice c in choices) {
+    if (c.id == id) return c.line;
+  }
+  return choices.isEmpty ? '' : choices.first.line;
+}
+
 List<AuroraSegmentedOption<String>> agentOptions(
   List<OwnServiceView> services,
 ) {

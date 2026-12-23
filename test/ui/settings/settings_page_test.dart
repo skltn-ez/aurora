@@ -245,7 +245,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Pick Claude as the agent: no key yet, so the sheet opens.
+    // Pick Claude as the agent: its row opens the picker, and with no key
+    // yet the picker closes and the key sheet opens.
+    await tester.tap(find.text('AI agent'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Claude'));
     await tester.pumpAndSettle();
     expect(find.text('Add Claude key'), findsOneWidget);
@@ -264,7 +267,7 @@ void main() {
     // Back on the pane: the pick stuck and only the last four are shown.
     expect(store.keys['claude'], 'mnop');
     expect(await env.settings.getString('preferredAgent'), 'claude');
-    expect(find.textContaining('Ends in mnop'), findsOneWidget);
+    expect(find.textContaining('key ends in mnop'), findsOneWidget);
 
     // The full key is nowhere in the tree.
     for (final Text t in tester.widgetList<Text>(find.byType(Text))) {

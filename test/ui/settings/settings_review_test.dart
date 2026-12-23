@@ -306,6 +306,8 @@ void main() {
       const String key = 'sk-ant-api03-abcdefghijklmnop';
 
       await _pumpPane(tester, env, 'keys', keyStore: _FakeKeyStore());
+      await tester.tap(find.text('AI agent'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Claude'));
       await tester.pumpAndSettle();
 
@@ -352,6 +354,8 @@ void main() {
       });
 
       await _pumpPane(tester, env, 'keys', keyStore: store);
+      await tester.tap(find.text('AI agent'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Claude'));
       await tester.pumpAndSettle();
 

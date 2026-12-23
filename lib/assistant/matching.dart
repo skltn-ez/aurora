@@ -104,6 +104,29 @@ TaskMatch matchTask(String words, List<OpenTask> open) {
   return ManyTaskMatch([for (final o in hits.take(3)) o.task.title]);
 }
 
+/// True when two names are the same words, ignoring case and spacing.
+bool sameName(String a, String b) => _name(a) == _name(b);
+
+String _name(String value) =>
+    value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+/// The open task whose title is exactly [words], or null.
+OpenTask? exactOpenTask(String words, List<OpenTask> open) {
+  for (final o in open) {
+    if (sameName(o.task.title, words)) return o;
+  }
+  return null;
+}
+
+/// The habit whose name is exactly [words], or null.
+Future<Habit?> exactHabit(AuroraDatabase db, String words) async {
+  final all = await db.select(db.habits).get();
+  for (final h in all) {
+    if (sameName(h.name, words)) return h;
+  }
+  return null;
+}
+
 /// The category whose name is the user's [name] (ignoring case), or one
 /// that contains it, or null.
 Category? closestCategory(List<Category> cats, String name) {

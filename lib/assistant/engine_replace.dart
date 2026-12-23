@@ -134,12 +134,13 @@ extension _Replacement on AssistantEngine {
       final originalParsed = LocalAgent.parse(text, ctx.now(), localCtx);
       // The title question this message once answered, never a newer one.
       final pending = _titleAnswers[replaces];
-      final (parsed, group) = await _withGroup(
+      final (parsedBefore, group) = await _withGroup(
         text,
         originalParsed,
         localCtx,
         answersTitle: pending != null,
       );
+      final parsed = await _resolveReference(parsedBefore);
 
       if (_containsSecret(originalParsed)) {
         final steps = await _planner(localCtx.currency).plan(originalParsed);

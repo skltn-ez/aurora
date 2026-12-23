@@ -809,7 +809,7 @@ void main() {
       ok: null,
     ),
     (
-      name: 'log habit zero',
+      name: 'log habit zero means one tick',
       answer: _answer(<Object?>[
         _act(<String, Object?>{
           'action': 'log_habit',
@@ -818,7 +818,11 @@ void main() {
           'title': '',
         }),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) {
+        final LogHabit log = u.result! as LogHabit;
+        expect(log.habit, 'Water');
+        expect(log.amount, 1);
+      },
     ),
     (
       name: 'log habit empty name',

@@ -61,92 +61,97 @@ class _AnalyticsPaneState extends ConsumerState<AnalyticsPane> {
       }
     });
 
-    return Column(
-      children: <Widget>[
-        _header(context),
-        Expanded(
-          // Slivers, not a ListView of cards: the history rows are built
-          // lazily, so a log with thousands of entries scrolls smoothly.
-          child: CustomScrollView(
-            slivers: <Widget>[
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                sliver: SliverMainAxisGroup(
-                  slivers: <Widget>[
-                    if (summary.hasError)
-                      SliverToBoxAdapter(
-                        child: AuroraEmptyState(
-                          title: "Couldn't load analytics",
-                          message:
-                              'Nothing was changed. Try again in a moment.',
-                          action: AuroraPillButton(
-                            label: 'Try again',
-                            kind: AuroraPillButtonKind.soft,
-                            onPressed: () =>
-                                ref.invalidate(analyticsSummaryProvider),
+    // This page is also the Settings log pane, opened inside Settings without
+    // its SafeArea, so the header keeps clear of the phone's status bar here.
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: <Widget>[
+          _header(context),
+          Expanded(
+            // Slivers, not a ListView of cards: the history rows are built
+            // lazily, so a log with thousands of entries scrolls smoothly.
+            child: CustomScrollView(
+              slivers: <Widget>[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                  sliver: SliverMainAxisGroup(
+                    slivers: <Widget>[
+                      if (summary.hasError)
+                        SliverToBoxAdapter(
+                          child: AuroraEmptyState(
+                            title: "Couldn't load analytics",
+                            message:
+                                'Nothing was changed. Try again in a moment.',
+                            action: AuroraPillButton(
+                              label: 'Try again',
+                              kind: AuroraPillButtonKind.soft,
+                              onPressed: () =>
+                                  ref.invalidate(analyticsSummaryProvider),
+                            ),
+                          ),
+                        )
+                      else if (!summary.hasValue)
+                        const SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.symmetric(vertical: 48),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                        )
+                      else ...<Widget>[
+                        SliverToBoxAdapter(
+                          child: AnalyticsSummaryCard(
+                            summary: summary.requireValue,
+                            today: ctx.today(),
                           ),
                         ),
-                      )
-                    else if (!summary.hasValue)
-                      const SliverToBoxAdapter(
-                        child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
-                          child: Center(child: CircularProgressIndicator()),
-                        ),
-                      )
-                    else ...<Widget>[
-                      SliverToBoxAdapter(
-                        child: AnalyticsSummaryCard(
-                          summary: summary.requireValue,
-                          today: ctx.today(),
-                        ),
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 14)),
-                      SliverToBoxAdapter(
-                        child: AnalyticsKindsCard(
-                          summary: summary.requireValue,
-                        ),
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 14)),
-                      ...analyticsHistorySlivers(
-                        context: context,
-                        history: history,
-                        anyHistory: hasHistory,
-                        selectedKind: _kind,
-                        onKindSelected: (String? k) =>
-                            setState(() => _kind = k),
-                        clock: ctx,
-                        onUndo: _undo,
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 14)),
-                      SliverToBoxAdapter(
-                        child: AnalyticsSettingsCard(
-                          tracking: tracking,
-                          hasHistory: hasHistory,
-                        ),
-                      ),
-                      const SliverToBoxAdapter(child: SizedBox(height: 14)),
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Text(
-                            tracking
-                                ? 'What you type into key boxes is never '
-                                      'written down.'
-                                : 'Tracking is off, so new changes are not '
-                                      'written down.',
-                            style: theme.text.body15.copyWith(color: c.mute),
+                        const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                        SliverToBoxAdapter(
+                          child: AnalyticsKindsCard(
+                            summary: summary.requireValue,
                           ),
                         ),
-                      ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                        ...analyticsHistorySlivers(
+                          context: context,
+                          history: history,
+                          anyHistory: hasHistory,
+                          selectedKind: _kind,
+                          onKindSelected: (String? k) =>
+                              setState(() => _kind = k),
+                          clock: ctx,
+                          onUndo: _undo,
+                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                        SliverToBoxAdapter(
+                          child: AnalyticsSettingsCard(
+                            tracking: tracking,
+                            hasHistory: hasHistory,
+                          ),
+                        ),
+                        const SliverToBoxAdapter(child: SizedBox(height: 14)),
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            child: Text(
+                              tracking
+                                  ? 'What you type into key boxes is never '
+                                        'written down.'
+                                  : 'Tracking is off, so new changes are not '
+                                        'written down.',
+                              style: theme.text.body15.copyWith(color: c.mute),
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

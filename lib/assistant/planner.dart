@@ -59,6 +59,10 @@ const String suggestionText =
     'Try "remind me to ...", "I had ...", "spent ... on ...", '
     '"every day ..." or "remember that ...".';
 
+/// The answer when a message like "mark it done" names more than one thing,
+/// or nothing the recent messages mentioned.
+const String whichOneAnswer = 'Which one should I mark as done?';
+
 /// The answer when a question's service reply was empty and nothing was
 /// allowed to change.
 const String onlyLookedAnswer =
@@ -165,36 +169,9 @@ class Planner {
           ),
         );
       case LogHabit():
-        final habit = await findHabit(db, r.habit);
-        out.add(
-          habit == null
-              ? SayStep(
-                  'There is no habit called "${r.habit}" yet. '
-                  'Add it first, such as "every day ...".',
-                )
-              : ActStep(
-                  LogHabitAction(
-                    habitId: habit.id,
-                    name: habit.name,
-                    amount: r.amount.round(),
-                  ),
-                  fromService: fromService,
-                ),
-        );
+        out.add(await _logHabit(r, fromService));
       case CompleteTask():
-        final candidates = await openTasks(db, tasks, _today);
-        final m = matchTask(r.words, candidates);
-        out.add(switch (m) {
-          FoundTask(:final open) => ActStep(
-            CompleteTaskAction(
-              taskId: open.task.id,
-              title: open.task.title,
-              day: open.day,
-            ),
-            fromService: fromService,
-          ),
-          _ => _noMatch(r.words, m),
-        });
+        out.add(await _complete(r, fromService));
       case ChangeTask():
         final step = await _change(r, fromService, unchanged);
         if (step != null) out.add(step);

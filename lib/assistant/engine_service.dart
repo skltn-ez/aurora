@@ -205,6 +205,25 @@ extension _ServiceAnswers on AssistantEngine {
     _ => false,
   };
 
+  /// "mark it done" with no name of its own: the newest recent message that
+  /// names one open task or habit is the thing meant. Any other case asks.
+  Future<LocalAgentResult> _resolveReference(LocalAgentResult r) async {
+    if (r is! CompleteTask || !r.refersBack) return r;
+    final found = await findLastMentioned(db: db, ctx: ctx, tasks: tasks);
+    return switch (found) {
+      LastMentionedTask(:final open) => CompleteTask(
+        words: open.task.title,
+        spans: r.spans,
+      ),
+      // The planner turns a named habit into a logged habit with amount 1.
+      LastMentionedHabit(:final habit) => CompleteTask(
+        words: habit.name,
+        spans: r.spans,
+      ),
+      _ => NotUnderstood(suggestion: whichOneAnswer, asks: true),
+    };
+  }
+
   Planner _planner(String currency) => Planner(
     db: db,
     ctx: ctx,

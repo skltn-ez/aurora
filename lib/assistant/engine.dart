@@ -19,6 +19,7 @@ import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/chat_store.dart';
 import 'package:aurora/assistant/group_words.dart';
 import 'package:aurora/assistant/hints.dart';
+import 'package:aurora/assistant/last_mentioned.dart';
 import 'package:aurora/assistant/matching.dart';
 import 'package:aurora/assistant/photos.dart';
 import 'package:aurora/assistant/planner.dart';
@@ -252,12 +253,13 @@ class AssistantEngine implements Assistant {
       final localCtx = await _localContext();
       final originalParsed = LocalAgent.parse(text, ctx.now(), localCtx);
       final pending = _takePending();
-      final (parsed, group) = await _withGroup(
+      final (parsedBefore, group) = await _withGroup(
         text,
         originalParsed,
         localCtx,
         answersTitle: pending != null,
       );
+      final parsed = await _resolveReference(parsedBefore);
 
       // A secret is never stored, sent or kept as a title.
       if (_containsSecret(originalParsed)) {

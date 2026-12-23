@@ -208,6 +208,95 @@ extension _TaskSteps on Planner {
     return am;
   }
 
+  /// A habit the user asked to log. When no habit matches but exactly one
+  /// open task does, that task is marked done instead.
+  Future<Step> _logHabit(LogHabit r, bool fromService) async {
+    final candidates = await openTasks(db, tasks, _today);
+    final exact = await exactHabit(db, r.habit);
+    if (exact != null) {
+      return _tickHabit(exact, fromService, amount: r.amount.round());
+    }
+    final exactTask = exactOpenTask(r.habit, candidates);
+    if (exactTask != null) return _completeTask(exactTask, fromService);
+    final loose = await findHabit(db, r.habit);
+    if (loose != null) {
+      return _tickHabit(loose, fromService, amount: r.amount.round());
+    }
+    final m = matchTask(r.habit, candidates);
+    if (m is FoundTask) return _completeTask(m.open, fromService);
+    return SayStep(
+      'There is no habit called "${r.habit}" yet. '
+      'Add it first, such as "every day ...".',
+    );
+  }
+
+  /// A task the user asked to finish. When no open task matches but a habit
+  /// does, that habit is logged instead. A yes-or-no habit already ticked
+  /// today is said so and nothing is saved.
+  Future<Step> _complete(CompleteTask r, bool fromService) async {
+    if (r.refersBack) return const SayStep(whichOneAnswer);
+    final candidates = await openTasks(db, tasks, _today);
+    final exactTask = exactOpenTask(r.words, candidates);
+    final exactHabitRow = await exactHabit(db, r.words);
+    if (exactTask != null) return _completeTask(exactTask, fromService);
+    if (exactHabitRow != null) {
+      return _tickHabit(
+        exactHabitRow,
+        fromService,
+        amount: 1,
+        checkTicked: true,
+      );
+    }
+    final m = matchTask(r.words, candidates);
+    if (m is FoundTask) return _completeTask(m.open, fromService);
+    if (m is ManyTaskMatch) return _noMatch(r.words, m);
+    final habit = await findHabit(db, r.words);
+    if (habit != null) {
+      return _tickHabit(habit, fromService, amount: 1, checkTicked: true);
+    }
+    return _noMatch(r.words, m);
+  }
+
+  Step _completeTask(OpenTask open, bool fromService) => ActStep(
+    CompleteTaskAction(
+      taskId: open.task.id,
+      title: open.task.title,
+      day: open.day,
+    ),
+    fromService: fromService,
+  );
+
+  /// One habit tick. A routine (steps) habit is ticked on the Habits page,
+  /// never here, and a yes-or-no habit already done today saves nothing when
+  /// [checkTicked] is set.
+  Future<Step> _tickHabit(
+    Habit habit,
+    bool fromService, {
+    required int amount,
+    bool checkTicked = false,
+  }) async {
+    if (habit.kind == 'steps') {
+      return SayStep(
+        '"${habit.name}" is a routine. Its steps are ticked off on the '
+        'Habits page.',
+      );
+    }
+    if (checkTicked && habit.kind == 'check') {
+      final entry =
+          await (db.select(db.habitEntries)..where(
+                (e) => e.habitId.equals(habit.id) & e.day.equals(_today),
+              ))
+              .getSingleOrNull();
+      if (entry != null && entry.value > 0) {
+        return SayStep('"${habit.name}" is already ticked for today.');
+      }
+    }
+    return ActStep(
+      LogHabitAction(habitId: habit.id, name: habit.name, amount: amount),
+      fromService: fromService,
+    );
+  }
+
   SayStep _noMatch(String words, TaskMatch m) => switch (m) {
     ManyTaskMatch(:final names) => SayStep(
       'Which one do you mean: ${_either(names)}?',

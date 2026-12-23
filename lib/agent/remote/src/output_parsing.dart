@@ -31,7 +31,10 @@ const String understandInstructions =
     'means twelve and a half). For change_task, "task" holds the task in the '
     'user\'s own words and only the fields to change are filled: day, time, '
     'title (the new title) and lead_minutes (0 keeps the current lead). For '
-    'delete_task, "task" names the task in the user\'s words. delete_last '
+    'delete_task, "task" names the task in the user\'s words. To tick or log '
+    'a habit, use log_habit with the habit\'s name and amount 1 when none was '
+    'said. To finish a task, use complete_task with "task" for its name; when '
+    '"it" is meant, use the name from the recent messages. delete_last '
     'removes the newest item and undo_last reverses the last change; both '
     'need no other fields. For add_habit, set every_minutes to the number of '
     'minutes between reminders when the habit should remind more than once a '
@@ -477,9 +480,9 @@ LocalAgentResult? _actionResult(
     'add_habit' => _addHabit(m),
     'log_habit' => LogHabit(
       habit: _str(m, 'habit', max: 60),
-      amount: _num(m, 'amount', min: 0.0001, max: 100000),
+      amount: _logAmount(m),
     ),
-    'complete_task' => CompleteTask(words: _str(m, 'title', max: 200)),
+    'complete_task' => CompleteTask(words: _completeName(m)),
     'change_task' => _changeTask(m, today),
     'create_group' => CreateGroup(name: _requiredGroupName(m)),
     'delete_task' => DeleteTask(words: _str(m, 'task', max: 200)),
@@ -503,6 +506,21 @@ LocalAgentResult? _actionResult(
     'list_facts' => const ListFacts(),
     _ => throw const AiError(AiErrorKind.badResponse),
   };
+}
+
+/// The amount of one `log_habit` action. A missing amount (0) means one
+/// tick; a negative amount is still refused.
+double _logAmount(Map<String, Object?> m) {
+  final double amount = _num(m, 'amount', min: 0, max: 100000);
+  return amount == 0 ? 1 : amount;
+}
+
+/// The name a `complete_task` action is about: `task` when it is filled,
+/// otherwise `title`. Both empty is refused.
+String _completeName(Map<String, Object?> m) {
+  final String task = _str(m, 'task', max: 200, allowEmpty: true);
+  if (task.isNotEmpty) return task;
+  return _str(m, 'title', max: 200);
 }
 
 /// The day a new task is for. "" means today. A day before today is a broken

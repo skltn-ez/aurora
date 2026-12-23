@@ -10,6 +10,7 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../agent/remote/remote_agent.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../../platform/updates/updates.dart';
@@ -23,6 +24,7 @@ import 'groups_pane.dart';
 import 'keys_pane.dart';
 import 'memory/memory_pane.dart';
 import 'money_pane.dart';
+import 'own_service_rows.dart';
 import 'settings_format.dart';
 import 'settings_list.dart';
 import 'settings_panes_a.dart';
@@ -109,44 +111,50 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       return widget.analyticsBuilder!(_back);
     }
 
-    return Column(
-      children: <Widget>[
-        // Header: back button + script title, like the design's 52px top.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-          child: Row(
-            children: <Widget>[
-              AuroraIconButton(
-                icon: Icon(Icons.chevron_left, size: 22, color: c.ink),
-                semanticLabel: 'Back',
-                onPressed: _back,
-                backgroundColor: c.card,
-                foregroundColor: c.ink,
-                iconSize: 22,
-                visualSize: 48,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: AuroraScriptTitle(
-                  pane == null ? 'Settings' : settingsPaneTitles[pane]!,
-                  style: theme.text.script34,
+    // The header sits below the phone's status bar while the list scrolls
+    // under the header, not under the status bar. Analytics adds this space
+    // itself, so the two paths never double it.
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: <Widget>[
+          // Header: back button + script title, like the design's 52px top.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(
+              children: <Widget>[
+                AuroraIconButton(
+                  icon: Icon(Icons.chevron_left, size: 22, color: c.ink),
+                  semanticLabel: 'Back',
+                  onPressed: _back,
+                  backgroundColor: c.card,
+                  foregroundColor: c.ink,
+                  iconSize: 22,
+                  visualSize: 48,
                 ),
-              ),
-            ],
+                const SizedBox(width: 12),
+                Expanded(
+                  child: AuroraScriptTitle(
+                    pane == null ? 'Settings' : settingsPaneTitles[pane]!,
+                    style: theme.text.script34,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-            children: <Widget>[
-              if (pane == null)
-                _root(context, ref, v, all)
-              else
-                _paneBody(context, ref, v, pane),
-            ],
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+              children: <Widget>[
+                if (pane == null)
+                  _root(context, ref, v, all)
+                else
+                  _paneBody(context, ref, v, pane),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -200,11 +208,25 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     // Keys.
     final Map<String, String> saved =
         ref.watch(savedKeysProvider).value ?? const <String, String>{};
+    final List<OwnServiceView> ownServices =
+        ref.watch(ownServicesListProvider).value ?? const <OwnServiceView>[];
     final String ai = vv.stringOf(kPreferredAgentSetting, fallback: 'builtin');
     final String voice = vv.stringOf(kVoiceProviderSetting, fallback: 'phone');
+    String? aiInUse;
+    if (saved.containsKey(ai)) {
+      aiInUse = _agentName(ai);
+    } else if (isOwnServiceId(ai)) {
+      aiInUse = ownServiceById(ownServices, ai)?.name;
+    }
+    String? voiceInUse;
+    if (saved.containsKey(voice)) {
+      voiceInUse = _voiceName(voice);
+    } else if (isOwnServiceId(voice)) {
+      voiceInUse = ownServiceById(ownServices, voice)?.name;
+    }
     final List<String> own = <String>[
-      if (saved.containsKey(ai)) '${_agentName(ai)} agent',
-      if (saved.containsKey(voice)) '${_voiceName(voice)} voice',
+      if (aiInUse != null) '$aiInUse agent',
+      if (voiceInUse != null) '$voiceInUse voice',
     ];
     final String keysNow = own.isEmpty ? 'Not using any' : own.join(', ');
 

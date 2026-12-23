@@ -11,6 +11,7 @@ import '../../data/data.dart';
 import '../shared/shared.dart';
 import 'key_sheet.dart';
 import 'own_service_rows.dart';
+import 'service_picker_sheet.dart';
 import 'settings_panes_a.dart';
 import 'settings_providers.dart';
 import 'settings_rows.dart';
@@ -72,11 +73,94 @@ class KeysPane extends ConsumerWidget {
     ref.invalidate(savedKeysProvider);
   }
 
+  /// Picks [id] the way its pill did: a ready service at once, a saved own
+  /// service through its sheet, a keyed service without a key through the
+  /// key sheet.
+  Future<void> _pick(
+    BuildContext context,
+    WidgetRef ref,
+    SettingsValues v,
+    String slot,
+    String id,
+  ) async {
+    final Map<String, String> saved =
+        ref.read(savedKeysProvider).value ?? const <String, String>{};
+    final List<OwnServiceView> services =
+        ref.read(ownServicesListProvider).value ?? const <OwnServiceView>[];
+    if (id == '__own_add__' || isOwnServiceId(id)) {
+      await pickOwnService(
+        context: context,
+        ref: ref,
+        v: v,
+        slot: slot,
+        id: id,
+        services: services,
+        otherReader: ownOtherReader(
+          keyFallback: v.boolOf(SettingKeys.keyFallback),
+          savedKeys: saved,
+        ),
+      );
+    } else if (id == 'builtin' || id == 'phone' || saved.containsKey(id)) {
+      await v.setString(
+        slot == 'ai' ? kPreferredAgentSetting : kVoiceProviderSetting,
+        id,
+      );
+    } else {
+      await _openKey(context, ref, slot, id, saved);
+    }
+  }
+
+  /// Opens the picker, waits for it to close, then acts with this pane's
+  /// own context. A sheet's context is gone once it has closed.
+  Future<void> _openPicker(
+    BuildContext context,
+    WidgetRef ref,
+    SettingsValues v,
+    String slot,
+    List<ServiceChoice> choices,
+    String selected,
+  ) async {
+    final ServicePickerResult? result = await showServicePickerSheet(
+      context,
+      title: slot == 'ai' ? 'AI agent' : 'Voice',
+      explanation: slot == 'ai'
+          ? 'Understands you and reads food photos'
+          : 'Hears you and reads answers aloud',
+      choices: choices,
+      selectedId: selected,
+    );
+    if (result == null || !context.mounted) return;
+    if (result.action == ServicePickerAction.choose) {
+      await _pick(context, ref, v, slot, result.id);
+      return;
+    }
+    final Map<String, String> saved =
+        ref.read(savedKeysProvider).value ?? const <String, String>{};
+    if (isOwnServiceId(result.id)) {
+      final List<OwnServiceView> services =
+          ref.read(ownServicesListProvider).value ?? const <OwnServiceView>[];
+      final OwnServiceView? service = ownServiceById(services, result.id);
+      if (service == null || !context.mounted) return;
+      await openOwnServiceChange(
+        context: context,
+        ref: ref,
+        v: v,
+        slot: slot,
+        service: service,
+        otherReader: ownOtherReader(
+          keyFallback: v.boolOf(SettingKeys.keyFallback),
+          savedKeys: saved,
+        ),
+      );
+    } else {
+      await _openKey(context, ref, slot, result.id, saved);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Map<String, String> saved =
         ref.watch(savedKeysProvider).value ?? const <String, String>{};
-    final KeyStore store = ref.watch(keyStoreProvider);
     final AsyncValue<List<OwnServiceView>> servicesAsync = ref.watch(
       ownServicesListProvider,
     );
@@ -110,23 +194,27 @@ class KeysPane extends ConsumerWidget {
         ? 'phone'
         : voiceRaw;
 
+    // The services in the design's pill order, with the same texts the
+    // picker shows under each name.
+    final List<ServiceChoice> aiChoices = agentChoices(
+      savedKeys: saved,
+      services: services,
+    );
+    final List<ServiceChoice> voiceChoicesList = voiceChoices(
+      savedKeys: saved,
+      services: services,
+    );
     // While loading, keep an unknown selected own id selectable (no overwrite).
-    final List<AuroraSegmentedOption<String>> aiOptions = agentOptions(
-      services,
-    );
-    final List<AuroraSegmentedOption<String>> voiceOpts = voiceOptions(
-      services,
-    );
     if (loadingServices && aiIsOwn && aiService == null) {
-      aiOptions.insert(
-        aiOptions.length - 1,
-        AuroraSegmentedOption<String>(value: aiRaw, label: '…'),
+      aiChoices.insert(
+        aiChoices.length - 1,
+        ServiceChoice(id: aiRaw, name: '…', detail: ''),
       );
     }
     if (loadingServices && voiceIsOwn && voiceService == null) {
-      voiceOpts.insert(
-        voiceOpts.length - 1,
-        AuroraSegmentedOption<String>(value: voiceRaw, label: '…'),
+      voiceChoicesList.insert(
+        voiceChoicesList.length - 1,
+        ServiceChoice(id: voiceRaw, name: '…', detail: ''),
       );
     }
 
@@ -137,63 +225,13 @@ class KeysPane extends ConsumerWidget {
         voiceIsOwn && (voiceService != null || loadingServices);
     final bool hasOwn =
         aiHasKey || voiceHasKey || aiOwnChosen || voiceOwnChosen;
-    final String? otherReader = ownOtherReader(
-      keyFallback: v.boolOf(SettingKeys.keyFallback),
-      savedKeys: saved,
-    );
-
-    // 'builtin' and 'phone' need no key; a saved key can be picked at once.
-    void pick(String slot, String id) {
-      if (id == '__own_add__' || isOwnServiceId(id)) {
-        pickOwnService(
-          context: context,
-          ref: ref,
-          v: v,
-          slot: slot,
-          id: id,
-          services: services,
-          otherReader: otherReader,
-        );
-      } else if (id == 'builtin' || id == 'phone' || saved.containsKey(id)) {
-        v.setString(
-          slot == 'ai' ? kPreferredAgentSetting : kVoiceProviderSetting,
-          id,
-        );
-      } else {
-        _openKey(context, ref, slot, id, saved);
-      }
-    }
 
     final List<Widget> rows = <Widget>[
-      SettingsPickRow<String>(
+      _ServiceRow(
         label: 'AI agent',
-        sub: 'Understands you and reads food photos',
-        wrap: true,
-        options: aiOptions,
-        selected: aiOptions.any((o) => o.value == ai) ? ai : 'builtin',
-        onSelected: (String id) => pick('ai', id),
+        line: serviceChoiceLine(aiChoices, ai),
+        onTap: () => _openPicker(context, ref, v, 'ai', aiChoices, ai),
       ),
-      if (aiHasKey && _info(store, ai) != null)
-        SettingsActionRow(
-          label: '${_info(store, ai)!.name} key',
-          sub: 'Ends in ${saved[ai]}',
-          cta: 'Change',
-          onTap: () => _openKey(context, ref, 'ai', ai, saved),
-        ),
-      if (aiOwnChosen && aiService != null)
-        SettingsActionRow(
-          label: aiService.name,
-          sub: ownAgentSub(aiService, otherReader),
-          cta: 'Change',
-          onTap: () => openOwnServiceChange(
-            context: context,
-            ref: ref,
-            v: v,
-            slot: 'ai',
-            service: aiService,
-            otherReader: otherReader,
-          ),
-        ),
       if (aiHasKey)
         SettingsPickRow<String>(
           label: 'Answers',
@@ -206,37 +244,12 @@ class KeysPane extends ConsumerWidget {
           selected: v.stringOf(SettingKeys.answerQuality, fallback: 'mid'),
           onSelected: (String q) => v.setString(SettingKeys.answerQuality, q),
         ),
-      SettingsPickRow<String>(
+      _ServiceRow(
         label: 'Voice',
-        sub: 'Hears you and reads answers aloud',
-        wrap: true,
-        options: voiceOpts,
-        selected: voiceOpts.any((o) => o.value == voice) ? voice : 'phone',
-        onSelected: (String id) => pick('voice', id),
+        line: serviceChoiceLine(voiceChoicesList, voice),
+        onTap: () =>
+            _openPicker(context, ref, v, 'voice', voiceChoicesList, voice),
       ),
-      if (voiceHasKey && _info(store, voice) != null)
-        SettingsActionRow(
-          label: '${_info(store, voice)!.name} key',
-          sub:
-              'Ends in ${saved[voice]}'
-              '${voice == ai ? ', same as your agent' : ''}',
-          cta: 'Change',
-          onTap: () => _openKey(context, ref, 'voice', voice, saved),
-        ),
-      if (voiceOwnChosen && voiceService != null)
-        SettingsActionRow(
-          label: voiceService.name,
-          sub: ownVoiceSub(voiceService),
-          cta: 'Change',
-          onTap: () => openOwnServiceChange(
-            context: context,
-            ref: ref,
-            v: v,
-            slot: 'voice',
-            service: voiceService,
-            otherReader: otherReader,
-          ),
-        ),
       if (hasOwn)
         SettingsSwitchRow(
           label: 'If a key stops working',
@@ -253,6 +266,61 @@ class KeysPane extends ConsumerWidget {
                 'what you use.'
           : 'Have an account with one of these, or with any '
                 'OpenAI-compatible service? Pick it and paste your key.',
+    );
+  }
+}
+
+/// One "what is in use" row: the label, the quiet line, a chevron on the
+/// right, and the whole row as one button at least 56 high.
+class _ServiceRow extends StatelessWidget {
+  const _ServiceRow({
+    required this.label,
+    required this.line,
+    required this.onTap,
+  });
+
+  final String label;
+  final String line;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return AuroraPressable(
+      onTap: onTap,
+      semanticLabel: '$label, $line',
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      label,
+                      style: theme.text.button17.copyWith(color: c.ink),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      line,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.text.body15.copyWith(color: c.mute2),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Icon(Icons.chevron_right, size: 18, color: c.mute2),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -233,6 +233,24 @@ void main() {
       });
     });
 
+    test('a log_habit amount of 0 means one tick and negative is refused', () {
+      final LogHabit log =
+          _parse(<String, Object?>{
+                ..._valid(),
+                'action': 'log_habit',
+                'habit': 'Water',
+                'amount': 0,
+              }).result!
+              as LogHabit;
+      expect(log.amount, 1);
+      _expectBad(<String, Object?>{
+        ..._valid(),
+        'action': 'log_habit',
+        'habit': 'Water',
+        'amount': -1,
+      });
+    });
+
     test('a currency that is not a known shape is rejected', () {
       _expectBad(<String, Object?>{
         ..._valid(),

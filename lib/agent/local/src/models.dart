@@ -253,9 +253,19 @@ final class LogHabit extends LocalAgentResult {
 }
 
 final class CompleteTask extends LocalAgentResult {
-  const CompleteTask({required this.words, super.spans});
+  const CompleteTask({
+    required this.words,
+    this.refersBack = false,
+    super.spans,
+  });
 
+  /// The task (or habit) named the way the user said it. Empty when
+  /// [refersBack] is true.
   final String words;
+
+  /// True when the words name nothing themselves ("mark it done") and the
+  /// thing is the one the recent messages last mentioned.
+  final bool refersBack;
 }
 
 /// A change to a task the user already has. [words] is the task named the

@@ -55,33 +55,81 @@ final RegExp _trailingListPattern = RegExp(
   caseSensitive: false,
 );
 
-final RegExp _completePattern = RegExp(
-  r'^\s*(?:please\s+|hey\s+|ok(?:ay)?[,!\s]+|aurora[,!\s]+)*'
-  r'(?:mark\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed|finished)|'
-  r'(?:complete|finish|tick\s+off|check\s+off|cross\s+off)\s+(.+)|'
-  r'done\s+with\s+(.+)|'
-  r"(?:i\s+|i've\s+|i have\s+)?finished\s+"
-  r'(?:(?:the|my|a|an)\s+)?(.+?))\s*[.!?]*$',
+/// A polite opening ("please", "ok") before a completion command.
+final RegExp _completeOpen = RegExp(
+  r'^(?:(?:please|hey|hi|hello|aurora|so|um|yeah|yes|yep|ok|okay|sure)'
+  r'\b[,\s!]+)*',
   caseSensitive: false,
 );
 
-/// "mark X done", "complete X", "done with X" -> [CompleteTask].
+/// A closing "for me", "please", "now" or "today" is not part of a name.
+final RegExp _completeClose = RegExp(
+  r'(?:[\s,]+(?:please|for\s+me|now|today))+[.!]*$',
+  caseSensitive: false,
+);
+
+final RegExp _markDone = RegExp(
+  r'^mark\s+(.+?)\s+(?:as\s+)?(?:done|complete|completed|finished)$',
+  caseSensitive: false,
+);
+
+final RegExp _doneVerb = RegExp(
+  r'^(?:complete|finish|tick\s+off|check\s+off|cross\s+off|tick)\s+(.+)$',
+  caseSensitive: false,
+);
+
+final RegExp _doneWith = RegExp(r'^done\s+with\s+(.+)$', caseSensitive: false);
+
+final RegExp _finished = RegExp(
+  r"^(?:i\s+|i've\s+|i have\s+)?finished\s+(?:(?:the|my|a|an)\s+)?(.+)$",
+  caseSensitive: false,
+);
+
+/// Words that name nothing themselves: "mark it done", "tick that".
+const Set<String> _refWords = <String>{'it', 'that', 'this', 'them', 'those'};
+
+/// "tick Stretch at 7", "mark water as done", "done with it" -> [CompleteTask].
+///
+/// "at 7" inside a name stays in the name: ticking a habit never makes a
+/// task. Words that name nothing ("it", "that") set `refersBack`, so the app
+/// uses the thing the recent messages last mentioned.
 LocalAgentResult? parseCompleteTask(String text) {
   final String trimmed = text.trim();
   if (trimmed.isEmpty || trimmed.endsWith('?')) {
     return null;
   }
-  final RegExpMatch? match = _completePattern.firstMatch(trimmed);
+  final bool acknowledged = RegExp(
+    r'^(?:yeah|yes|yep|ok|okay|sure)\b',
+    caseSensitive: false,
+  ).hasMatch(trimmed);
+  final String opened = trimmed.replaceFirst(_completeOpen, '');
+  final String body = opened
+      .replaceFirst(RegExp(r'[.!]+$'), '')
+      .replaceFirst(_completeClose, '')
+      .trim();
+  if (body.isEmpty) {
+    return null;
+  }
+  if (body.toLowerCase() == 'done') {
+    return acknowledged
+        ? const CompleteTask(words: '', refersBack: true)
+        : null;
+  }
+  final RegExpMatch? match =
+      _doneWith.firstMatch(body) ??
+      _markDone.firstMatch(body) ??
+      _doneVerb.firstMatch(body) ??
+      _finished.firstMatch(body);
   if (match == null) {
     return null;
   }
-  final String words = collapseWhitespace(
-    (match.group(1) ?? match.group(2) ?? match.group(3) ?? match.group(4) ?? '')
-        .trim(),
-  );
+  final String words = collapseWhitespace(match.group(1)!.trim());
   final String clean = trimTrailingSentencePunctuation(words);
   if (clean.isEmpty) {
     return null;
+  }
+  if (_refWords.contains(clean.toLowerCase())) {
+    return const CompleteTask(words: '', refersBack: true);
   }
   return CompleteTask(words: clean);
 }

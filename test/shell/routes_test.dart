@@ -185,6 +185,49 @@ void main() {
     }
   });
 
+  testWidgets('Settings and both Analytics routes clear a 40 px status bar', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    tester.view.padding = const FakeViewPadding(top: 40);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+
+    await tester.tap(find.bySemanticsLabel('Settings').first);
+    await settle(tester);
+    expect(
+      tester.getRect(find.bySemanticsLabel('Back').first).top,
+      greaterThanOrEqualTo(40),
+    );
+
+    // Analytics opened inside Settings.
+    await tester.ensureVisible(find.text('Analytics'));
+    await tester.tap(find.text('Analytics'));
+    await settle(tester);
+    expect(find.byType(AnalyticsPane), findsOneWidget);
+    expect(
+      tester.getRect(find.bySemanticsLabel('Back').first).top,
+      greaterThanOrEqualTo(40),
+    );
+
+    // Analytics on its own route, from Insights.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.tap(find.text('Insights').first);
+    await settle(tester);
+    tester.widget<InsightsPage>(find.byType(InsightsPage)).onOpenAnalytics!();
+    await settle(tester);
+    expect(find.byType(AnalyticsPane), findsOneWidget);
+    expect(
+      tester.getRect(find.bySemanticsLabel('Back').first).top,
+      greaterThanOrEqualTo(40),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Insights opens Analytics and Analytics goes back', (
     WidgetTester tester,
   ) async {

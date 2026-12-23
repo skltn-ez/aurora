@@ -8,6 +8,9 @@ import 'package:aurora/ui/settings/keys_pane.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:aurora/ui/settings/settings_values.dart';
 import 'package:aurora/ui/shared/shared.dart';
+
+import 'dart:ui' show Tristate;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -223,6 +226,21 @@ Future<void> _tapRemove(WidgetTester tester) async {
   }
 }
 
+/// Taps the pane's "AI agent" or "Voice" row and waits for its picker.
+Future<void> _openPicker(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label).first);
+  await tester.pumpAndSettle();
+}
+
+/// Taps a picker row and lets it close, then the sheet it opens.
+Future<void> _tapChoice(WidgetTester tester, String name) async {
+  await tester.ensureVisible(find.text(name).first);
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(name).first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   group('own services pane', () {
     testWidgets('rule 1/2/6: options, wrap, choose ready service, missing id', (
@@ -236,16 +254,20 @@ void main() {
       ]);
       await _pump(tester, env, port);
       // Rule 6: missing id shows as Built in.
-      expect(find.text('Built in'), findsWidgets);
-      // Rule 1: built-ins, saved service name, + OpenAI-compatible.
+      expect(find.text('Built in, no key needed'), findsOneWidget);
+      // Rule 1: the picker holds the built-ins, saved service and add row.
+      await _openPicker(tester, 'AI agent');
+      expect(find.text('AI agent'), findsWidgets);
       expect(find.text('Claude'), findsOneWidget);
       expect(find.text('MyBox'), findsWidgets);
-      expect(find.text('+ OpenAI-compatible'), findsWidgets);
-      // Rule 2: choosing ready saved service stores id.
+      expect(find.text('+ Add another service'), findsOneWidget);
+      expect(find.text('Any OpenAI-compatible service'), findsOneWidget);
+      // Rule 2: choosing ready saved service stores id and closes the sheet.
       await tester.tap(find.text('MyBox').first);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pumpAndSettle();
       expect(await env.settings.getString(kPreferredAgentSetting), 's1');
+      expect(find.text('AI agent'), findsOneWidget);
+      expect(find.text('MyBox, gpt-4o'), findsOneWidget);
       // Rule 6: no crash, toast has no secret.
       expect(find.textContaining('secret.example.com'), findsNothing);
       expect(find.textContaining('9999'), findsNothing);
@@ -262,22 +284,15 @@ void main() {
           _svc(id: 's2', name: 'NoModel', ai: null, see: null),
         ]);
         await _pump(tester, env, port);
-        await tester.tap(find.text('NoModel').first);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
+        await _openPicker(tester, 'AI agent');
+        await _tapChoice(tester, 'NoModel');
         expect(find.text('NoModel for your agent'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel('Close').last);
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         expect(await env.settings.getString(kPreferredAgentSetting), isNull);
-        await tester.scrollUntilVisible(
-          find.text('+ OpenAI-compatible').first,
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.text('+ OpenAI-compatible').first);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 50));
+        await _openPicker(tester, 'AI agent');
+        await _tapChoice(tester, '+ Add another service');
         expect(find.text('Add a service'), findsOneWidget);
         await tester.tap(find.bySemanticsLabel('Close').last);
         await tester.pump();
@@ -300,16 +315,22 @@ void main() {
         _svc(id: 's1', name: 'MyBox', ai: 'gpt-4o', see: null),
       ]);
       await _pump(tester, env, port, ks: ks);
-      // Rule 3: own row shows texts.
-      expect(find.text('MyBox'), findsWidgets);
-      expect(find.text('gpt-4o, photos: Claude'), findsOneWidget);
-      expect(find.text('Change'), findsWidgets);
+      // Rule 3: the pane line names the service and its model.
+      expect(find.text('MyBox, gpt-4o'), findsOneWidget);
       // Rule 4: fallback switch shows with design text.
       expect(find.text('If a key stops working'), findsOneWidget);
       expect(
         find.text('Use another saved key or built in, and tell me'),
         findsOneWidget,
       );
+      // The saved Claude key is still offered as the photo reader in the
+      // own service's change sheet.
+      await _openPicker(tester, 'AI agent');
+      await tester.tap(find.bySemanticsLabel('Change MyBox'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Claude'), findsWidgets);
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tester.pumpAndSettle();
       await _toastGone(tester);
       expect(tester.takeException(), isNull);
     });
@@ -326,8 +347,11 @@ void main() {
         _svc(id: 's2', name: 'BoxV', ai: null, hear: 'hear-m', say: 'phone'),
       ]);
       await _pump(tester, env, port);
-      expect(find.text('m1, also for photos'), findsOneWidget);
-      expect(find.text("Hears: hear-m, speaks: phone's own"), findsOneWidget);
+      expect(find.text('BoxA, m1'), findsOneWidget);
+      expect(
+        find.text("BoxV, Hears: hear-m, speaks: phone's own"),
+        findsOneWidget,
+      );
       await _toastGone(tester);
       expect(tester.takeException(), isNull);
     });
@@ -350,7 +374,8 @@ void main() {
           ),
         ]);
         await _pump(tester, env, port);
-        await tester.tap(find.text('Change').first);
+        await _openPicker(tester, 'AI agent');
+        await tester.tap(find.bySemanticsLabel('Change MyBox'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         expect(find.text('Remove this service'), findsOneWidget);
@@ -382,7 +407,8 @@ void main() {
           _svc(id: 's1', name: 'MyBox', ai: 'gpt-4o', see: 'gpt-4o'),
         ]);
         await _pump(tester, env, port);
-        await tester.tap(find.text('Change').first);
+        await _openPicker(tester, 'AI agent');
+        await tester.tap(find.bySemanticsLabel('Change MyBox'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         await _tapRemove(tester);
@@ -401,7 +427,8 @@ void main() {
           _svc(id: 's1', name: 'MyBox', ai: 'gpt-4o', see: 'gpt-4o'),
         ])..removeFails = true;
         await _pump(tester, env2, port2);
-        await tester.tap(find.text('Change').first);
+        await _openPicker(tester, 'AI agent');
+        await tester.tap(find.bySemanticsLabel('Change MyBox'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
         await _tapRemove(tester);
@@ -435,15 +462,102 @@ void main() {
         size: const Size(360, 800),
         textScale: 2.0,
       );
-      expect(find.text('MyBox'), findsWidgets);
-      expect(find.text('gpt-4o, photos: OpenAI'), findsOneWidget);
+      expect(find.text('MyBox, gpt-4o'), findsOneWidget);
       expect(
         find.text('Use another saved key or built in, and tell me'),
         findsOneWidget,
       );
-      expect(find.text('+ OpenAI-compatible'), findsWidgets);
+      await _openPicker(tester, 'AI agent');
+      expect(find.text('+ Add another service'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _toastGone(tester);
+    });
+
+    testWidgets('picker: both sheets, tick, ready choice and Change', (
+      WidgetTester tester,
+    ) async {
+      final Env env = Env();
+      addTearDown(env.close);
+      await env.settings.setString(kPreferredAgentSetting, 'claude');
+      await env.settings.setString(kVoiceProviderSetting, 'deepgram');
+      final _Keys ks = _Keys()
+        ..keys['claude'] = 'ab12'
+        ..keys['openai'] = 'ef56'
+        ..keys['deepgram'] = 'cd34';
+      await _pump(tester, env, _Port(), ks: ks);
+      expect(find.text('Claude, key ends in ab12'), findsOneWidget);
+      expect(find.text('Deepgram, key ends in cd34'), findsOneWidget);
+
+      final SemanticsHandle handle = tester.ensureSemantics();
+      await _openPicker(tester, 'AI agent');
+      expect(
+        find.text('Understands you and reads food photos'),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Claude, key ends in ab12'))
+            .flagsCollection
+            .isSelected,
+        Tristate.isTrue,
+      );
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('OpenAI, key ends in ef56'))
+            .flagsCollection
+            .isSelected,
+        Tristate.isFalse,
+      );
+      // Change is its own button, and opens the existing key sheet.
+      await tester.tap(find.bySemanticsLabel('Change Claude'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change Claude key'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tester.pumpAndSettle();
+
+      // A saved key is chosen at once and the picker closes.
+      await _openPicker(tester, 'Voice');
+      expect(find.text('Hears you and reads answers aloud'), findsOneWidget);
+      expect(
+        tester
+            .getSemantics(find.bySemanticsLabel('Deepgram, key ends in cd34'))
+            .flagsCollection
+            .isSelected,
+        Tristate.isTrue,
+      );
+      await tester.tap(find.text('OpenAI'));
+      await tester.pumpAndSettle();
+      expect(await env.settings.getString(kVoiceProviderSetting), 'openai');
+      expect(find.text('OpenAI, key ends in ef56'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      handle.dispose();
+      await _toastGone(tester);
+    });
+
+    testWidgets('picker: a service without a key opens its sheet after', (
+      WidgetTester tester,
+    ) async {
+      final Env env = Env();
+      addTearDown(env.close);
+      await _pump(tester, env, _Port());
+      expect(find.text('Built in, no key needed'), findsOneWidget);
+      await _openPicker(tester, 'AI agent');
+      await _tapChoice(tester, 'Gemini');
+      expect(find.text('Add Gemini key'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tester.pumpAndSettle();
+      expect(await env.settings.getString(kPreferredAgentSetting), isNull);
+      expect(find.text('Built in, no key needed'), findsOneWidget);
+
+      // Add another service opens the existing own-service sheet.
+      await _openPicker(tester, 'Voice');
+      await _tapChoice(tester, '+ Add another service');
+      expect(find.text('Add a service'), findsOneWidget);
+      await tester.tap(find.bySemanticsLabel('Close').last);
+      await tester.pumpAndSettle();
+      expect(await env.settings.getString(kVoiceProviderSetting), isNull);
+      await _toastGone(tester);
+      expect(tester.takeException(), isNull);
     });
   });
 }

@@ -110,12 +110,12 @@ class LocalAgent {
 
     final LocalAgentResult? result =
         parseMemory(trimmed) ??
+        parseCompleteTask(trimmed) ??
         (_isMoneyRecord(trimmed)
             ? null
             : parseHabitLog(trimmed, now, context)) ??
         _parseMealOrNull(trimmed, now, context) ??
         parseMoney(trimmed, now, context) ??
-        parseCompleteTask(trimmed) ??
         parseHabitCreate(trimmed, now, context) ??
         parseExistingTask(trimmed, now) ??
         parsePlanRequest(trimmed) ??
@@ -125,16 +125,28 @@ class LocalAgent {
   }
 
   static final RegExp _politePattern = RegExp(
-    r"^(?:(?:please\s+)?(?:can|could|will|would)\s+you(?:\s+please)?\s+|please\s+)",
+    r"^(?:(?:please\s+)?(?:can|could|will|would)\s+(?:you|u)(?:\s+please)?\s+|please\s+)",
+    caseSensitive: false,
+  );
+
+  /// "yeah", "ok" and "sure" before a command belong to the opening, not the
+  /// task ("yeah remind me to call sam at 5 pm" is the reminder "call sam").
+  static final RegExp _acknowledgement = RegExp(
+    r'^(?:yeah|yes|yep|ok|okay|sure)\b[,\s]+(?='
+    r'(?:please\s+)?(?:can|could|will|would)\s+(?:you|u)\b|please\s+|'
+    r'(?:remind|remember|add|set|new|log|tick|check|mark|complete|finish|'
+    r'delete|remove|cancel|undo)\b)',
     caseSensitive: false,
   );
 
   /// Drops a polite request opening and a trailing "?" from a request, so a
   /// request is judged as the command it asks for.
   static String _stripPolite(String text) {
-    final String stripped = text.replaceFirst(_politePattern, '').trim();
-    if (stripped == text.trim()) {
-      return text;
+    final String trimmed = text.trim();
+    final String opened = trimmed.replaceFirst(_acknowledgement, '').trim();
+    final String stripped = opened.replaceFirst(_politePattern, '').trim();
+    if (stripped == trimmed) {
+      return trimmed;
     }
     return stripped.replaceAll(RegExp(r'\?+$'), '').trim();
   }
