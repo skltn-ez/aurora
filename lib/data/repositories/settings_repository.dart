@@ -44,6 +44,12 @@ const Map<String, String> settingLabels = {
   SettingKeys.timeZone: 'Time zone',
 };
 
+/// Settings whose stored value is not for people to read. History says only
+/// that they changed.
+const Map<String, String> _plainSummaries = {
+  SettingKeys.knownFoodProducts: 'Changed the foods you typed in',
+};
+
 class SettingsRepository {
   SettingsRepository(this.db, this.ctx);
 
@@ -136,6 +142,8 @@ class SettingsRepository {
       _set(key, 'bool', value.toString(), who);
 
   String _summary(String key, String type, String value) {
+    final String? plain = _plainSummaries[key];
+    if (plain != null) return plain;
     final label = settingLabels[key] ?? key;
     if (type == 'bool') {
       return '$label turned ${value == 'true' ? 'on' : 'off'}';

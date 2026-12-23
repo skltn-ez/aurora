@@ -198,12 +198,16 @@ class FoodMealsCard extends StatelessWidget {
     required this.onOpenMeal,
     required this.onOpenPhoto,
     required this.onOpenTalk,
+    this.onScanBarcode,
   });
 
   final List<MealBundle> meals;
   final ValueChanged<String> onOpenMeal;
   final VoidCallback? onOpenPhoto;
   final VoidCallback? onOpenTalk;
+
+  /// Always offered, even when meals are already logged.
+  final VoidCallback? onScanBarcode;
 
   @override
   Widget build(BuildContext context) {
@@ -212,6 +216,7 @@ class FoodMealsCard extends StatelessWidget {
     final bool noLunch = !meals.any(
       (MealBundle bundle) => bundle.meal.mealType == 'Lunch',
     );
+    final bool showPhoto = noLunch && onOpenPhoto != null;
 
     return AuroraCard(
       radius: theme.radii.r28,
@@ -230,15 +235,36 @@ class FoodMealsCard extends StatelessWidget {
             ),
           for (final MealBundle bundle in meals)
             _MealRow(bundle: bundle, onTap: () => onOpenMeal(bundle.meal.id)),
-          if (noLunch && onOpenPhoto != null)
+          if (showPhoto || onScanBarcode != null)
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 6),
-              child: AuroraPillButton(
-                label: 'Photograph lunch',
-                minHeight: 54,
-                expanded: true,
-                icon: Icon(Icons.photo_camera_outlined, size: 22),
-                onPressed: onOpenPhoto,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (showPhoto)
+                    Expanded(
+                      child: AuroraPillButton(
+                        label: 'Photograph lunch',
+                        minHeight: 54,
+                        expanded: true,
+                        icon: Icon(Icons.photo_camera_outlined, size: 22),
+                        onPressed: onOpenPhoto,
+                      ),
+                    ),
+                  if (showPhoto && onScanBarcode != null)
+                    const SizedBox(width: 8),
+                  if (onScanBarcode != null)
+                    Expanded(
+                      child: AuroraPillButton(
+                        label: 'Scan barcode',
+                        kind: AuroraPillButtonKind.soft,
+                        minHeight: 54,
+                        expanded: true,
+                        icon: Icon(Icons.qr_code_scanner, size: 22),
+                        onPressed: onScanBarcode,
+                      ),
+                    ),
+                ],
               ),
             ),
           if (meals.isEmpty && onOpenTalk != null)

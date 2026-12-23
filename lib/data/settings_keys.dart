@@ -58,6 +58,9 @@ abstract final class SettingKeys {
 
   /// The device's IANA zone, kept so wall times resolve after travel.
   static const timeZone = 'timeZone';
+
+  /// Packaged foods the user typed in, as JSON (see `KnownFoodProducts`).
+  static const knownFoodProducts = 'knownFoodProducts';
 }
 
 /// Settings that describe this phone and not the user, so a copy put back

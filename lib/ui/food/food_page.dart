@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_providers.dart';
@@ -17,13 +18,21 @@ import 'meal_sheet.dart';
 
 /// Food tab. Leaves room at the bottom for the dock, which the shell draws.
 class FoodPage extends ConsumerWidget {
-  const FoodPage({super.key, this.onOpenPhoto, this.onOpenTalk});
+  const FoodPage({
+    super.key,
+    this.onOpenPhoto,
+    this.onOpenTalk,
+    this.onScanBarcode,
+  });
 
   /// Opens the photo flow for logging a meal.
   final VoidCallback? onOpenPhoto;
 
   /// Opens the talk flow, offered when nothing is logged yet.
   final VoidCallback? onOpenTalk;
+
+  /// Opens the barcode scanner. Falls back to the app's route.
+  final VoidCallback? onScanBarcode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -82,6 +91,7 @@ class FoodPage extends ConsumerWidget {
           onOpenMeal: (String mealId) => showMealSheet(context, mealId),
           onOpenPhoto: onOpenPhoto,
           onOpenTalk: onOpenTalk,
+          onScanBarcode: onScanBarcode ?? () => context.push('/barcode'),
         ),
       );
       if (tipsOn && openTips.isNotEmpty) {

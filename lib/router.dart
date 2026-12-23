@@ -16,6 +16,10 @@ GoRouter buildAuroraRouter() => GoRouter(
           TalkRoute(listen: state.uri.queryParameters['listen'] == '1'),
     ),
     GoRoute(path: '/photo', builder: (context, state) => const PhotoRoute()),
+    GoRoute(
+      path: '/barcode',
+      builder: (context, state) => const BarcodeRoute(),
+    ),
     GoRoute(path: '/agenda', builder: (context, state) => const AgendaRoute()),
     GoRoute(path: '/habits', builder: (context, state) => const HabitsRoute()),
     GoRoute(

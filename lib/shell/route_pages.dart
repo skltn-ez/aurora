@@ -4,6 +4,7 @@ library;
 
 import 'package:aurora/shell/shell_actions.dart';
 import 'package:aurora/shell/shell_tab.dart';
+import 'package:aurora/ui/food/barcode/barcode_scan_page.dart';
 import 'package:aurora/ui/insights/analytics_pane.dart';
 import 'package:aurora/ui/habits/habits_page.dart';
 import 'package:aurora/ui/photo/photo_page.dart';
@@ -54,6 +55,17 @@ class PhotoRoute extends ConsumerWidget {
         },
       ),
     );
+  }
+}
+
+/// Barcode scan for packaged food.
+class BarcodeRoute extends ConsumerWidget {
+  const BarcodeRoute({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ShellActions a = ShellActions(context, ref);
+    return Scaffold(body: BarcodeScanPage(onClose: a.back));
   }
 }
 
