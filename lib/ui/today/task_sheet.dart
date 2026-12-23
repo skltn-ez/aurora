@@ -27,6 +27,7 @@ Future<void> showTaskSheet(
   return showAuroraBottomSheet<void>(
     context: context,
     semanticLabel: taskId == null ? 'New task' : 'Edit task',
+    bodyScrolls: false,
     builder: (BuildContext sheetContext) =>
         _TaskSheet(pageContext: context, taskId: taskId, day: day),
   );
@@ -322,144 +323,143 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
     return SheetPopGuard(
       controller: _close,
       onClose: _save,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: AuroraTextField(
-                  controller: _title,
-                  hintText: 'Task name',
-                  semanticLabel: 'Task name',
-                  autofocus: _isNew,
-                  filled: false,
-                  borderRadius: 8,
-                  minHeight: 44,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4,
-                    vertical: 4,
-                  ),
-                  style: theme.text.input24Semi.copyWith(color: c.ink),
-                ),
+      child: AuroraSheetBody(
+        header: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: AuroraTextField(
+                controller: _title,
+                hintText: 'Task name',
+                semanticLabel: 'Task name',
+                autofocus: _isNew,
+                filled: false,
+                borderRadius: 8,
+                minHeight: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                style: theme.text.input24Semi.copyWith(color: c.ink),
               ),
-              SheetCloseButton(onPressed: _close.close),
-            ],
-          ),
-          const SheetLabel('Day'),
-          SheetChipRow(
-            children: <Widget>[
-              for (final String day in dayChoices(_day, today: today))
-                SheetChip(
-                  label: dayChoiceLabel(day, today: today),
-                  selected: day == _day,
-                  semanticLabel: 'Day ${dayChoiceLabel(day, today: today)}',
-                  onTap: () => setState(() {
-                    _day = day;
-                    _dayDirty = true;
-                  }),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
+            ),
+            SheetCloseButton(onPressed: _close.close),
+          ],
+        ),
+        footer: AuroraPillButton(
+          label: _isNew
+              ? 'Add task'
+              : _done
+              ? 'Mark as not done'
+              : 'Mark as done',
+          expanded: true,
+          minHeight: 56,
+          onPressed: _toggleDone,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            const SheetLabel('Day'),
+            SheetChipRow(
               children: <Widget>[
-                Text(
-                  'Time',
-                  style: theme.text.body16.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: c.ink,
-                  ),
-                ),
-                if (_time == null)
+                for (final String day in dayChoices(_day, today: today))
                   SheetChip(
-                    label: 'Add a time',
-                    selected: false,
-                    semanticLabel: 'Add a time',
-                    onTap: () => setState(() => _time = _defaultTime(settings)),
-                  )
-                else
-                  AuroraStepper(
-                    value: clockText(_time!),
-                    semanticLabel: 'Time',
-                    decreaseLabel: 'Less, time',
-                    increaseLabel: 'More, time',
-                    onDecrease: () => setState(
-                      () => _time = ((_time! - 15) % 1440 + 1440) % 1440,
-                    ),
-                    onIncrease: () =>
-                        setState(() => _time = (_time! + 15) % 1440),
+                    label: dayChoiceLabel(day, today: today),
+                    selected: day == _day,
+                    semanticLabel: 'Day ${dayChoiceLabel(day, today: today)}',
+                    onTap: () => setState(() {
+                      _day = day;
+                      _dayDirty = true;
+                    }),
                   ),
               ],
             ),
-          ),
-          if (_time != null) ...<Widget>[
-            const SizedBox(height: 16),
-            const SheetLabel('Remind me this early'),
-            ReminderLeadPicker(
-              value: _lead,
-              startMinutes: _time,
-              onChanged: (int m) => setState(() => _lead = m),
-            ),
-          ],
-          const SizedBox(height: 16),
-          const SheetLabel('Group'),
-          GroupChips(
-            groups: groups,
-            selectedGroupId: _groupId,
-            onSelected: _setGroup,
-            onAdd: _addGroup,
-          ),
-          const SizedBox(height: 16),
-          const SheetLabel('Repeat'),
-          SheetChipRow(
-            children: <Widget>[
-              for (final (String value, String label) in _repeats)
-                SheetChip(
-                  label: label,
-                  selected: value == _repeat,
-                  semanticLabel: 'Repeat $label',
-                  onTap: () => setState(() => _repeat = value),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          AuroraPillButton(
-            label: _isNew
-                ? 'Add task'
-                : _done
-                ? 'Mark as not done'
-                : 'Mark as done',
-            expanded: true,
-            minHeight: 56,
-            onPressed: _toggleDone,
-          ),
-          if (!_isNew)
+            const SizedBox(height: 8),
             SizedBox(
-              height: 48,
               width: double.infinity,
-              child: AuroraPressable(
-                onTap: _delete,
-                semanticLabel: 'Delete task',
-                child: Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: Text(
-                    'Delete',
-                    style: theme.text.button15.copyWith(color: c.red),
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: <Widget>[
+                  Text(
+                    'Time',
+                    style: theme.text.body16.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: c.ink,
+                    ),
+                  ),
+                  if (_time == null)
+                    SheetChip(
+                      label: 'Add a time',
+                      selected: false,
+                      semanticLabel: 'Add a time',
+                      onTap: () =>
+                          setState(() => _time = _defaultTime(settings)),
+                    )
+                  else
+                    AuroraStepper(
+                      value: clockText(_time!),
+                      semanticLabel: 'Time',
+                      decreaseLabel: 'Less, time',
+                      increaseLabel: 'More, time',
+                      onDecrease: () => setState(
+                        () => _time = ((_time! - 15) % 1440 + 1440) % 1440,
+                      ),
+                      onIncrease: () =>
+                          setState(() => _time = (_time! + 15) % 1440),
+                    ),
+                ],
+              ),
+            ),
+            if (_time != null) ...<Widget>[
+              const SizedBox(height: 16),
+              const SheetLabel('Remind me this early'),
+              ReminderLeadPicker(
+                value: _lead,
+                startMinutes: _time,
+                onChanged: (int m) => setState(() => _lead = m),
+              ),
+            ],
+            const SizedBox(height: 16),
+            const SheetLabel('Group'),
+            GroupChips(
+              groups: groups,
+              selectedGroupId: _groupId,
+              onSelected: _setGroup,
+              onAdd: _addGroup,
+            ),
+            const SizedBox(height: 16),
+            const SheetLabel('Repeat'),
+            SheetChipRow(
+              children: <Widget>[
+                for (final (String value, String label) in _repeats)
+                  SheetChip(
+                    label: label,
+                    selected: value == _repeat,
+                    semanticLabel: 'Repeat $label',
+                    onTap: () => setState(() => _repeat = value),
+                  ),
+              ],
+            ),
+            if (!_isNew)
+              SizedBox(
+                height: 48,
+                width: double.infinity,
+                child: AuroraPressable(
+                  onTap: _delete,
+                  semanticLabel: 'Delete task',
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: Text(
+                      'Delete',
+                      style: theme.text.button15.copyWith(color: c.red),
+                    ),
                   ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

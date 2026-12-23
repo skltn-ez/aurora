@@ -27,6 +27,7 @@ Future<void> showAddMoneySheet(
   return showAuroraBottomSheet<void>(
     context: context,
     semanticLabel: existing == null ? 'Add money' : 'Edit transaction',
+    bodyScrolls: false,
     builder: (BuildContext sheetContext) => _AddMoneySheet(existing: existing),
   );
 }
@@ -301,92 +302,102 @@ class _AddMoneySheetState extends ConsumerState<_AddMoneySheet> {
         ? 'Add income'
         : 'Add expense';
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        MoneySheetHeader(
-          title: head,
-          onClose: () => Navigator.of(context).pop(),
-        ),
-        const SizedBox(height: 16),
-        AuroraSegmentedOptions<String>(
-          options: const <AuroraSegmentedOption<String>>[
-            AuroraSegmentedOption<String>(value: 'expense', label: 'Expense'),
-            AuroraSegmentedOption<String>(value: 'income', label: 'Income'),
-          ],
-          selected: _kind,
-          onSelected: (String kind) {
-            if (kind == _kind) return;
-            setState(() => _kind = kind);
-          },
-        ),
-        const SizedBox(height: 16),
-        AuroraTextField(
-          controller: _amount,
-          hintText: '0',
-          semanticLabel: 'Amount',
-          keyboardType: TextInputType.numberWithOptions(decimal: true),
-          onChanged: _onAmount,
-          style: theme.text.amount34,
-          prefix: Text(
-            currency,
-            style: theme.text.amount34.copyWith(color: c.mute),
+    final Widget saveButton = AuroraPillButton(
+      label: cta,
+      expanded: true,
+      minHeight: 56,
+      onPressed: _busy ? null : _save,
+    );
+    // Editing puts a Delete link under Save: two buttons at the end, so they
+    // both scroll with the fields and keep their order.
+    final bool withDelete = widget.existing != null;
+
+    return AuroraSheetBody(
+      header: MoneySheetHeader(
+        title: head,
+        onClose: () => Navigator.of(context).pop(),
+      ),
+      footer: withDelete ? null : saveButton,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          AuroraSegmentedOptions<String>(
+            options: const <AuroraSegmentedOption<String>>[
+              AuroraSegmentedOption<String>(value: 'expense', label: 'Expense'),
+              AuroraSegmentedOption<String>(value: 'income', label: 'Income'),
+            ],
+            selected: _kind,
+            onSelected: (String kind) {
+              if (kind == _kind) return;
+              setState(() => _kind = kind);
+            },
           ),
-          borderRadius: 22,
-          minHeight: 72,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-          errorText: _error,
-        ),
-        const SizedBox(height: 16),
-        AuroraTextField(
-          controller: _what,
-          hintText: _kind == 'income' ? 'Where from?' : 'What for?',
-          semanticLabel: 'What it was for',
-          onChanged: _onWhat,
-          style: theme.text.input17,
-          borderRadius: 20,
-          minHeight: 54,
-          suffix: keepName == null
-              ? null
-              : AuroraIconButton(
-                  icon: Icon(Icons.add, size: 16, color: c.onpill),
-                  semanticLabel: 'Save $keepName as a category',
-                  onPressed: _busy ? null : () => _keep(cats, keepName),
-                  backgroundColor: c.pill,
-                  foregroundColor: c.onpill,
-                  iconSize: 16,
-                  visualSize: 44,
+          const SizedBox(height: 16),
+          AuroraTextField(
+            controller: _amount,
+            hintText: '0',
+            semanticLabel: 'Amount',
+            keyboardType: TextInputType.numberWithOptions(decimal: true),
+            onChanged: _onAmount,
+            style: theme.text.amount34,
+            prefix: Text(
+              currency,
+              style: theme.text.amount34.copyWith(color: c.mute),
+            ),
+            borderRadius: 22,
+            minHeight: 72,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+            errorText: _error,
+          ),
+          const SizedBox(height: 16),
+          AuroraTextField(
+            controller: _what,
+            hintText: _kind == 'income' ? 'Where from?' : 'What for?',
+            semanticLabel: 'What it was for',
+            onChanged: _onWhat,
+            style: theme.text.input17,
+            borderRadius: 20,
+            minHeight: 54,
+            suffix: keepName == null
+                ? null
+                : AuroraIconButton(
+                    icon: Icon(Icons.add, size: 16, color: c.onpill),
+                    semanticLabel: 'Save $keepName as a category',
+                    onPressed: _busy ? null : () => _keep(cats, keepName),
+                    backgroundColor: c.pill,
+                    foregroundColor: c.onpill,
+                    iconSize: 16,
+                    visualSize: 44,
+                  ),
+          ),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: <Widget>[
+              for (final Category cat in kindCats)
+                MoneyCategoryChip(
+                  label: cat.name,
+                  on: cat.id == catId,
+                  onTap: _busy
+                      ? null
+                      : () => setState(() => _picked[_kind] = cat.id),
                 ),
-        ),
-        const SizedBox(height: 16),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            for (final Category cat in kindCats)
-              MoneyCategoryChip(
-                label: cat.name,
-                on: cat.id == catId,
-                onTap: _busy
-                    ? null
-                    : () => setState(() => _picked[_kind] = cat.id),
-              ),
-            MoneyAddCategoryChip(onTap: _busy ? null : _addCategory),
+              MoneyAddCategoryChip(onTap: _busy ? null : _addCategory),
+            ],
+          ),
+          if (withDelete) ...<Widget>[
+            const SizedBox(height: 16),
+            saveButton,
+            const SizedBox(height: 8),
+            MoneySheetDeleteLink(
+              label: 'Delete',
+              onTap: _busy ? null : _delete,
+            ),
           ],
-        ),
-        const SizedBox(height: 16),
-        AuroraPillButton(
-          label: cta,
-          expanded: true,
-          minHeight: 56,
-          onPressed: _busy ? null : _save,
-        ),
-        if (widget.existing != null) ...<Widget>[
-          const SizedBox(height: 8),
-          MoneySheetDeleteLink(label: 'Delete', onTap: _busy ? null : _delete),
         ],
-      ],
+      ),
     );
   }
 }

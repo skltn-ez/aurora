@@ -31,6 +31,8 @@ Future<Category?> showCategorySheet(
   return showAuroraBottomSheet<Category?>(
     context: context,
     semanticLabel: categoryId == null ? 'New category' : 'Edit category',
+    // The title and its close button stay put; only the fields scroll.
+    bodyScrolls: false,
     builder: (BuildContext sheetContext) =>
         _CategorySheet(categoryId: categoryId, kind: kind),
   );
@@ -218,122 +220,133 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     final bool isExpense = kind == 'expense';
     final int limitShown = _limitMinor ?? 0;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Row(
-          children: <Widget>[
-            Expanded(
-              child: Text(
-                widget.categoryId == null ? 'New category' : 'Edit category',
-                style: theme.text.title24.copyWith(color: c.ink),
-              ),
-            ),
-            AuroraIconButton(
-              icon: Icon(Icons.close, size: 18, color: c.ink),
-              semanticLabel: 'Close',
-              onPressed: () => Navigator.of(context).pop(),
-              backgroundColor: c.soft,
-              foregroundColor: c.ink,
-              iconSize: 18,
-              visualSize: 44,
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        if (loading)
-          const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (gone)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Text(
-              'This category is gone.',
-              style: theme.text.body16.copyWith(color: c.mute),
-            ),
-          )
-        else ...<Widget>[
-          AuroraTextField(
-            controller: _name,
-            hintText: isExpense
-                ? 'Pets, health, gifts…'
-                : 'Rent, tutoring, refunds…',
-            semanticLabel: 'Category name',
-            onChanged: (_) {
-              // The save button's label follows the typed name.
-              setState(() => _error = null);
-            },
-            style: theme.text.input17,
-            borderRadius: 20,
-            minHeight: 54,
-            errorText: _error,
-          ),
-          if (isExpense) ...<Widget>[
-            const SizedBox(height: 16),
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    'Monthly limit',
-                    style: theme.text.body16.copyWith(
-                      color: c.ink,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                Flexible(
-                  child: AuroraStepper(
-                    value: formatWhole(limitShown, currency: currency),
-                    semanticLabel: 'monthly limit',
-                    valueMinWidth: 84,
-                    onDecrease: limitShown <= 0
-                        ? null
-                        : () => setState(
-                            () => _limitMinor = limitShown <= _limitFloorMinor
-                                ? _limitFloorMinor
-                                : limitShown - _limitStepMinor,
-                          ),
-                    onIncrease: () => setState(
-                      () => _limitMinor = limitShown + _limitStepMinor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-          AuroraPillButton(
+    // Delete sits under Save for a category the person made, so with it there
+    // are two buttons at the end and both scroll. Otherwise Save is the one
+    // main button and it stays in place.
+    final bool twoButtons =
+        !loading && !gone && existing != null && !existing.builtin;
+    final Widget? save = loading || gone
+        ? null
+        : AuroraPillButton(
             label: _cta(cats, kind),
             expanded: true,
             minHeight: 56,
             onPressed: _busy ? null : () => _save(cats, existing),
+          );
+
+    return AuroraSheetBody(
+      header: Row(
+        children: <Widget>[
+          Expanded(
+            child: Text(
+              widget.categoryId == null ? 'New category' : 'Edit category',
+              style: theme.text.title24.copyWith(color: c.ink),
+            ),
           ),
-          if (existing != null && !existing.builtin) ...<Widget>[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: AuroraPressable(
-                onTap: _busy ? null : () => _delete(existing, cats),
-                semanticLabel: 'Delete ${existing.name}',
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
+          AuroraIconButton(
+            icon: Icon(Icons.close, size: 18, color: c.ink),
+            semanticLabel: 'Close',
+            onPressed: () => Navigator.of(context).pop(),
+            backgroundColor: c.soft,
+            foregroundColor: c.ink,
+            iconSize: 18,
+            visualSize: 44,
+          ),
+        ],
+      ),
+      footer: twoButtons ? null : save,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (gone)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Text(
+                'This category is gone.',
+                style: theme.text.body16.copyWith(color: c.mute),
+              ),
+            )
+          else ...<Widget>[
+            AuroraTextField(
+              controller: _name,
+              hintText: isExpense
+                  ? 'Pets, health, gifts…'
+                  : 'Rent, tutoring, refunds…',
+              semanticLabel: 'Category name',
+              onChanged: (_) {
+                // The save button's label follows the typed name.
+                setState(() => _error = null);
+              },
+              style: theme.text.input17,
+              borderRadius: 20,
+              minHeight: 54,
+              errorText: _error,
+            ),
+            if (isExpense) ...<Widget>[
+              const SizedBox(height: 16),
+              Row(
+                children: <Widget>[
+                  Expanded(
                     child: Text(
-                      'Delete',
-                      style: theme.text.link.copyWith(color: c.red),
+                      'Monthly limit',
+                      style: theme.text.body16.copyWith(
+                        color: c.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: AuroraStepper(
+                      value: formatWhole(limitShown, currency: currency),
+                      semanticLabel: 'monthly limit',
+                      valueMinWidth: 84,
+                      onDecrease: limitShown <= 0
+                          ? null
+                          : () => setState(
+                              () => _limitMinor = limitShown <= _limitFloorMinor
+                                  ? _limitFloorMinor
+                                  : limitShown - _limitStepMinor,
+                            ),
+                      onIncrease: () => setState(
+                        () => _limitMinor = limitShown + _limitStepMinor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (twoButtons) ...<Widget>[
+              const SizedBox(height: 16),
+              save!,
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: AuroraPressable(
+                  onTap: _busy ? null : () => _delete(existing, cats),
+                  semanticLabel: 'Delete ${existing.name}',
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        'Delete',
+                        style: theme.text.link.copyWith(color: c.red),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ],
-      ],
+      ),
     );
   }
 }

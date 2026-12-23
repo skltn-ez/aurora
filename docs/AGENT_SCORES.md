@@ -70,6 +70,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 55 moving the habit cards freely | OpenCode, tokenharbour2 deepseek-v4.1-flash:free | screen | yes, unfinished | good gesture code; its free allowance ended before the tests | 20 min |
 | 23 Dec | 56 categories in Talk | OpenCode, Freepi deepseek-v4.1-flash | logic | yes, with fixes | stopped to ask seven times; lost the category with the default reminder time | 40 min |
 | 23 Dec | 57 habit form layout | OpenCode, Freepi deepseek-v4.1-flash | screen | yes, with fixes | good layout, wrong checks in its own tests | 6 min |
+| 23 Dec | 58a fixed header on the task and event sheets | OpenCode, Freepi deepseek-v4.1-flash (two at once) | screen | yes | nothing, all tests passed | 9 min |
+| 23 Dec | 58b fixed header on the money and meal sheets | OpenCode, Freepi deepseek-v4.1-flash (two at once) | screen | yes, with fixes | forgot to switch one sheet, its tests hung and needed fixing | 12 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

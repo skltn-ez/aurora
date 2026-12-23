@@ -20,6 +20,7 @@ Future<void> showEventSheet(BuildContext context, String eventId) {
   return showAuroraBottomSheet<void>(
     context: context,
     semanticLabel: 'Event',
+    bodyScrolls: false,
     builder: (BuildContext sheetContext) =>
         _EventSheet(pageContext: context, eventId: eventId),
   );
@@ -94,63 +95,69 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
     return SheetPopGuard(
       controller: _close,
       onClose: _save,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(
-                      event?.title ?? '',
-                      style: theme.text.title24.copyWith(color: c.ink),
-                    ),
-                    if (event != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          _when(event, today: today),
-                          style: theme.text.body15.copyWith(color: c.mute),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              SheetCloseButton(onPressed: _close.close),
-            ],
-          ),
-          if (event != null && event.startMinutes != null) ...<Widget>[
-            const SizedBox(height: 16),
-            const SheetLabel('Remind me this early'),
-            ReminderLeadPicker(
-              value: _lead ?? event.reminderLeadMinutes,
-              startMinutes: event.startMinutes,
-              onChanged: (int m) => setState(() => _lead = m),
-            ),
-          ],
-          if (canMove && homes.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 16),
-            const SheetLabel('Keep it in'),
-            SheetChipRow(
-              children: <Widget>[
-                for (final String home in homes)
-                  SheetChip(
-                    label: calendarNameOf(home, names),
-                    selected: home == (_home ?? event?.source),
-                    semanticLabel: 'Keep it in ${calendarNameOf(home, names)}',
-                    onTap: () => setState(() => _home = home),
+      child: AuroraSheetBody(
+        header: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    event?.title ?? '',
+                    style: theme.text.title24.copyWith(color: c.ink),
                   ),
-              ],
+                  if (event != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        _when(event, today: today),
+                        style: theme.text.body15.copyWith(color: c.mute),
+                      ),
+                    ),
+                ],
+              ),
             ),
+            SheetCloseButton(onPressed: _close.close),
           ],
-          if (event != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Text(
+        ),
+        footer: AuroraPillButton(
+          label: 'Done',
+          expanded: true,
+          minHeight: 56,
+          onPressed: _close.close,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            if (event != null && event.startMinutes != null) ...<Widget>[
+              const SheetLabel('Remind me this early'),
+              ReminderLeadPicker(
+                value: _lead ?? event.reminderLeadMinutes,
+                startMinutes: event.startMinutes,
+                onChanged: (int m) => setState(() => _lead = m),
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (canMove && homes.isNotEmpty) ...<Widget>[
+              const SheetLabel('Keep it in'),
+              SheetChipRow(
+                children: <Widget>[
+                  for (final String home in homes)
+                    SheetChip(
+                      label: calendarNameOf(home, names),
+                      selected: home == (_home ?? event?.source),
+                      semanticLabel:
+                          'Keep it in ${calendarNameOf(home, names)}',
+                      onTap: () => setState(() => _home = home),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (event != null)
+              Text(
                 _note(
                   event,
                   writesOn: writesOn,
@@ -161,15 +168,8 @@ class _EventSheetState extends ConsumerState<_EventSheet> {
                 ),
                 style: theme.text.body15.copyWith(color: c.mute),
               ),
-            ),
-          const SizedBox(height: 16),
-          AuroraPillButton(
-            label: 'Done',
-            expanded: true,
-            minHeight: 56,
-            onPressed: _close.close,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

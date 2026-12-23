@@ -21,6 +21,8 @@ Future<void> showMealSheet(BuildContext context, String mealId) {
   return showAuroraBottomSheet<void>(
     context: context,
     semanticLabel: 'Edit meal',
+    // The title and its close button stay put; only the items scroll.
+    bodyScrolls: false,
     builder: (BuildContext sheetContext) =>
         _MealSheet(mealId: mealId, sheetContext: sheetContext),
   );
@@ -76,145 +78,171 @@ class _MealSheet extends ConsumerWidget {
     return action != null;
   }
 
+  /// The title row with its close button. It stays in place while the items
+  /// below it scroll, so it is never cut in a straight line.
+  Widget _headerRow(BuildContext context, String title, String? macros) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: theme.text.title24.copyWith(color: c.ink)),
+              if (macros != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    macros,
+                    style: theme.text.body15.copyWith(color: c.mute),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        _CircleButton(
+          icon: Icons.close,
+          label: 'Close',
+          onTap: () => Navigator.of(sheetContext).maybePop(),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final AsyncValue<MealBundle?> async = ref.watch(mealBundleProvider(mealId));
 
+    // Loading, gone and error keep the title and its close button too, so the
+    // sheet can always be closed.
     return async.when(
-      loading: () => const Padding(
-        padding: EdgeInsets.all(40),
-        child: Center(child: CircularProgressIndicator()),
+      loading: () => AuroraSheetBody(
+        header: _headerRow(context, 'Meal', null),
+        child: const Padding(
+          padding: EdgeInsets.all(40),
+          child: Center(child: CircularProgressIndicator()),
+        ),
       ),
-      error: (Object e, StackTrace s) => Padding(
-        padding: const EdgeInsets.all(24),
-        child: Text(
-          "Couldn't load this meal.",
-          style: theme.text.body16.copyWith(color: c.mute),
+      error: (Object e, StackTrace s) => AuroraSheetBody(
+        header: _headerRow(context, 'Meal', null),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            "Couldn't load this meal.",
+            style: theme.text.body16.copyWith(color: c.mute),
+          ),
         ),
       ),
       data: (MealBundle? bundle) {
         if (bundle == null) {
-          return Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'This meal is gone.',
-              style: theme.text.body16.copyWith(color: c.mute),
+          return AuroraSheetBody(
+            header: _headerRow(context, 'Meal', null),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'This meal is gone.',
+                style: theme.text.body16.copyWith(color: c.mute),
+              ),
             ),
           );
         }
         final Meal meal = bundle.meal;
         final FoodTotals totals = mealTotals(bundle);
         final String title = _title(meal);
-        return Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        title,
-                        style: theme.text.title24.copyWith(color: c.ink),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          '${formatKcal(totals.kcal)} kcal, '
-                          '${formatKcal(totals.proteinG)} g protein, '
-                          '${formatKcal(totals.carbsG)} g carbs, '
-                          '${formatKcal(totals.fatG)} g fat',
-                          style: theme.text.body15.copyWith(color: c.mute),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                _CircleButton(
-                  icon: Icons.close,
-                  label: 'Close',
-                  onTap: () => Navigator.of(sheetContext).maybePop(),
-                ),
-              ],
-            ),
-            for (final MealItem item in bundle.items)
-              _ItemBlock(
-                item: item,
-                onServings: (double servings) => _run(
-                  context,
-                  ref,
-                  (FoodRepository repo) => repo.setServings(item.id, servings),
-                ),
-                onRemove: () => _run(
-                  context,
-                  ref,
-                  (FoodRepository repo) => repo.deleteItem(item.id),
-                  message: '${item.name} removed',
-                ),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              'Counted as',
-              style: theme.text.body15.copyWith(color: c.mute),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: <Widget>[
-                  for (final String kind in _kinds) ...<Widget>[
-                    _KindChip(
-                      label: kind,
-                      selected: meal.mealType == kind,
-                      onTap: meal.mealType == kind
-                          ? null
-                          : () => _run(
-                              context,
-                              ref,
-                              (FoodRepository repo) => repo.updateMeal(
-                                meal.copyWith(mealType: kind),
-                              ),
-                            ),
-                    ),
-                    if (kind != _kinds.last) const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-            AuroraPillButton(
-              label: 'Done',
-              expanded: true,
-              onPressed: () => Navigator.of(sheetContext).maybePop(),
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: AuroraPillButton(
-                label: 'Delete',
-                kind: AuroraPillButtonKind.danger,
-                minHeight: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                onPressed: () async {
-                  final bool done = await _run(
+        // Done and Delete both sit at the end, so the two stay in the
+        // scrolling body in their usual order.
+        return AuroraSheetBody(
+          header: _headerRow(
+            context,
+            title,
+            '${formatKcal(totals.kcal)} kcal, '
+            '${formatKcal(totals.proteinG)} g protein, '
+            '${formatKcal(totals.carbsG)} g carbs, '
+            '${formatKcal(totals.fatG)} g fat',
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              for (final MealItem item in bundle.items)
+                _ItemBlock(
+                  item: item,
+                  onServings: (double servings) => _run(
                     context,
                     ref,
-                    (FoodRepository repo) => repo.deleteMeal(mealId),
-                    message: '$title deleted',
-                  );
-                  // A failed delete keeps the sheet open.
-                  if (done && sheetContext.mounted) {
-                    Navigator.of(sheetContext).maybePop();
-                  }
-                },
+                    (FoodRepository repo) =>
+                        repo.setServings(item.id, servings),
+                  ),
+                  onRemove: () => _run(
+                    context,
+                    ref,
+                    (FoodRepository repo) => repo.deleteItem(item.id),
+                    message: '${item.name} removed',
+                  ),
+                ),
+              const SizedBox(height: 4),
+              Text(
+                'Counted as',
+                style: theme.text.body15.copyWith(color: c.mute),
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
+                    for (final String kind in _kinds) ...<Widget>[
+                      _KindChip(
+                        label: kind,
+                        selected: meal.mealType == kind,
+                        onTap: meal.mealType == kind
+                            ? null
+                            : () => _run(
+                                context,
+                                ref,
+                                (FoodRepository repo) => repo.updateMeal(
+                                  meal.copyWith(mealType: kind),
+                                ),
+                              ),
+                      ),
+                      if (kind != _kinds.last) const SizedBox(width: 8),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              AuroraPillButton(
+                label: 'Done',
+                expanded: true,
+                onPressed: () => Navigator.of(sheetContext).maybePop(),
+              ),
+              const SizedBox(height: 8),
+              Center(
+                child: AuroraPillButton(
+                  label: 'Delete',
+                  kind: AuroraPillButtonKind.danger,
+                  minHeight: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  onPressed: () async {
+                    final bool done = await _run(
+                      context,
+                      ref,
+                      (FoodRepository repo) => repo.deleteMeal(mealId),
+                      message: '$title deleted',
+                    );
+                    // A failed delete keeps the sheet open.
+                    if (done && sheetContext.mounted) {
+                      Navigator.of(sheetContext).maybePop();
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
