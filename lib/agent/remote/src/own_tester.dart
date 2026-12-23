@@ -15,9 +15,22 @@ import 'package:aurora/agent/remote/src/transport.dart';
 import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 
-/// Generates a valid 8x8 JPEG image for testing photo-capable models.
-Uint8List tinyTestJpeg() =>
-    img.encodeJpg(img.Image(width: 8, height: 8), quality: 60);
+/// A small picture, green on the left and yellow on the right. A model that
+/// cannot see photos may still answer with a guess, so the test asks for both
+/// colours instead of taking any answer.
+Uint8List tinyTestJpeg() {
+  final img.Image image = img.Image(width: 64, height: 64);
+  img.fill(image, color: img.ColorRgb8(255, 220, 0));
+  img.fillRect(
+    image,
+    x1: 0,
+    y1: 0,
+    x2: 31,
+    y2: 63,
+    color: img.ColorRgb8(0, 150, 50),
+  );
+  return img.encodeJpg(image, quality: 85);
+}
 
 /// Generates 0.5 seconds of 16 kHz mono 16-bit PCM silence as a WAV file.
 Uint8List halfSecondSilenceWav() {
@@ -219,7 +232,10 @@ final class OwnServiceTester {
                 'content': <Object?>[
                   <String, Object?>{
                     'type': 'text',
-                    'text': 'Describe this image in one word.',
+                    'text':
+                        'Which colour is the left half of this picture, and '
+                        'which is the right half? Answer with the two '
+                        'colours only.',
                   },
                   <String, Object?>{
                     'type': 'image_url',
@@ -230,16 +246,21 @@ final class OwnServiceTester {
                 ],
               },
             ],
-            'max_tokens': 16,
+            // Room for a model that thinks before it answers.
+            'max_tokens': 400,
           }, abortTrigger),
       baseUri: prep.valid.uri,
       cancel: cancel,
     );
     if (res.error != null) return res.error!;
     if (res.status == 200) {
-      return _hasChatText(res.body!)
+      if (!_hasChatText(res.body!)) return OwnTestStatus.failed;
+      final String said = _chatText(res.body!).toLowerCase();
+      // Nothing written within the limit: it answered, but proves nothing.
+      if (said.trim().isEmpty) return OwnTestStatus.works;
+      return said.contains('green') && said.contains('yellow')
           ? OwnTestStatus.works
-          : OwnTestStatus.failed;
+          : OwnTestStatus.notSupported;
     }
     return _statusFailure(
       status: res.status!,
@@ -559,6 +580,26 @@ Map<String, Object?>? _decodeMap(Uint8List bytes) {
   } on FormatException {
     return null;
   }
+}
+
+/// The words of a chat answer that [_hasChatText] accepted, or ''.
+String _chatText(Uint8List body) {
+  final Object? choices = _decodeMap(body)?['choices'];
+  if (choices is! List<Object?> || choices.isEmpty) return '';
+  final Object? first = choices.first;
+  final Object? message = first is Map<String, Object?>
+      ? first['message']
+      : null;
+  final Object? content = message is Map<String, Object?>
+      ? message['content']
+      : null;
+  if (content is String) return content;
+  if (content is! List<Object?>) return '';
+  return <String>[
+    for (final Object? part in content)
+      if (part is Map<String, Object?> && part['text'] is String)
+        part['text']! as String,
+  ].join(' ');
 }
 
 bool _hasChatText(Uint8List body) {

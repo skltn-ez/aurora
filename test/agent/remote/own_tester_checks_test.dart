@@ -155,7 +155,7 @@ void main() {
       'photos sends the tiny jpeg and maps unsupported to notSupported',
       () async {
         final Script ok = Script(<Reply>[
-          (_) => jsonReply(textBody(AiService.own, 'cat')),
+          (_) => jsonReply(textBody(AiService.own, 'Green, yellow')),
         ]);
         expect(
           await _testerFor(ok).checkPhotos(
@@ -177,6 +177,19 @@ void main() {
         final Map<String, Object?> url =
             image['image_url']! as Map<String, Object?>;
         expect(url['url'], startsWith('data:image/jpeg;base64,'));
+
+        // A model that cannot see still answers something: that is no proof.
+        final Script guessing = Script(<Reply>[
+          (_) => jsonReply(textBody(AiService.own, 'Blue and white.')),
+        ]);
+        expect(
+          await _testerFor(guessing).checkPhotos(
+            url: 'https://api.example.com/v1',
+            key: kFakeKey,
+            model: 'chat-1',
+          ),
+          OwnTestStatus.notSupported,
+        );
 
         final Script unsupported = Script(<Reply>[
           (_) => jsonReply(
