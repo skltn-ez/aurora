@@ -12,6 +12,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/data.dart';
 import '../shared/shared.dart';
+import 'habit_view.dart';
+
+/// The line shown when a log takes a limit habit over its goal, with the
+/// habit's "Why or how" note in quotes on a second line when there is one.
+String habitOverLimitMessage(HabitVm vm, int amount) {
+  final String first =
+      "That's $amount ${vm.unit} today. You wanted at most ${vm.goal}.";
+  final String? note = vm.note;
+  return note == null ? first : '$first\n"$note"';
+}
 
 /// Runs [write] as one undoable change, then shows [message] with Undo once
 /// [after] runs (usually popping the sheet, so the toast is not hidden

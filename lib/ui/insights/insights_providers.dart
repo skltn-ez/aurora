@@ -168,7 +168,7 @@ final habitWeekProvider = StreamProvider.autoDispose<HabitWeek>((ref) {
           if (!weekdays.contains(weekdayOf(day))) continue;
           planned[i]++;
           final HabitEntry? entry = entryByKey['${h.id}$day'];
-          if (HabitRepository.isDone(h, stepCount[h.id] ?? 0, entry)) {
+          if (HabitRepository.isKept(h, stepCount[h.id] ?? 0, entry)) {
             done[i]++;
           }
         }

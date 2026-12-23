@@ -157,8 +157,12 @@ void main() {
       final Rect before = tester.getRect(find.byIcon(Icons.close));
       final double bodyTop = _minusTop(tester, _fromLabel);
 
-      // The form is at its end after setting the reminder: scroll back up.
-      await tester.drag(find.text('Repeat on'), const Offset(0, 300));
+      // The form is at its end after setting the reminder: scroll back up
+      // from a control that is on screen.
+      await tester.dragFrom(
+        tester.getCenter(find.bySemanticsLabel(_fromLabel)),
+        const Offset(0, 300),
+      );
       await tester.pumpAndSettle();
 
       expect(

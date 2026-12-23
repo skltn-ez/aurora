@@ -75,6 +75,7 @@ class _HabitForm extends ConsumerStatefulWidget {
 
 class _HabitFormState extends ConsumerState<_HabitForm> {
   late final TextEditingController _name;
+  late final TextEditingController _note;
   late final List<TextEditingController> _steps;
   late String _kind;
   late int _goal;
@@ -84,6 +85,8 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
   late bool _repeat;
   late int _every;
   late int _until;
+  late bool _atMost;
+  late bool _gapNudge;
 
   static const Set<int> _allDays = <int>{0, 1, 2, 3, 4, 5, 6};
   static const List<int> _everyChoices = <int>[
@@ -102,9 +105,12 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
     super.initState();
     final HabitVm? vm = widget.editing;
     _name = TextEditingController(text: vm?.name ?? '');
+    _note = TextEditingController(text: vm?.habit.note ?? '');
     _kind = vm?.kind ?? 'check';
     _goal = vm?.goal ?? habitUnits['glasses']![1];
     _unit = vm?.unit ?? 'glasses';
+    _atMost = vm?.habit.atMost ?? false;
+    _gapNudge = vm?.habit.gapNudge ?? true;
     _days = vm == null ? Set<int>.of(_allDays) : Set<int>.of(vm.weekdays);
     _remind = vm?.habit.reminderMinutes;
     final repeat = cleanHabitRepeat(
@@ -132,6 +138,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
   @override
   void dispose() {
     _name.dispose();
+    _note.dispose();
     for (final TextEditingController c in _steps) {
       c.dispose();
     }
@@ -154,6 +161,19 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
         _steps.add(TextEditingController());
       }
     });
+  }
+
+  void _setAtMost(bool atMost) {
+    setState(() => _atMost = atMost);
+  }
+
+  void _noteChanged(String text) {
+    if (text.length <= habitNoteMaxLength) return;
+    final String cut = text.substring(0, habitNoteMaxLength);
+    _note.value = TextEditingValue(
+      text: cut,
+      selection: TextSelection.collapsed(offset: cut.length),
+    );
   }
 
   void _goalDelta(int delta) {
@@ -302,6 +322,9 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
             reminderMinutes: _remind,
             reminderEveryMinutes: repeat?.every,
             reminderUntilMinutes: repeat?.until,
+            atMost: kind == 'count' && _atMost,
+            note: _note.text,
+            gapNudge: _gapNudge,
             steps: steps,
           );
         } else {
@@ -315,6 +338,9 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
             reminderMinutes: _remind,
             reminderEveryMinutes: repeat?.every,
             reminderUntilMinutes: repeat?.until,
+            atMost: kind == 'count' && _atMost,
+            note: _note.text,
+            gapNudge: _gapNudge,
             zone: zone,
           );
           await actions.update(updated, steps: steps);
@@ -396,12 +422,33 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
             ],
           ),
           if (_kind == 'count')
-            HabitGoalBlock(
-              goal: _goal,
-              unit: _unit,
-              step: _goalStep,
-              onGoalDelta: _goalDelta,
-              onUnit: _unitPicked,
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: <Widget>[
+                AuroraSegmentedOptions<String>(
+                  options: const <AuroraSegmentedOption<String>>[
+                    AuroraSegmentedOption<String>(
+                      value: 'atLeast',
+                      label: 'At least',
+                    ),
+                    AuroraSegmentedOption<String>(
+                      value: 'atMost',
+                      label: 'At most',
+                    ),
+                  ],
+                  selected: _atMost ? 'atMost' : 'atLeast',
+                  onSelected: (String value) => _setAtMost(value == 'atMost'),
+                  wrap: true,
+                ),
+                HabitGoalBlock(
+                  goal: _goal,
+                  unit: _unit,
+                  step: _goalStep,
+                  onGoalDelta: _goalDelta,
+                  onUnit: _unitPicked,
+                ),
+              ],
             ),
           if (_kind == 'steps')
             HabitStepsEditor(
@@ -409,6 +456,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
               onAddStep: _addStep,
               onDropStep: _dropStep,
             ),
+          HabitNoteField(controller: _note, onChanged: _noteChanged),
           HabitDaysPicker(selected: _days, onToggle: _toggleDay),
           HabitReminderRow(
             reminder: _remind,
@@ -424,6 +472,11 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
             onUntilStep: _stepUntil,
             onEveryStep: _stepEvery,
           ),
+          if (_repeat && _remind != null)
+            HabitGapSwitch(
+              value: _gapNudge,
+              onChanged: (bool value) => setState(() => _gapNudge = value),
+            ),
         ],
       ),
     );

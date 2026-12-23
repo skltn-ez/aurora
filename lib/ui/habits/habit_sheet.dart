@@ -29,11 +29,29 @@ Future<void> habitTap(BuildContext context, WidgetRef ref, HabitVm vm) async {
     if (vm.isCheck) {
       await actions.setChecked(vm.id, !vm.full);
     } else if (vm.isCount) {
+      final HabitRepository repo = ref.read(habitRepositoryProvider);
       await actions.adjustCount(vm.id, vm.stepSize);
+      await _sayOverLimit(repo, messenger, vm, vm.stepSize);
     }
   } catch (_) {
     showHabitToast(messenger, "Couldn't save that. Try again.");
   }
+}
+
+/// After a log, read the value it left behind and say so when a limit habit
+/// is now over its goal. Lowering a count is never reported. [repo] is read
+/// before the write, because the sheet may be closed by the time it ends.
+Future<void> _sayOverLimit(
+  HabitRepository repo,
+  ScaffoldMessengerState messenger,
+  HabitVm vm,
+  int delta,
+) async {
+  if (!vm.isLimit || delta <= 0) return;
+  final HabitEntry? entry = await repo.entryOn(vm.id, vm.today);
+  final int value = entry?.value ?? 0;
+  if (value <= vm.goal) return;
+  showHabitToast(messenger, habitOverLimitMessage(vm, value));
 }
 
 /// The spoken label of the quick-tap button, as the design writes it.
@@ -108,7 +126,9 @@ class _HabitSheetBody extends ConsumerWidget {
   Future<void> _adjust(BuildContext context, WidgetRef ref, int delta) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     try {
+      final HabitRepository repo = ref.read(habitRepositoryProvider);
       await ref.read(habitActionsProvider).adjustCount(vm.id, delta);
+      await _sayOverLimit(repo, messenger, vm, delta);
     } catch (_) {
       showHabitToast(messenger, "Couldn't save that. Try again.");
     }
@@ -176,6 +196,14 @@ class _HabitSheetBody extends ConsumerWidget {
                     vm.planText,
                     style: theme.text.body15.copyWith(color: c.mute),
                   ),
+                  if (vm.note != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        vm.note!,
+                        style: theme.text.body15.copyWith(color: c.mute),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -203,14 +231,16 @@ class _HabitSheetBody extends ConsumerWidget {
                   ),
                 ),
               ),
-              AuroraStepper(
-                value: vm.valueText,
-                semanticLabel: 'today',
-                valueMinWidth: 124,
-                decreaseLabel: 'Less, today',
-                increaseLabel: 'More, today',
-                onDecrease: () => _adjust(context, ref, -vm.stepSize),
-                onIncrease: () => _adjust(context, ref, vm.stepSize),
+              Flexible(
+                child: AuroraStepper(
+                  value: vm.valueText,
+                  semanticLabel: 'today',
+                  valueMinWidth: 124,
+                  decreaseLabel: 'Less, today',
+                  increaseLabel: 'More, today',
+                  onDecrease: () => _adjust(context, ref, -vm.stepSize),
+                  onIncrease: () => _adjust(context, ref, vm.stepSize),
+                ),
               ),
             ],
           ),

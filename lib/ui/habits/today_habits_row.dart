@@ -111,6 +111,11 @@ class _HabitTile extends StatelessWidget {
     final AuroraColors c = theme.colors;
     final bool full = vm.full;
     final Color ink = full ? c.white : c.ink;
+    final Color valueInk = full
+        ? c.white
+        : vm.overLimit
+        ? c.red
+        : ink;
     return Semantics(
       button: true,
       label: habitTapLabel(vm),
@@ -146,7 +151,11 @@ class _HabitTile extends StatelessWidget {
                       context,
                       const Duration(milliseconds: 200),
                     ),
-                    color: full ? c.green : c.pale,
+                    color: full
+                        ? c.green
+                        : vm.overLimit
+                        ? c.redsoft
+                        : c.pale,
                   ),
                 ),
               ),
@@ -172,7 +181,7 @@ class _HabitTile extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.text.body15.copyWith(
                           fontSize: 14,
-                          color: ink,
+                          color: valueInk,
                         ),
                       ),
                     ],

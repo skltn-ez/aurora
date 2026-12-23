@@ -216,6 +216,85 @@ class HabitStepsEditor extends StatelessWidget {
   }
 }
 
+/// The optional "Why or how" note: several lines, at most
+/// [habitNoteMaxLength] characters.
+class HabitNoteField extends StatelessWidget {
+  const HabitNoteField({
+    super.key,
+    required this.controller,
+    required this.onChanged,
+  });
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: <Widget>[
+        Text(
+          'Why or how',
+          style: theme.text.body15.copyWith(color: theme.colors.mute),
+        ),
+        AuroraTextField(
+          controller: controller,
+          hintText: 'For example: cut my caffeine to 2 cups a day',
+          semanticLabel: 'Why or how',
+          onChanged: onChanged,
+          maxLines: 3,
+          minHeight: 56,
+          style: theme.text.body16,
+          borderRadius: theme.radii.r16,
+        ),
+      ],
+    );
+  }
+}
+
+/// The "Tell me about long gaps" switch for a habit that reminds more than
+/// once a day.
+class HabitGapSwitch extends StatelessWidget {
+  const HabitGapSwitch({
+    super.key,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 8,
+        children: <Widget>[
+          Text(
+            'Tell me about long gaps',
+            style: theme.text.body16.copyWith(
+              fontWeight: FontWeight.w600,
+              color: theme.colors.ink,
+            ),
+          ),
+          AuroraSwitch(
+            value: value,
+            semanticLabel: 'Tell me about long gaps',
+            onChanged: onChanged,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// "Repeat on" with the seven weekday picks.
 class HabitDaysPicker extends StatelessWidget {
   const HabitDaysPicker({

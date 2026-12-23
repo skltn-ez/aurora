@@ -75,6 +75,9 @@ class HabitActions {
     int? reminderMinutes,
     int? reminderEveryMinutes,
     int? reminderUntilMinutes,
+    bool atMost = false,
+    String note = '',
+    bool gapNudge = true,
     List<String> steps = const <String>[],
   }) => habits.createHabit(
     name: name,
@@ -86,6 +89,9 @@ class HabitActions {
     reminderEveryMinutes: reminderEveryMinutes,
     reminderUntilMinutes: reminderUntilMinutes,
     timeZone: reminderMinutes == null ? null : clock.zoneName,
+    atMost: atMost,
+    note: note,
+    gapNudge: gapNudge,
     steps: steps,
   );
 
@@ -108,6 +114,9 @@ Habit habitWithChanges(
   int? reminderMinutes,
   int? reminderEveryMinutes,
   int? reminderUntilMinutes,
+  bool atMost = false,
+  String note = '',
+  bool gapNudge = true,
   required String zone,
 }) {
   final repeat = cleanHabitRepeat(
@@ -125,5 +134,8 @@ Habit habitWithChanges(
     reminderEveryMinutes: Value<int?>(repeat?.every),
     reminderUntilMinutes: Value<int?>(repeat?.until),
     timeZone: Value<String?>(reminderMinutes == null ? null : zone),
+    atMost: kind == 'count' && atMost,
+    note: cleanHabitNote(note),
+    gapNudge: gapNudge,
   );
 }

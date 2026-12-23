@@ -19,6 +19,17 @@ Set<int> parseWeekdays(String csv) =>
 
 String weekdaysCsv(Iterable<int> days) => (days.toList()..sort()).join(',');
 
+/// The longest "Why or how" note a habit keeps.
+const int habitNoteMaxLength = 200;
+
+/// Trim a habit note and cut it to [habitNoteMaxLength] characters.
+String cleanHabitNote(String? note) {
+  final String trimmed = (note ?? '').trim();
+  return trimmed.length <= habitNoteMaxLength
+      ? trimmed
+      : trimmed.substring(0, habitNoteMaxLength).trimRight();
+}
+
 class HabitRepository {
   HabitRepository(this.db, this.ctx);
 
@@ -39,6 +50,7 @@ class HabitRepository {
 
   /// Create a habit. [kind] is 'check', 'count' or 'steps'; [weekdays] is a
   /// set of ISO weekdays (0 = Monday); [steps] is the routine step list.
+  /// [atMost] applies to 'count' habits only, where [goal] is a limit.
   Future<Habit> createHabit({
     required String name,
     required String kind,
@@ -50,6 +62,9 @@ class HabitRepository {
     int? reminderUntilMinutes,
     String? timeZone,
     bool auto = false,
+    bool atMost = false,
+    String note = '',
+    bool gapNudge = true,
     List<String> steps = const [],
     String source = 'user',
     String who = 'user',
@@ -59,6 +74,7 @@ class HabitRepository {
       reminderEveryMinutes,
       reminderUntilMinutes,
     );
+    final limit = kind == 'count' && atMost;
     final id = newId();
     final now = ctx.clock().toUtc().toIso8601String();
     await db
@@ -76,6 +92,9 @@ class HabitRepository {
             reminderEveryMinutes: repeat?.every,
             reminderUntilMinutes: repeat?.until,
             auto: auto,
+            atMost: limit,
+            note: cleanHabitNote(note),
+            gapNudge: gapNudge,
             source: source,
             createdAtUtc: now,
             updatedAtUtc: now,
@@ -97,7 +116,9 @@ class HabitRepository {
     return (await _byId(id))!;
   });
 
-  /// Replace a habit and (when [steps] is given) its routine steps.
+  /// Replace a habit and (when [steps] is given) its routine steps. The note
+  /// is trimmed to at most [habitNoteMaxLength] characters, and `atMost` only
+  /// sticks for count habits.
   Future<void> updateHabit(
     Habit habit, {
     List<String>? steps,
@@ -109,8 +130,12 @@ class HabitRepository {
     final summary = existing.name == habit.name
         ? 'Edited ${habit.name}'
         : 'Renamed a habit to ${habit.name}';
+    final clean = habit.copyWith(
+      note: cleanHabitNote(habit.note),
+      atMost: habit.kind == 'count' && habit.atMost,
+    );
     await (db.update(db.habits)..where((h) => h.id.equals(habit.id))).write(
-      habit
+      clean
           .copyWith(updatedAtUtc: ctx.clock().toUtc().toIso8601String())
           .toCompanion(false),
     );
@@ -190,6 +215,17 @@ class HabitRepository {
         ? existing?.doneSteps
         : (doneSteps.toList()..sort()).join(',');
     final v = value ?? existing?.value ?? 0;
+    // Only a log (a higher value or another step) moves the time. Lowering a
+    // count must keep the earlier log time, so a long-gap reminder is not
+    // reset.
+    final bool logged =
+        existing == null ||
+        v > existing.value ||
+        (doneSteps?.length ?? 0) >
+            (_parseDoneSteps(existing.doneSteps)?.length ?? 0);
+    final String atUtc = logged
+        ? ctx.clock().toUtc().toIso8601String()
+        : existing.atUtc;
     await db
         .into(db.habitEntries)
         .insertOnConflictUpdate(
@@ -198,7 +234,7 @@ class HabitRepository {
             day: day,
             value: v,
             doneSteps: doneCsv,
-            atUtc: ctx.clock().toUtc().toIso8601String(),
+            atUtc: atUtc,
           ).toCompanion(false),
         );
     final summary = _entrySummary(habit, v, doneSteps, day);
@@ -220,7 +256,9 @@ class HabitRepository {
   ) {
     switch (habit.kind) {
       case 'count':
-        return '${habit.name}, $value of ${habit.goal ?? 0} ${habit.unit ?? ''}'
+        final order = isLimit(habit) ? 'of at most' : 'of';
+        return '${habit.name}, $value $order ${habit.goal ?? 0} '
+                '${habit.unit ?? ''}'
             .trim();
       case 'steps':
         final steps = doneSteps?.length ?? 0;
@@ -269,7 +307,16 @@ class HabitRepository {
   static Set<int>? _parseDoneSteps(String? csv) =>
       csv == null || csv.isEmpty ? null : csv.split(',').map(int.parse).toSet();
 
-  /// Share of today's goal reached, 0..1 (mirrors the design's `share`).
+  /// True for a count habit whose goal is a limit, not a target.
+  static bool isLimit(Habit habit) => habit.kind == 'count' && habit.atMost;
+
+  /// A limit habit is over when today's value is above the goal. A day with no
+  /// entry is within the limit.
+  static bool isOverLimit(Habit habit, HabitEntry? entry) =>
+      isLimit(habit) && (entry?.value ?? 0) > (habit.goal ?? 0);
+
+  /// Share of today's goal reached, 0..1 (mirrors the design's `share`). For a
+  /// limit habit this fills towards the limit and stays full once over it.
   static double share(Habit habit, int stepCount, HabitEntry? entry) {
     switch (habit.kind) {
       case 'count':
@@ -285,11 +332,31 @@ class HabitRepository {
     }
   }
 
+  /// Whether today reaches the goal. A limit habit is never "done": it is
+  /// either within the limit or over it (see [isKept]).
   static bool isDone(Habit habit, int stepCount, HabitEntry? entry) =>
-      share(habit, stepCount, entry) >= 1;
+      !isLimit(habit) && share(habit, stepCount, entry) >= 1;
 
-  /// Consecutive planned days completed, counting back from today. Unplanned
-  /// weekdays neither count nor break the streak (design rule).
+  /// Whether a day counts as kept: done for a normal habit, within the limit
+  /// (also with no entry) for a limit habit.
+  static bool isKept(Habit habit, int stepCount, HabitEntry? entry) =>
+      isLimit(habit)
+      ? !isOverLimit(habit, entry)
+      : isDone(habit, stepCount, entry);
+
+  /// The local `yyyy-MM-dd` a habit was created on, or null when its
+  /// createdAtUtc cannot be read.
+  String? createdDay(Habit habit) {
+    final DateTime? at = DateTime.tryParse(habit.createdAtUtc);
+    if (at == null) return null;
+    return dayInZone(at.toUtc(), ctx.zoneName, ctx.zones);
+  }
+
+  /// Consecutive planned days kept. Normal habits count back from today,
+  /// where an undone today does not break the streak (design rule). A limit
+  /// habit counts kept days up to yesterday, from the day it was made, plus
+  /// today only while today is within the limit. Unplanned weekdays neither
+  /// count nor break the streak.
   Future<int> streak(String habitId, {String? asOfDay}) async {
     final habit = await _byId(habitId);
     if (habit == null) return 0;
@@ -300,6 +367,27 @@ class HabitRepository {
       db.habitEntries,
     )..where((e) => e.habitId.equals(habitId))).get();
     final byDay = {for (final e in entries) e.day: e};
+
+    if (isLimit(habit)) {
+      final String? madeDay = createdDay(habit);
+      var n = 0;
+      var day = addDays(today, -1);
+      while (daysBetween(day, today) <= 400) {
+        if (madeDay != null && day.compareTo(madeDay) < 0) break;
+        if (!planned.contains(weekdayOf(day))) {
+          day = addDays(day, -1);
+          continue;
+        }
+        if (!isKept(habit, steps.length, byDay[day])) break;
+        n++;
+        day = addDays(day, -1);
+      }
+      if (planned.contains(weekdayOf(today)) &&
+          isKept(habit, steps.length, byDay[today])) {
+        n++;
+      }
+      return n;
+    }
 
     var n = 0;
     var day = today;
@@ -343,7 +431,7 @@ class HabitRepository {
       db.habitEntries,
     )..where((e) => e.habitId.equals(habitId))).get();
     final byDay = {for (final e in entries) e.day: e};
-    bool doneOn(String day) => isDone(habit, steps.length, byDay[day]);
+    bool keptOn(String day) => isKept(habit, steps.length, byDay[day]);
 
     final grid = <HabitDayCell>[];
     for (var i = 27; i >= 0; i--) {
@@ -352,7 +440,7 @@ class HabitRepository {
         HabitDayCell(
           day: d,
           planned: planned.contains(weekdayOf(d)),
-          done: doneOn(d),
+          done: keptOn(d),
         ),
       );
     }
@@ -360,7 +448,7 @@ class HabitRepository {
       habitId: habitId,
       streak: await streak(habitId, asOfDay: today),
       grid: grid,
-      doneToday: planned.contains(weekdayOf(today)) && doneOn(today),
+      doneToday: planned.contains(weekdayOf(today)) && keptOn(today),
     );
   }
 

@@ -211,7 +211,7 @@ class RestoreService {
       taskGroups: _rows(data, 'taskGroups', TaskGroup.fromJson),
       tasks: _rows(data, 'tasks', Task.fromJson),
       taskCompletions: _rows(data, 'taskCompletions', TaskCompletion.fromJson),
-      habits: _rows(data, 'habits', Habit.fromJson),
+      habits: _rows(data, 'habits', _habitFromJson),
       habitSteps: _rows(data, 'habitSteps', HabitStep.fromJson),
       habitEntries: _rows(data, 'habitEntries', HabitEntry.fromJson),
       meals: _rows(data, 'meals', Meal.fromJson),
@@ -238,6 +238,22 @@ class RestoreService {
     if (raw == null) return null;
     if (raw is! String) throw const RestoreException(RestoreProblem.damaged);
     return DateTime.tryParse(raw)?.toUtc();
+  }
+
+  /// A habit row, with the defaults filled in when an older copy does not
+  /// carry the schema 4 columns (`note`, `atMost`, `gapNudge`).
+  Habit _habitFromJson(Map<String, dynamic> json) {
+    if (json.containsKey('note') &&
+        json.containsKey('atMost') &&
+        json.containsKey('gapNudge')) {
+      return Habit.fromJson(json);
+    }
+    return Habit.fromJson(<String, dynamic>{
+      ...json,
+      'note': json['note'] ?? '',
+      'atMost': json['atMost'] ?? false,
+      'gapNudge': json['gapNudge'] ?? true,
+    });
   }
 
   /// One table's rows. A missing key is an empty table (an older copy);

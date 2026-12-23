@@ -195,12 +195,24 @@ class HabitCard extends StatelessWidget {
                       ),
                       Text(
                         vm.valueText,
-                        style: theme.text.body15.copyWith(color: c.mute),
+                        style: theme.text.body15.copyWith(
+                          color: vm.overLimit ? c.red : c.mute,
+                        ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
+                  if (vm.note != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        vm.note!,
+                        style: theme.text.body15.copyWith(color: c.mute),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   Padding(
                     padding: const EdgeInsets.only(top: 2, bottom: 10),
                     child: Text(

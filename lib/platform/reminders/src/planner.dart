@@ -86,6 +86,10 @@ class HabitReminderItem {
     this.untilMinutes,
     this.timeZone,
     this.done = false,
+    this.atMost = false,
+    this.gapNudge = false,
+    this.note = '',
+    this.lastLogAtUtc,
   });
 
   final String id;
@@ -101,6 +105,19 @@ class HabitReminderItem {
   final int? untilMinutes;
   final String? timeZone;
   final bool done;
+
+  /// True for a count habit whose goal is a limit; those never get gap text.
+  final bool atMost;
+
+  /// True when a long gap between logs should change one reminder's text.
+  final bool gapNudge;
+
+  /// The habit's "Why or how" note, appended to gap text when there is one.
+  final String note;
+
+  /// When the day's log last happened (`HabitEntry.atUtc`), or null when the
+  /// day has no log yet. Gap nudges count from here.
+  final DateTime? lastLogAtUtc;
 }
 
 /// The reminder-related settings the planner needs, already resolved to
@@ -244,6 +261,38 @@ String snoozeLabel(int minutes) {
   return 'Snooze $minutes min';
 }
 
+/// Plain words for a length of time: `30 minutes`, `1 hour`,
+/// `1 hour 30 minutes`, `3 hours`.
+String habitTimeWords(int minutes) {
+  final int hours = minutes ~/ 60;
+  final int rest = minutes % 60;
+  final String hourText = switch (hours) {
+    0 => '',
+    1 => '1 hour',
+    _ => '$hours hours',
+  };
+  final String restText = rest == 0
+      ? ''
+      : '$rest ${rest == 1 ? 'minute' : 'minutes'}';
+  if (hourText.isEmpty) return restText;
+  return restText.isEmpty ? hourText : '$hourText $restText';
+}
+
+/// Plain words for a repeat gap: `every hour`, `every 30 minutes`,
+/// `every 2 hours`, `every 1 hour 30 minutes`.
+String habitEveryWords(int minutes) =>
+    minutes == 60 ? 'every hour' : 'every ${habitTimeWords(minutes)}';
+
+/// The long-gap reminder's body, e.g. `You haven't logged this for 3 hours.
+/// You wanted it every hour.` The note follows on a new line when there is
+/// one.
+String habitGapBody(int everyMinutes, {String note = ''}) {
+  final String body =
+      "You haven't logged this for ${habitTimeWords(3 * everyMinutes)}. "
+      'You wanted it ${habitEveryWords(everyMinutes)}.';
+  return note.isEmpty ? body : '$body\n$note';
+}
+
 final _dayFormat = DateFormat('EEE, d MMM');
 
 /// The notification's second line: `Today, 6:30 pm` or a weekday date like
@@ -281,6 +330,7 @@ PlannedReminder? _finish(
   required bool automatic,
   String? bodyDay,
   required int bodyMinute,
+  String? bodyText,
 }) {
   // Past reminders are skipped, not fired late.
   if (!ringAtUtc.isAfter(ctx.clock())) return null;
@@ -290,7 +340,7 @@ PlannedReminder? _finish(
     refId: refId,
     day: day,
     title: title,
-    body: reminderBody(ctx, bodyDay ?? day, bodyMinute),
+    body: bodyText ?? reminderBody(ctx, bodyDay ?? day, bodyMinute),
     ringAtUtc: ringAtUtc,
     zone: zone,
     snoozeLabel: snoozeLabel(settings.snoozeMinutes),
@@ -408,9 +458,37 @@ List<PlannedReminder> planReminders({
       h.everyMinutes,
       h.untilMinutes,
     );
-    final repeating =
-        cleanHabitRepeat(h.reminderMinutes, h.everyMinutes, h.untilMinutes) !=
-        null;
+    final repeat = cleanHabitRepeat(
+      h.reminderMinutes,
+      h.everyMinutes,
+      h.untilMinutes,
+    );
+    final repeating = repeat != null;
+    // The first reminder at least 3 gaps after the day's last log carries the
+    // long-gap text; every later one keeps its usual text. Limit habits and
+    // reached goals never get it.
+    int? gapMinute;
+    String? gapBody;
+    if (repeating && h.gapNudge && !h.atMost && !h.done) {
+      // Hours before the first reminder are not part of the gap.
+      final DateTime start = resolveLocal(
+        zone,
+        h.day,
+        h.reminderMinutes,
+        ctx.zones,
+      );
+      final DateTime? log = h.lastLogAtUtc;
+      final DateTime base = log != null && log.isAfter(start) ? log : start;
+      final DateTime threshold = base.add(Duration(minutes: 3 * repeat.every));
+      for (final minute in times) {
+        final ring = resolveLocal(zone, h.day, minute, ctx.zones);
+        if (!ring.isBefore(threshold)) {
+          gapMinute = minute;
+          gapBody = habitGapBody(repeat.every, note: h.note);
+          break;
+        }
+      }
+    }
     for (final minute in times) {
       final ring = resolveLocal(zone, h.day, minute, ctx.zones);
       final r = _finish(
@@ -427,6 +505,7 @@ List<PlannedReminder> planReminders({
         zone: zone,
         automatic: false,
         bodyMinute: minute,
+        bodyText: minute == gapMinute ? gapBody : null,
       );
       if (r != null) (repeating ? repeats : singles).add(r);
     }

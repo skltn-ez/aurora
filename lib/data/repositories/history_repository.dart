@@ -98,7 +98,11 @@ class HistoryRepository {
       reverts.add(
         _Revert(
           t.target,
-          _keepLastUsed(t.target, prior, currents[t.target]),
+          _keepLastUsed(
+            t.target,
+            _staleSnapshot(t.target, prior),
+            currents[t.target],
+          ),
           expected,
           prior == null
               ? _Phase.delete
@@ -299,15 +303,27 @@ Map<String, Object?>? _staleSnapshot(
   String target,
   Map<String, Object?>? expected,
 ) {
-  if (expected == null) return null;
-  if (!target.startsWith('task:')) return expected;
-  final data = expected['data'];
-  if (data is! Map || data.containsKey('groupId')) return expected;
+  final added = _addedColumns[target.substring(0, target.indexOf(':'))];
+  final data = expected?['data'];
+  if (added == null || data is! Map) return expected;
   return {
-    ...expected,
-    'data': {...Map<String, Object?>.from(data), 'groupId': null},
+    ...expected!,
+    'data': {...added, ...Map<String, Object?>.from(data)},
   };
 }
+
+/// Columns that came with a later version, with the value the upgrade gave
+/// them. A change recorded before that version does not carry them.
+const _addedColumns = <String, Map<String, Object?>>{
+  'task': {'groupId': null},
+  'habit': {
+    'reminderEveryMinutes': null,
+    'reminderUntilMinutes': null,
+    'note': '',
+    'atMost': false,
+    'gapNudge': true,
+  },
+};
 
 /// Revert phases in foreign-key-safe order: recreate parents before
 /// children, update, then delete children before parents.

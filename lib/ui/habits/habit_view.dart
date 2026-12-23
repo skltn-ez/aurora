@@ -131,6 +131,18 @@ class HabitVm {
   bool get isSteps => kind == 'steps';
   bool get isCheck => kind == 'check';
 
+  /// A count habit whose goal is the most a day may have.
+  bool get isLimit => HabitRepository.isLimit(habit);
+
+  /// Today's amount above a limit habit's goal, 0 when within it.
+  int get overBy => isLimit && amount > goal ? amount - goal : 0;
+
+  /// True when a limit habit's amount is above its goal today.
+  bool get overLimit => overBy > 0;
+
+  /// The "Why or how" note, or null when there is none.
+  String? get note => habit.note.isEmpty ? null : habit.note;
+
   /// Counted by the phone's step counter (design `isAuto`): a count habit
   /// measured in steps that the phone fills. Taps must never overwrite its
   /// entries, so it always opens the sheet instead.
@@ -179,9 +191,18 @@ class HabitVm {
     return repeat == null ? timeText : habitEveryTitle(repeat.every);
   }
 
-  /// Value line on the list and in the sheet, e.g. "5 / 8 glasses".
+  /// Value line on the list and in the sheet, e.g. "5 / 8 glasses". A limit
+  /// habit reads "1 of at most 2 cups", or "4 cups, 2 over your limit".
   String get valueText {
     if (isCount) {
+      if (isLimit) {
+        final String unitText = unit.isEmpty ? '' : ' $unit';
+        return overLimit
+            ? '${habitAmount(amount)}$unitText, ${habitAmount(overBy)} '
+                  'over your limit'
+            : '${habitAmount(amount)} of at most '
+                  '${habitAmount(goal)}$unitText';
+      }
       return '${habitAmount(amount)} / ${habitAmount(goal)} $unit';
     }
     if (isSteps) return '${doneSteps.length} of $stepCount done';
@@ -189,10 +210,16 @@ class HabitVm {
   }
 
   /// Short value for the side-by-side tiles. A step counter shows just the
-  /// amount, as the design does for auto habits.
+  /// amount, as the design does for auto habits. A limit habit never says
+  /// "Done".
   String get shortText {
     if (full) return 'Done';
     if (isCount) {
+      if (isLimit) {
+        return overLimit
+            ? '${habitAmount(amount)}, ${habitAmount(overBy)} over'
+            : '${habitAmount(amount)} of at most ${habitAmount(goal)}';
+      }
       return isAuto ? habitAmount(amount) : '$amount / $goal';
     }
     if (isSteps) return '${doneSteps.length} / $stepCount';
@@ -203,7 +230,9 @@ class HabitVm {
   String get planText {
     final String days = habitDaysText(weekdays);
     final String head = isCount
-        ? '${habitAmount(goal)} $unit, ${days.toLowerCase()}'
+        ? isLimit
+              ? 'At most ${habitAmount(goal)} $unit, ${days.toLowerCase()}'
+              : '${habitAmount(goal)} $unit, ${days.toLowerCase()}'
         : days;
     return timeText == null ? head : '$head, $timeText';
   }

@@ -36,6 +36,11 @@ class HabitDeckFace extends StatelessWidget {
     final AuroraColors c = theme.colors;
     final bool full = vm.full;
     final Color ink = full ? c.white : c.ink;
+    final Color valueInk = full
+        ? c.white
+        : vm.overLimit
+        ? c.red
+        : c.ink;
     final IconData icon = full
         ? Icons.check
         : vm.sheetFirst
@@ -77,7 +82,11 @@ class HabitDeckFace extends StatelessWidget {
                       context,
                       const Duration(milliseconds: 200),
                     ),
-                    color: full ? c.green : c.pale,
+                    color: full
+                        ? c.green
+                        : vm.overLimit
+                        ? c.redsoft
+                        : c.pale,
                   ),
                 ),
               ),
@@ -110,7 +119,7 @@ class HabitDeckFace extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.text.body16.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: ink,
+                                  color: valueInk,
                                 ),
                               ),
                               Padding(

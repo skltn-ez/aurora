@@ -7,7 +7,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('version 1 data survives the step to version 3', () async {
+  test('version 1 data survives the step to version 4', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -35,6 +35,9 @@ void main() {
     await old.customStatement(
       'ALTER TABLE habits DROP COLUMN reminder_until_minutes',
     );
+    await old.customStatement('ALTER TABLE habits DROP COLUMN note');
+    await old.customStatement('ALTER TABLE habits DROP COLUMN at_most');
+    await old.customStatement('ALTER TABLE habits DROP COLUMN gap_nudge');
     await old.customStatement(
       "INSERT INTO habits (id, name, kind, reminder_minutes, created_at_utc, "
       "updated_at_utc) VALUES ('h1', 'Gym', 'check', 1080, "
@@ -55,13 +58,16 @@ void main() {
     expect((await db.select(db.settings).get()).length, settingsBefore);
     expect(await db.select(db.taskGroups).get(), isEmpty);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 3);
+    expect(row.data.values.single, 4);
     final Habit habit = (await db.select(db.habits).get()).single;
     expect(habit.reminderMinutes, 1080);
     expect(habit.reminderEveryMinutes, isNull);
+    expect(habit.note, '');
+    expect(habit.atMost, isFalse);
+    expect(habit.gapNudge, isTrue);
   });
 
-  test('version 2 data survives the step to version 3', () async {
+  test('version 2 data survives the step to version 4', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig2');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -72,6 +78,9 @@ void main() {
     await old.customStatement(
       'ALTER TABLE habits DROP COLUMN reminder_until_minutes',
     );
+    await old.customStatement('ALTER TABLE habits DROP COLUMN note');
+    await old.customStatement('ALTER TABLE habits DROP COLUMN at_most');
+    await old.customStatement('ALTER TABLE habits DROP COLUMN gap_nudge');
     await old.customStatement(
       "INSERT INTO habits (id, name, kind, reminder_minutes, created_at_utc, "
       "updated_at_utc) VALUES ('h1', 'Gym', 'check', 1080, "
@@ -87,5 +96,45 @@ void main() {
     expect(habit.reminderMinutes, 1080);
     expect(habit.reminderEveryMinutes, isNull);
     expect(habit.reminderUntilMinutes, isNull);
+    expect(habit.note, '');
+    expect(habit.atMost, isFalse);
+    expect(habit.gapNudge, isTrue);
+  });
+
+  test('version 3 data survives the step to version 4', () async {
+    final Directory dir = Directory.systemTemp.createTempSync('aurora_mig3');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final File file = File('${dir.path}/aurora.sqlite');
+    final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await old.customStatement('ALTER TABLE habits DROP COLUMN note');
+    await old.customStatement('ALTER TABLE habits DROP COLUMN at_most');
+    await old.customStatement('ALTER TABLE habits DROP COLUMN gap_nudge');
+    await old.customStatement(
+      "INSERT INTO habits (id, name, kind, goal, unit, weekdays, "
+      "reminder_minutes, reminder_every_minutes, reminder_until_minutes, "
+      "created_at_utc, updated_at_utc) VALUES ('h1', 'Water', 'count', 2, "
+      "'cups', '0,1,2,3,4,5,6', 480, 60, 1320, '2026-12-22T00:00:00Z', "
+      "'2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement(
+      "INSERT INTO habit_entries (habit_id, day, value, at_utc) "
+      "VALUES ('h1', '2026-12-22', 3, '2026-12-22T08:30:00Z')",
+    );
+    await old.customStatement('PRAGMA user_version = 3');
+    await old.close();
+
+    final AuroraDatabase db = AuroraDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final Habit habit = (await db.select(db.habits).get()).single;
+    expect(habit.name, 'Water');
+    expect(habit.goal, 2);
+    expect(habit.reminderEveryMinutes, 60);
+    expect(habit.note, '');
+    expect(habit.atMost, isFalse);
+    expect(habit.gapNudge, isTrue);
+    final HabitEntry entry = (await db.select(db.habitEntries).get()).single;
+    expect(entry.value, 3);
+    final row = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(row.data.values.single, 4);
   });
 }

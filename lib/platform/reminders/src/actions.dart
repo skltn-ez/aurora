@@ -123,6 +123,12 @@ Future<void> _markHabitDone(
         who: 'user',
       );
     case 'count':
+      // A limit habit's Done logs one, never the whole goal: pressing the
+      // action once must not take a limit habit over it by itself.
+      if (habit.atMost) {
+        await repo.adjustCount(habit.id, payload.day, 1, who: 'user');
+        return;
+      }
       final times = habitReminderTimes(
         habit.reminderMinutes,
         habit.reminderEveryMinutes,

@@ -1530,6 +1530,44 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _atMostMeta = const VerificationMeta('atMost');
+  @override
+  late final GeneratedColumn<bool> atMost = GeneratedColumn<bool>(
+    'at_most',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("at_most" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _gapNudgeMeta = const VerificationMeta(
+    'gapNudge',
+  );
+  @override
+  late final GeneratedColumn<bool> gapNudge = GeneratedColumn<bool>(
+    'gap_nudge',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("gap_nudge" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _sourceMeta = const VerificationMeta('source');
   @override
   late final GeneratedColumn<String> source = GeneratedColumn<String>(
@@ -1575,6 +1613,9 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
     reminderEveryMinutes,
     reminderUntilMinutes,
     auto,
+    note,
+    atMost,
+    gapNudge,
     source,
     createdAtUtc,
     updatedAtUtc,
@@ -1669,6 +1710,24 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         auto.isAcceptableOrUnknown(data['auto']!, _autoMeta),
       );
     }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('at_most')) {
+      context.handle(
+        _atMostMeta,
+        atMost.isAcceptableOrUnknown(data['at_most']!, _atMostMeta),
+      );
+    }
+    if (data.containsKey('gap_nudge')) {
+      context.handle(
+        _gapNudgeMeta,
+        gapNudge.isAcceptableOrUnknown(data['gap_nudge']!, _gapNudgeMeta),
+      );
+    }
     if (data.containsKey('source')) {
       context.handle(
         _sourceMeta,
@@ -1750,6 +1809,18 @@ class $HabitsTable extends Habits with TableInfo<$HabitsTable, Habit> {
         DriftSqlType.bool,
         data['${effectivePrefix}auto'],
       )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      atMost: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}at_most'],
+      )!,
+      gapNudge: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}gap_nudge'],
+      )!,
       source: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}source'],
@@ -1802,6 +1873,18 @@ class Habit extends DataClass implements Insertable<Habit> {
   /// True when progress is filled automatically (e.g. step counter).
   final bool auto;
 
+  /// Why the habit exists or how to keep it, at most 200 characters, trimmed.
+  /// Added in schema version 4.
+  final String note;
+
+  /// For 'count' habits: [goal] is the most a day may have, not a target.
+  /// Added in schema version 4.
+  final bool atMost;
+
+  /// Remind about long gaps between logs (repeating reminders only).
+  /// Added in schema version 4.
+  final bool gapNudge;
+
   /// 'user' or 'aurora'.
   final String source;
   final String createdAtUtc;
@@ -1818,6 +1901,9 @@ class Habit extends DataClass implements Insertable<Habit> {
     this.reminderEveryMinutes,
     this.reminderUntilMinutes,
     required this.auto,
+    required this.note,
+    required this.atMost,
+    required this.gapNudge,
     required this.source,
     required this.createdAtUtc,
     required this.updatedAtUtc,
@@ -1848,6 +1934,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       map['reminder_until_minutes'] = Variable<int>(reminderUntilMinutes);
     }
     map['auto'] = Variable<bool>(auto);
+    map['note'] = Variable<String>(note);
+    map['at_most'] = Variable<bool>(atMost);
+    map['gap_nudge'] = Variable<bool>(gapNudge);
     map['source'] = Variable<String>(source);
     map['created_at_utc'] = Variable<String>(createdAtUtc);
     map['updated_at_utc'] = Variable<String>(updatedAtUtc);
@@ -1875,6 +1964,9 @@ class Habit extends DataClass implements Insertable<Habit> {
           ? const Value.absent()
           : Value(reminderUntilMinutes),
       auto: Value(auto),
+      note: Value(note),
+      atMost: Value(atMost),
+      gapNudge: Value(gapNudge),
       source: Value(source),
       createdAtUtc: Value(createdAtUtc),
       updatedAtUtc: Value(updatedAtUtc),
@@ -1902,6 +1994,9 @@ class Habit extends DataClass implements Insertable<Habit> {
         json['reminderUntilMinutes'],
       ),
       auto: serializer.fromJson<bool>(json['auto']),
+      note: serializer.fromJson<String>(json['note']),
+      atMost: serializer.fromJson<bool>(json['atMost']),
+      gapNudge: serializer.fromJson<bool>(json['gapNudge']),
       source: serializer.fromJson<String>(json['source']),
       createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
       updatedAtUtc: serializer.fromJson<String>(json['updatedAtUtc']),
@@ -1922,6 +2017,9 @@ class Habit extends DataClass implements Insertable<Habit> {
       'reminderEveryMinutes': serializer.toJson<int?>(reminderEveryMinutes),
       'reminderUntilMinutes': serializer.toJson<int?>(reminderUntilMinutes),
       'auto': serializer.toJson<bool>(auto),
+      'note': serializer.toJson<String>(note),
+      'atMost': serializer.toJson<bool>(atMost),
+      'gapNudge': serializer.toJson<bool>(gapNudge),
       'source': serializer.toJson<String>(source),
       'createdAtUtc': serializer.toJson<String>(createdAtUtc),
       'updatedAtUtc': serializer.toJson<String>(updatedAtUtc),
@@ -1940,6 +2038,9 @@ class Habit extends DataClass implements Insertable<Habit> {
     Value<int?> reminderEveryMinutes = const Value.absent(),
     Value<int?> reminderUntilMinutes = const Value.absent(),
     bool? auto,
+    String? note,
+    bool? atMost,
+    bool? gapNudge,
     String? source,
     String? createdAtUtc,
     String? updatedAtUtc,
@@ -1961,6 +2062,9 @@ class Habit extends DataClass implements Insertable<Habit> {
         ? reminderUntilMinutes.value
         : this.reminderUntilMinutes,
     auto: auto ?? this.auto,
+    note: note ?? this.note,
+    atMost: atMost ?? this.atMost,
+    gapNudge: gapNudge ?? this.gapNudge,
     source: source ?? this.source,
     createdAtUtc: createdAtUtc ?? this.createdAtUtc,
     updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
@@ -1984,6 +2088,9 @@ class Habit extends DataClass implements Insertable<Habit> {
           ? data.reminderUntilMinutes.value
           : this.reminderUntilMinutes,
       auto: data.auto.present ? data.auto.value : this.auto,
+      note: data.note.present ? data.note.value : this.note,
+      atMost: data.atMost.present ? data.atMost.value : this.atMost,
+      gapNudge: data.gapNudge.present ? data.gapNudge.value : this.gapNudge,
       source: data.source.present ? data.source.value : this.source,
       createdAtUtc: data.createdAtUtc.present
           ? data.createdAtUtc.value
@@ -2008,6 +2115,9 @@ class Habit extends DataClass implements Insertable<Habit> {
           ..write('reminderEveryMinutes: $reminderEveryMinutes, ')
           ..write('reminderUntilMinutes: $reminderUntilMinutes, ')
           ..write('auto: $auto, ')
+          ..write('note: $note, ')
+          ..write('atMost: $atMost, ')
+          ..write('gapNudge: $gapNudge, ')
           ..write('source: $source, ')
           ..write('createdAtUtc: $createdAtUtc, ')
           ..write('updatedAtUtc: $updatedAtUtc')
@@ -2028,6 +2138,9 @@ class Habit extends DataClass implements Insertable<Habit> {
     reminderEveryMinutes,
     reminderUntilMinutes,
     auto,
+    note,
+    atMost,
+    gapNudge,
     source,
     createdAtUtc,
     updatedAtUtc,
@@ -2047,6 +2160,9 @@ class Habit extends DataClass implements Insertable<Habit> {
           other.reminderEveryMinutes == this.reminderEveryMinutes &&
           other.reminderUntilMinutes == this.reminderUntilMinutes &&
           other.auto == this.auto &&
+          other.note == this.note &&
+          other.atMost == this.atMost &&
+          other.gapNudge == this.gapNudge &&
           other.source == this.source &&
           other.createdAtUtc == this.createdAtUtc &&
           other.updatedAtUtc == this.updatedAtUtc);
@@ -2064,6 +2180,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
   final Value<int?> reminderEveryMinutes;
   final Value<int?> reminderUntilMinutes;
   final Value<bool> auto;
+  final Value<String> note;
+  final Value<bool> atMost;
+  final Value<bool> gapNudge;
   final Value<String> source;
   final Value<String> createdAtUtc;
   final Value<String> updatedAtUtc;
@@ -2080,6 +2199,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.reminderEveryMinutes = const Value.absent(),
     this.reminderUntilMinutes = const Value.absent(),
     this.auto = const Value.absent(),
+    this.note = const Value.absent(),
+    this.atMost = const Value.absent(),
+    this.gapNudge = const Value.absent(),
     this.source = const Value.absent(),
     this.createdAtUtc = const Value.absent(),
     this.updatedAtUtc = const Value.absent(),
@@ -2097,6 +2219,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     this.reminderEveryMinutes = const Value.absent(),
     this.reminderUntilMinutes = const Value.absent(),
     this.auto = const Value.absent(),
+    this.note = const Value.absent(),
+    this.atMost = const Value.absent(),
+    this.gapNudge = const Value.absent(),
     this.source = const Value.absent(),
     required String createdAtUtc,
     required String updatedAtUtc,
@@ -2118,6 +2243,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Expression<int>? reminderEveryMinutes,
     Expression<int>? reminderUntilMinutes,
     Expression<bool>? auto,
+    Expression<String>? note,
+    Expression<bool>? atMost,
+    Expression<bool>? gapNudge,
     Expression<String>? source,
     Expression<String>? createdAtUtc,
     Expression<String>? updatedAtUtc,
@@ -2137,6 +2265,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       if (reminderUntilMinutes != null)
         'reminder_until_minutes': reminderUntilMinutes,
       if (auto != null) 'auto': auto,
+      if (note != null) 'note': note,
+      if (atMost != null) 'at_most': atMost,
+      if (gapNudge != null) 'gap_nudge': gapNudge,
       if (source != null) 'source': source,
       if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
       if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
@@ -2156,6 +2287,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     Value<int?>? reminderEveryMinutes,
     Value<int?>? reminderUntilMinutes,
     Value<bool>? auto,
+    Value<String>? note,
+    Value<bool>? atMost,
+    Value<bool>? gapNudge,
     Value<String>? source,
     Value<String>? createdAtUtc,
     Value<String>? updatedAtUtc,
@@ -2173,6 +2307,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
       reminderEveryMinutes: reminderEveryMinutes ?? this.reminderEveryMinutes,
       reminderUntilMinutes: reminderUntilMinutes ?? this.reminderUntilMinutes,
       auto: auto ?? this.auto,
+      note: note ?? this.note,
+      atMost: atMost ?? this.atMost,
+      gapNudge: gapNudge ?? this.gapNudge,
       source: source ?? this.source,
       createdAtUtc: createdAtUtc ?? this.createdAtUtc,
       updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
@@ -2216,6 +2353,15 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
     if (auto.present) {
       map['auto'] = Variable<bool>(auto.value);
     }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (atMost.present) {
+      map['at_most'] = Variable<bool>(atMost.value);
+    }
+    if (gapNudge.present) {
+      map['gap_nudge'] = Variable<bool>(gapNudge.value);
+    }
     if (source.present) {
       map['source'] = Variable<String>(source.value);
     }
@@ -2245,6 +2391,9 @@ class HabitsCompanion extends UpdateCompanion<Habit> {
           ..write('reminderEveryMinutes: $reminderEveryMinutes, ')
           ..write('reminderUntilMinutes: $reminderUntilMinutes, ')
           ..write('auto: $auto, ')
+          ..write('note: $note, ')
+          ..write('atMost: $atMost, ')
+          ..write('gapNudge: $gapNudge, ')
           ..write('source: $source, ')
           ..write('createdAtUtc: $createdAtUtc, ')
           ..write('updatedAtUtc: $updatedAtUtc, ')
@@ -10720,6 +10869,9 @@ typedef $$HabitsTableCreateCompanionBuilder = HabitsCompanion Function({
   Value<int?> reminderEveryMinutes,
   Value<int?> reminderUntilMinutes,
   Value<bool> auto,
+  Value<String> note,
+  Value<bool> atMost,
+  Value<bool> gapNudge,
   Value<String> source,
   required String createdAtUtc,
   required String updatedAtUtc,
@@ -10737,6 +10889,9 @@ typedef $$HabitsTableUpdateCompanionBuilder = HabitsCompanion Function({
   Value<int?> reminderEveryMinutes,
   Value<int?> reminderUntilMinutes,
   Value<bool> auto,
+  Value<String> note,
+  Value<bool> atMost,
+  Value<bool> gapNudge,
   Value<String> source,
   Value<String> createdAtUtc,
   Value<String> updatedAtUtc,
@@ -10845,6 +11000,21 @@ class $$HabitsTableFilterComposer
 
   ColumnFilters<bool> get auto => $composableBuilder(
     column: $table.auto,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get atMost => $composableBuilder(
+    column: $table.atMost,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get gapNudge => $composableBuilder(
+    column: $table.gapNudge,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10978,6 +11148,21 @@ class $$HabitsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get atMost => $composableBuilder(
+    column: $table.atMost,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get gapNudge => $composableBuilder(
+    column: $table.gapNudge,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get source => $composableBuilder(
     column: $table.source,
     builder: (column) => ColumnOrderings(column),
@@ -11041,6 +11226,15 @@ class $$HabitsTableAnnotationComposer
 
   GeneratedColumn<bool> get auto =>
       $composableBuilder(column: $table.auto, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<bool> get atMost =>
+      $composableBuilder(column: $table.atMost, builder: (column) => column);
+
+  GeneratedColumn<bool> get gapNudge =>
+      $composableBuilder(column: $table.gapNudge, builder: (column) => column);
 
   GeneratedColumn<String> get source =>
       $composableBuilder(column: $table.source, builder: (column) => column);
@@ -11145,6 +11339,9 @@ class $$HabitsTableTableManager
                 Value<int?> reminderEveryMinutes = const Value.absent(),
                 Value<int?> reminderUntilMinutes = const Value.absent(),
                 Value<bool> auto = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<bool> atMost = const Value.absent(),
+                Value<bool> gapNudge = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 Value<String> createdAtUtc = const Value.absent(),
                 Value<String> updatedAtUtc = const Value.absent(),
@@ -11161,6 +11358,9 @@ class $$HabitsTableTableManager
                 reminderEveryMinutes: reminderEveryMinutes,
                 reminderUntilMinutes: reminderUntilMinutes,
                 auto: auto,
+                note: note,
+                atMost: atMost,
+                gapNudge: gapNudge,
                 source: source,
                 createdAtUtc: createdAtUtc,
                 updatedAtUtc: updatedAtUtc,
@@ -11179,6 +11379,9 @@ class $$HabitsTableTableManager
                 Value<int?> reminderEveryMinutes = const Value.absent(),
                 Value<int?> reminderUntilMinutes = const Value.absent(),
                 Value<bool> auto = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<bool> atMost = const Value.absent(),
+                Value<bool> gapNudge = const Value.absent(),
                 Value<String> source = const Value.absent(),
                 required String createdAtUtc,
                 required String updatedAtUtc,
@@ -11195,6 +11398,9 @@ class $$HabitsTableTableManager
                 reminderEveryMinutes: reminderEveryMinutes,
                 reminderUntilMinutes: reminderUntilMinutes,
                 auto: auto,
+                note: note,
+                atMost: atMost,
+                gapNudge: gapNudge,
                 source: source,
                 createdAtUtc: createdAtUtc,
                 updatedAtUtc: updatedAtUtc,

@@ -150,7 +150,7 @@ void main() {
     expect(find.text('Repeat on'), findsOneWidget);
     expect(find.text('Remind me'), findsOneWidget);
 
-    await tester.enterText(find.byType(TextField), 'Stretch');
+    await tester.enterText(find.byType(TextField).first, 'Stretch');
     await tester.pump();
     await tester.tap(find.text('Add habit'));
     await settle(tester);

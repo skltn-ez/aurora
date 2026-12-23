@@ -348,6 +348,12 @@ class ReminderSync {
             ) !=
             null;
         final done = HabitRepository.isDone(h, stepCounts[h.id] ?? 0, entry);
+        final bool logged =
+            entry != null &&
+            (entry.value > 0 || (entry.doneSteps ?? '').isNotEmpty);
+        final DateTime? lastLogAtUtc = logged
+            ? DateTime.tryParse(entry.atUtc)?.toUtc()
+            : null;
         habits.add(
           HabitReminderItem(
             id: h.id,
@@ -361,6 +367,10 @@ class ReminderSync {
             // every hour means every hour. Repeating count/steps still stop
             // once their goal is reached.
             done: repeating && h.kind == 'check' ? false : done,
+            atMost: h.atMost,
+            gapNudge: h.gapNudge,
+            note: h.note,
+            lastLogAtUtc: lastLogAtUtc,
           ),
         );
       }

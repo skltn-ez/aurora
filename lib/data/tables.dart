@@ -115,6 +115,18 @@ class Habits extends Table {
   /// True when progress is filled automatically (e.g. step counter).
   BoolColumn get auto => boolean().withDefault(const Constant(false))();
 
+  /// Why the habit exists or how to keep it, at most 200 characters, trimmed.
+  /// Added in schema version 4.
+  TextColumn get note => text().withDefault(const Constant(''))();
+
+  /// For 'count' habits: [goal] is the most a day may have, not a target.
+  /// Added in schema version 4.
+  BoolColumn get atMost => boolean().withDefault(const Constant(false))();
+
+  /// Remind about long gaps between logs (repeating reminders only).
+  /// Added in schema version 4.
+  BoolColumn get gapNudge => boolean().withDefault(const Constant(true))();
+
   /// 'user' or 'aurora'.
   TextColumn get source => text().withDefault(const Constant('user'))();
 

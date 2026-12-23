@@ -233,9 +233,13 @@ void main() {
     await _openEdit(tester, 'Stretch', 'Every 1 hour 30 min');
 
     expect(find.text('1 hour 30 min'), findsOneWidget);
+    await tester.ensureVisible(find.bySemanticsLabel('More, every'));
+    await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('More, every'));
     await tester.pump();
     expect(find.text('2 hours'), findsOneWidget);
+    await tester.ensureVisible(find.bySemanticsLabel('Less, every'));
+    await tester.pumpAndSettle();
     await tester.tap(find.bySemanticsLabel('Less, every'));
     await tester.pump();
     expect(find.text('1 hour'), findsOneWidget);
