@@ -365,6 +365,7 @@ AiUnderstanding parseUnderstanding(
 
   // Every field of every action is checked, even the ones it does not use.
   final List<LocalAgentResult> results = <LocalAgentResult>[];
+  final Set<String> seen = <String>{};
   var askedQuestion = false;
   for (final Object? entry in rawActions) {
     if (entry is! Map<String, Object?>) {
@@ -378,6 +379,11 @@ AiUnderstanding parseUnderstanding(
       ..putIfAbsent('group', () => '');
     _checkKeys(action, _actionKeys);
     _checkAllFields(action, today: today, currency: currency);
+    // The same action twice in one answer is a broken answer, not a request
+    // to do it twice.
+    if (!seen.add(_actionSignature(action))) {
+      throw const AiError(AiErrorKind.badResponse);
+    }
     final LocalAgentResult? result = _actionResult(action, today, currency);
     if (action['action'] == 'question') askedQuestion = true;
     if (result != null) {
@@ -396,6 +402,36 @@ AiUnderstanding parseUnderstanding(
   );
 }
 
+/// A stable string for one action object, so the same action repeated in a
+/// single answer can be spotted. Keys are sorted; list order is kept.
+String _actionSignature(Map<String, Object?> m) {
+  String enc(Object? v) {
+    if (v is Map) {
+      final List<String> keys = v.keys.map((Object? k) => '$k').toList()
+        ..sort();
+      final String body = keys
+          .map((String k) => '${jsonEncode(k)}:${enc(v[k])}')
+          .join(',');
+      return '{$body}';
+    }
+    if (v is List) {
+      return '[${v.map(enc).join(',')}]';
+    }
+    if (v is num) {
+      final double d = v.toDouble();
+      // 10 and 10.0 are the same value and must share a signature.
+      if (d == d.roundToDouble() &&
+          d >= -9007199254740992 &&
+          d <= 9007199254740992) {
+        return '${d.toInt()}';
+      }
+    }
+    return jsonEncode(v);
+  }
+
+  return enc(m);
+}
+
 /// One validated action object to its app-level result, or null for
 /// `none`/`question` (the answer text carries those).
 LocalAgentResult? _actionResult(
@@ -408,7 +444,7 @@ LocalAgentResult? _actionResult(
     'none' || 'question' => null,
     'add_task' => AddTask(
       title: _str(m, 'title', max: 200),
-      day: _day(m, 'day', today) ?? today,
+      day: _newTaskDay(m, today),
       time: _time(m, 'time'),
       leadMinutes: _int(m, 'lead_minutes', min: 0, max: 1440),
       repeat: _repeat(m),
@@ -445,20 +481,52 @@ LocalAgentResult? _actionResult(
   };
 }
 
+/// The day a new task is for. "" means today. A day before today is a broken
+/// answer: a task cannot be scheduled in the past.
+DateTime _newTaskDay(Map<String, Object?> m, DateTime today) {
+  final DateTime? day = _day(m, 'day', today);
+  if (day == null) return today;
+  // Both in the same zone: [today] may be a UTC date.
+  if (day.isBefore(DateTime(today.year, today.month, today.day))) {
+    throw const AiError(AiErrorKind.badResponse);
+  }
+  return day;
+}
+
 /// One `add_habit` action. 0 in every_minutes or until_minutes means the
-/// habit does not repeat through the day, and no end without a gap.
+/// habit does not repeat through the day, and no end without a gap. A gap is
+/// 15 to 720 minutes and the end minute must come after the first reminder.
 LocalAgentResult _addHabit(Map<String, Object?> m) {
-  final int every = _int(m, 'every_minutes', min: 0, max: 1440);
+  final int every = _int(m, 'every_minutes', min: 0, max: 720);
+  if (every != 0 && every < 15) {
+    throw const AiError(AiErrorKind.badResponse);
+  }
   final int until = _int(m, 'until_minutes', min: 0, max: 1439);
+  final LocalTime? time = _time(m, 'time');
+  if (every != 0 && until != 0) {
+    // With no time the app rings from 8:00 am, so the window still has a
+    // known start.
+    final int start = time == null ? 8 * 60 : time.minutesSinceMidnight;
+    if (until <= start) {
+      throw const AiError(AiErrorKind.badResponse);
+    }
+  }
+  final HabitKind kind = HabitKind.values.byName(
+    _enumField(m, 'habit_kind', const {'check', 'count', 'steps'}),
+  );
+  final double goal = _num(m, 'goal', min: 0, max: 100000);
+  // Only a counted habit needs a goal. The others leave it at 0, like every
+  // field they do not use.
+  if (goal == 0 && kind == HabitKind.count) {
+    throw const AiError(AiErrorKind.badResponse);
+  }
   return AddHabit(
     name: _str(m, 'habit', max: 60),
-    kind: HabitKind.values.byName(
-      _enumField(m, 'habit_kind', const {'check', 'count', 'steps'}),
-    ),
-    goal: _num(m, 'goal', min: 0, max: 100000),
+    kind: kind,
+    goal: goal,
     unit: _str(m, 'unit', max: 20, allowEmpty: true),
     repeat: _repeat(m),
-    time: _time(m, 'time'),
+    time: time,
     everyMinutes: every == 0 ? null : every,
     untilMinutes: every == 0 || until == 0 ? null : until,
   );
@@ -709,6 +777,11 @@ TaskRepeat _repeat(Map<String, Object?> m) {
     }
     days.add(day.toInt());
   }
+  // TaskRepeat.weekly turns an empty day set into "never"; a weekly repeat
+  // that names no day is a broken answer, not a never repeat.
+  if (type == 'weekly' && days.isEmpty) {
+    throw const AiError(AiErrorKind.badResponse);
+  }
   return switch (type) {
     'never' => const TaskRepeat.never(),
     'daily' => const TaskRepeat.daily(),
@@ -728,7 +801,7 @@ void _checkAllFields(
   _day(m, 'day', today);
   _time(m, 'time');
   _int(m, 'lead_minutes', min: 0, max: 1440);
-  _int(m, 'every_minutes', min: 0, max: 1440);
+  _int(m, 'every_minutes', min: 0, max: 720);
   _int(m, 'until_minutes', min: 0, max: 1439);
   _repeat(m);
   _str(m, 'habit', max: 60, allowEmpty: true);
