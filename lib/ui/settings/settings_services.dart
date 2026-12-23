@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/restore.dart';
 import '../../platform/reminders/reminders.dart';
 import '../../platform/updates/updates.dart';
 
@@ -510,7 +511,8 @@ class UnavailableCalendarsPort implements CalendarsPort {
   Future<bool> syncNow() async => false;
 }
 
-/// Export and delete-everything, as the Your data pane needs them.
+/// Export, put a copy back and delete-everything, as the Your data pane
+/// needs them.
 abstract class DataPort {
   /// False until export/delete is wired in.
   bool get isAvailable;
@@ -518,6 +520,16 @@ abstract class DataPort {
   /// Write the export file and return where it was saved, or null when it
   /// could not be written.
   Future<String?> exportFile();
+
+  /// The text of the copy the person chose, or null when the picker closed.
+  /// Throws [RestoreException] when the file cannot be read as a copy.
+  Future<String?> pickCopy();
+
+  /// Check [json] and count its rows without writing anything.
+  RestorePreview previewCopy(String json);
+
+  /// Replace everything in Aurora with [json].
+  Future<void> putBack(String json);
 
   /// Delete everything. There is no undo: the change log goes with it.
   Future<bool> deleteEverything();
@@ -532,6 +544,18 @@ class UnavailableDataPort implements DataPort {
 
   @override
   Future<String?> exportFile() async => null;
+
+  @override
+  Future<String?> pickCopy() async => null;
+
+  @override
+  RestorePreview previewCopy(String json) =>
+      throw const RestoreException(RestoreProblem.damaged);
+
+  @override
+  Future<void> putBack(String json) async {
+    throw const RestoreException(RestoreProblem.damaged);
+  }
 
   @override
   Future<bool> deleteEverything() async => false;

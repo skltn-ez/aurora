@@ -25,6 +25,16 @@ class _FakeDataPort implements DataPort {
   Future<String?> exportFile() async => null;
 
   @override
+  Future<String?> pickCopy() async => null;
+
+  @override
+  RestorePreview previewCopy(String json) =>
+      throw const RestoreException(RestoreProblem.damaged);
+
+  @override
+  Future<void> putBack(String json) async {}
+
+  @override
   Future<bool> deleteEverything() async {
     deleteCalls++;
     await gate?.future;

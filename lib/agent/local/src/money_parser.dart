@@ -83,6 +83,41 @@ int _multiplierOf(String suffix) {
   };
 }
 
+/// The clarification question for a number followed by a conflicting scale.
+/// A value of 1000 or more followed by a scale word can mean either the
+/// number itself or that number multiplied by the scale.
+String? unclearAmountSuggestion(String text) {
+  final RegExp pattern = RegExp(
+    r'\b(\d[\d,]*(?:\.\d{1,2})?)\s*(k|thousands?|lakhs?|crores?)\b',
+    caseSensitive: false,
+  );
+  for (final RegExpMatch match in pattern.allMatches(text)) {
+    final num? amount = num.tryParse(match.group(1)!.replaceAll(',', ''));
+    if (amount == null || amount < 1000) {
+      continue;
+    }
+    final int multiplier = _multiplierOf(match.group(2)!);
+    return 'Did you mean ${_formatClarificationAmount(amount)} or '
+        '${_formatClarificationAmount(amount * multiplier)}?';
+  }
+  return null;
+}
+
+String _formatClarificationAmount(num value) {
+  final String raw = value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value
+            .toStringAsFixed(2)
+            .replaceFirst(RegExp(r'0+$'), '')
+            .replaceFirst(RegExp(r'\.$'), '');
+  final List<String> parts = raw.split('.');
+  final String whole = parts.first.replaceAllMapped(
+    RegExp(r'\B(?=(\d{3})+(?!\d))'),
+    (Match _) => ',',
+  );
+  return parts.length == 1 ? whole : '$whole.${parts.last}';
+}
+
 /// Minor units for "1.5k", "2 lakh", "1.25 crore" — integer math only.
 int _scaledMinorUnits(String number, int multiplier) {
   final String cleaned = number.replaceAll(',', '');

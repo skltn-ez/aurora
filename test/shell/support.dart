@@ -289,6 +289,14 @@ ShellEnv buildShellEnv(
       ctx: clock,
       keys: store,
       cancelAlarms: () async {},
+      afterRestore: () async {
+        try {
+          await services.syncReminders();
+        } catch (_) {}
+        try {
+          await services.syncCalendar(force: true);
+        } catch (_) {}
+      },
     ),
   );
 }

@@ -165,7 +165,26 @@ final class ShellEnv {
       ),
       reminders: AuroraRemindersPort(),
       data: OwnServicesDataPort(
-        inner: AuroraDataPort(db: db, ctx: clock, keys: keys),
+        inner: AuroraDataPort(
+          db: db,
+          ctx: clock,
+          keys: keys,
+          afterRestore: () async {
+            // The same calls the services table watches make after data
+            // changes: reminders are replanned and the phone calendar is read
+            // again, since a restore clears the local events.
+            try {
+              await services.syncReminders();
+            } catch (_) {
+              // A failed reminder plan must not skip the calendar sync.
+            }
+            try {
+              await services.syncCalendar(force: true);
+            } catch (_) {
+              // The calendar is read again on resume or the next change.
+            }
+          },
+        ),
         ownServices: vault.ownServices,
       ),
       zoneChanges: zoneChanges,
@@ -230,6 +249,15 @@ final class OwnServicesDataPort implements DataPort {
 
   @override
   Future<String?> exportFile() => inner.exportFile();
+
+  @override
+  Future<String?> pickCopy() => inner.pickCopy();
+
+  @override
+  RestorePreview previewCopy(String json) => inner.previewCopy(json);
+
+  @override
+  Future<void> putBack(String json) => inner.putBack(json);
 
   @override
   Future<bool> deleteEverything() async {

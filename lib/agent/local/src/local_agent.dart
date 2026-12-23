@@ -15,6 +15,7 @@ import 'money_parser.dart';
 import 'question_parser.dart';
 import 'smalltalk_parser.dart';
 import 'task_parser.dart';
+import 'reference_words.dart';
 
 class LocalAgent {
   const LocalAgent();
@@ -59,6 +60,20 @@ class LocalAgent {
     }
     if (_isQuestionShaped(trimmed)) {
       return const NotUnderstood(suggestion: _suggestion);
+    }
+
+    if (pointsAtEarlierMessage(trimmed)) {
+      return const NotUnderstood(
+        asks: true,
+        suggestion:
+            'What should I add? Say it in one message, such as "2000 income '
+            'from my brother".',
+      );
+    }
+
+    final String? unclearAmount = unclearAmountSuggestion(trimmed);
+    if (unclearAmount != null) {
+      return NotUnderstood(suggestion: unclearAmount, asks: true);
     }
 
     // "remind me on 32 december", "30 february", "25:00": not real times.

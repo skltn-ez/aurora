@@ -191,7 +191,7 @@ extension _Replacement on AssistantEngine {
       }
 
       if (parsed is NotUnderstood || _unknownFood(parsed)) {
-        final request = await _requests.build(text);
+        final request = await _requests.build(text, replaces: replaces);
         final token = AiCancelToken();
         _remoteToken = token;
         late RemoteOutcome<AiUnderstanding> outcome;

@@ -4,10 +4,13 @@
 /// money or food only when the question is about them.
 library;
 
+import 'dart:convert';
+
 import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/matching.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
+import 'package:drift/drift.dart';
 
 final RegExp _moneyWords = RegExp(
   r'\b(money|spent|spend|spending|budget|cost|costs|paid|pay|income|salary|'
@@ -20,6 +23,9 @@ final RegExp _foodWords = RegExp(
   r'snack|hungry|protein|carbs?|fat)\b',
   caseSensitive: false,
 );
+
+/// Shown in place of a message that held a secret.
+const String privateNote = 'Private text, not saved';
 
 class RequestBuilder {
   RequestBuilder({
@@ -38,7 +44,7 @@ class RequestBuilder {
   final SettingsRepository settings;
   final MoneyRepository money;
 
-  Future<AiRequest> build(String text) async {
+  Future<AiRequest> build(String text, {String? replaces}) async {
     final today = ctx.today();
     final horizon = addDays(today, 7);
     final currency = await settings.getString(SettingKeys.currency) ?? 'Rs';
@@ -73,6 +79,7 @@ class RequestBuilder {
     ];
 
     final foodToday = aboutFood ? await _foodToday(today) : <String>[];
+    final recent = await _recentMessages(text, replaces: replaces);
 
     return AiRequest(
       text: text,
@@ -80,6 +87,7 @@ class RequestBuilder {
       timeZone: zone.isEmpty ? ctx.zoneName : zone,
       currency: currency,
       memoryFacts: [for (final f in facts) f.content],
+      recent: recent,
       data: AiAppData(
         tasks: open,
         habits: habits,
@@ -87,6 +95,84 @@ class RequestBuilder {
         spendingThisMonth: spending,
       ),
     );
+  }
+
+  Future<List<String>> _recentMessages(String text, {String? replaces}) async {
+    final rows = await (db.select(
+      db.chatMessages,
+    )..orderBy([(m) => OrderingTerm.asc(m.seq)])).get();
+    var cutoff = rows.length;
+    String? currentId;
+    if (replaces != null) {
+      cutoff = rows.indexWhere((row) => row.id == replaces);
+      if (cutoff < 0) return const [];
+    } else {
+      for (var i = rows.length - 1; i >= 0; i--) {
+        if (rows[i].who == 'me' && rows[i].body == text) {
+          currentId = rows[i].id;
+          break;
+        }
+      }
+    }
+
+    // A refused secret is stored only as a note. Its whole assistant turn is
+    // omitted too, so neither the placeholder nor its reply becomes context.
+    final privateTurnIds = <String>{};
+    var inPrivateTurn = false;
+    for (final row in rows.take(cutoff)) {
+      if (row.who == 'me') {
+        inPrivateTurn = row.body == privateNote;
+      } else if (inPrivateTurn) {
+        privateTurnIds.add(row.id);
+      }
+      if (row.who == 'me' && inPrivateTurn) privateTurnIds.add(row.id);
+    }
+
+    final now = ctx.clock().toUtc();
+    final candidates = <ChatMessage>[];
+    for (final row in rows.take(cutoff)) {
+      final at = DateTime.tryParse(row.atUtc)?.toUtc();
+      if (at == null ||
+          at.isAfter(now) ||
+          now.difference(at) > const Duration(minutes: 30) ||
+          row.id == currentId) {
+        continue;
+      }
+      candidates.add(row);
+    }
+    final lastSix = candidates.skip(
+      candidates.length > 6 ? candidates.length - 6 : 0,
+    );
+    final recent = <String>[];
+    for (final row in lastSix) {
+      if (privateTurnIds.contains(row.id)) continue;
+      final String? message = _recentMessageText(row);
+      if (message == null || message.isEmpty || secretKindIn(message) != null) {
+        continue;
+      }
+      final who = row.who == 'me' ? 'User: ' : 'Aurora: ';
+      recent.add(cleanText('$who$message', 200));
+    }
+    return recent;
+  }
+
+  String? _recentMessageText(ChatMessage row) {
+    if (row.who == 'card') {
+      final payload = row.payload;
+      if (payload == null) return null;
+      try {
+        final value = jsonDecode(payload);
+        final card = CardPayload.fromJson(value);
+        if (card == null || card.title.isEmpty) return null;
+        return [card.title, if (card.detail.isNotEmpty) card.detail].join('\n');
+      } on FormatException {
+        return null;
+      }
+    }
+    if (row.who != 'me' && row.who != 'aurora' && row.who != 'text') {
+      return null;
+    }
+    return row.body;
   }
 
   Future<List<String>> _monthSpend(String today, String currency) async {

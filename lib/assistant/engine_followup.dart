@@ -1,8 +1,5 @@
 part of 'engine.dart';
 
-/// What the chat shows in place of a refused secret.
-const String privateNote = 'Private text, not saved';
-
 /// The answer when the user ends a pending reminder.
 const String cancelledAnswer = 'Okay, nothing added.';
 

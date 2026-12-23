@@ -1,8 +1,13 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/data/data.dart';
+import 'package:aurora/shell/ports/data_port.dart';
 import 'package:aurora/shell/shell_env.dart';
 import 'package:aurora/ui/settings/keys_pane.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../agent/remote/support.dart';
@@ -30,12 +35,30 @@ final class _InnerData implements DataPort {
 
   final bool result;
   int deleteCalls = 0;
+  String? picked;
+  final RestorePreview preview = const RestorePreview(
+    exportedAtUtc: null,
+    tasks: 1,
+    habits: 2,
+    meals: 3,
+    transactions: 4,
+  );
+  final List<String> putBacks = <String>[];
 
   @override
   bool get isAvailable => true;
 
   @override
   Future<String?> exportFile() async => null;
+
+  @override
+  Future<String?> pickCopy() async => picked;
+
+  @override
+  RestorePreview previewCopy(String json) => preview;
+
+  @override
+  Future<void> putBack(String json) async => putBacks.add(json);
 
   @override
   Future<bool> deleteEverything() async {
@@ -145,12 +168,77 @@ void main() {
   });
 
   test('export and availability pass through to the inner port', () async {
+    final _InnerData inner = _InnerData()..picked = '{"app":"aurora"}';
     final OwnServicesDataPort port = OwnServicesDataPort(
-      inner: _InnerData(),
+      inner: inner,
       ownServices: OwnServiceStore(MemorySecretStore()),
     );
 
     expect(port.isAvailable, isTrue);
     expect(await port.exportFile(), isNull);
+    expect(await port.pickCopy(), '{"app":"aurora"}');
+    expect(port.previewCopy('{"copy":1}'), same(inner.preview));
+    await port.putBack('{"copy":1}');
+    expect(inner.putBacks, <String>['{"copy":1}']);
+  });
+
+  test('putBack cancels alarms only after a successful restore', () async {
+    final Env data = shellEnvData();
+    addTearDown(data.close);
+    await data.tasks.createTask(
+      title: 'Dentist on Thursday',
+      day: '2025-12-22',
+    );
+    final String copy = await data.export.exportJson();
+    await data.tasks.createTask(
+      title: 'Written after the copy',
+      day: '2025-12-23',
+    );
+
+    final MemoryKeys keys = MemoryKeys()..saved['claude'] = 'k3y4';
+    final List<String> events = <String>[];
+    final List<String> titlesAtCancel = <String>[];
+    String picked = copy;
+    final AuroraDataPort port = AuroraDataPort(
+      db: data.db,
+      ctx: data.ctx,
+      keys: keys,
+      cancelAlarms: () async {
+        events.add('cancel');
+        titlesAtCancel.addAll(
+          (await data.db.select(data.db.tasks).get()).map((Task t) => t.title),
+        );
+      },
+      afterRestore: () async {
+        events.add('after');
+      },
+      pickFile: () async => XFile.fromData(
+        Uint8List.fromList(utf8.encode(picked)),
+        name: 'aurora-copy.json',
+      ),
+    );
+
+    final String? pickedCopy = await port.pickCopy();
+    expect(pickedCopy, copy);
+    await port.putBack(pickedCopy!);
+
+    expect(events, <String>['cancel', 'after']);
+    expect(titlesAtCancel, contains('Dentist on Thursday'));
+    expect(titlesAtCancel, isNot(contains('Written after the copy')));
+    expect(keys.saved, <String, String>{'claude': 'k3y4'});
+
+    picked = '{"app":"not aurora"}';
+    final String? badCopy = await port.pickCopy();
+    await expectLater(
+      port.putBack(badCopy!),
+      throwsA(
+        isA<RestoreException>().having(
+          (RestoreException e) => e.problem,
+          'problem',
+          RestoreProblem.notAurora,
+        ),
+      ),
+    );
+    expect(events, <String>['cancel', 'after']);
   });
 }

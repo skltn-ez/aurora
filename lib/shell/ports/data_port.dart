@@ -3,13 +3,19 @@
 /// empties the database, chat included.
 library;
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:aurora/data/data.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+
+/// Opens the picker and returns the chosen file, or null when it is closed.
+typedef RestoreFilePicker = Future<XFile?> Function();
 
 /// [DataPort] over the database and the phone.
 final class AuroraDataPort implements DataPort {
@@ -18,6 +24,8 @@ final class AuroraDataPort implements DataPort {
     required this.ctx,
     required this.keys,
     this.cancelAlarms,
+    this.afterRestore,
+    this.pickFile,
   });
 
   final AuroraDatabase db;
@@ -26,6 +34,17 @@ final class AuroraDataPort implements DataPort {
 
   /// Cancels every scheduled alarm. Defaults to the notification plugin.
   final Future<void> Function()? cancelAlarms;
+
+  /// Runs after a restore succeeded and the old alarms were cancelled, so
+  /// the shell can plan reminders and read the calendar again.
+  final Future<void> Function()? afterRestore;
+
+  final RestoreFilePicker? pickFile;
+
+  late final RestoreService _restore = RestoreService(db);
+
+  /// 50 MB: larger files are refused before they are read into memory.
+  static const int _maxCopyBytes = 50 * 1024 * 1024;
 
   @override
   bool get isAvailable => true;
@@ -44,6 +63,45 @@ final class AuroraDataPort implements DataPort {
       return file.path;
     } catch (_) {
       return null;
+    }
+  }
+
+  @override
+  Future<String?> pickCopy() async {
+    // No type filter: Android does not know the type of every .json file.
+    final RestoreFilePicker choose = pickFile ?? () => openFile();
+    final XFile? file = await choose();
+    if (file == null) return null;
+    if (await file.length() > _maxCopyBytes) {
+      throw const RestoreException(RestoreProblem.damaged);
+    }
+    final Uint8List bytes = await file.readAsBytes();
+    if (bytes.length > _maxCopyBytes) {
+      throw const RestoreException(RestoreProblem.damaged);
+    }
+    try {
+      return utf8.decode(bytes);
+    } on FormatException {
+      throw const RestoreException(RestoreProblem.notAurora);
+    }
+  }
+
+  @override
+  RestorePreview previewCopy(String json) => _restore.preview(json);
+
+  @override
+  Future<void> putBack(String json) async {
+    await _restore.restore(json);
+    try {
+      await (cancelAlarms ?? _cancelAll)();
+    } catch (_) {
+      // The data is already back; a notification plugin failure must not
+      // turn a successful restore into "Nothing was changed".
+    }
+    try {
+      await afterRestore?.call();
+    } catch (_) {
+      // Reminders are still watched and planned on the next change or resume.
     }
   }
 

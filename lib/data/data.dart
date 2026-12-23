@@ -20,6 +20,7 @@ export 'repositories/settings_repository.dart';
 export 'repositories/suggestion_repository.dart';
 export 'repositories/task_repository.dart';
 export 'repositories/group_repository.dart';
+export 'restore.dart';
 export 'settings_keys.dart';
 export 'snapshots.dart';
 export 'tables.dart';

@@ -5,6 +5,7 @@
 /// caller uses the built-in parser instead.
 library;
 
+import 'dart:async';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -132,16 +133,27 @@ final class RemoteAgent {
     AiService.gemini,
   ];
 
+  /// Understands one message.
+  ///
+  /// With [limit], the whole call ends by then: every service, wait and HTTP
+  /// request is inside one deadline. The request in flight is really aborted
+  /// and the outcome is [RemoteUnavailableReason.timeout]. Without [limit] the
+  /// services keep their own timeouts. A user cancel by [cancel] always gives
+  /// [RemoteCancelled], also just before the limit.
   Future<RemoteOutcome<AiUnderstanding>> understand(
     AiRequest request, {
     AiCancelToken? cancel,
+    Duration? limit,
   }) async {
     final RemoteOptions o = await _options();
+    final AiCancelToken? token = limit == null ? cancel : _withLimit(cancel);
     return _run<AiUnderstanding>(
       o,
-      cancel,
+      token,
       (AiProvider provider, AiCancelToken? token) =>
           provider.understand(request, quality: o.quality, cancel: token),
+      limit: limit,
+      user: cancel,
     );
   }
 
@@ -259,24 +271,93 @@ final class RemoteAgent {
     AiError(AiErrorKind.notConfigured).userMessage,
   );
 
+  /// The service took too long, by its own timeout or by the caller's limit.
+  RemoteUnavailable<T> _tooSlow<T>([AiService? service]) =>
+      RemoteUnavailable<T>(
+        RemoteUnavailableReason.timeout,
+        AiError(AiErrorKind.timeout).userMessage,
+        service: service,
+      );
+
+  /// A token that the services see: it fires when the user cancels, and the
+  /// deadline cancels it too. Cancelling it never cancels the user's token, so
+  /// the two reasons stay apart.
+  AiCancelToken _withLimit(AiCancelToken? user) {
+    final AiCancelToken token = AiCancelToken();
+    if (user != null) {
+      if (user.isCancelled) {
+        token.cancel();
+      } else {
+        unawaited(user.abortTrigger.then((void _) => token.cancel()));
+      }
+    }
+    return token;
+  }
+
   Future<RemoteOutcome<T>> _run<T>(
     RemoteOptions o,
     AiCancelToken? cancel,
     Future<T> Function(AiProvider provider, AiCancelToken? token) call, {
     bool forPhoto = false,
+    Duration? limit,
+    AiCancelToken? user,
   }) async {
-    if (cancel?.isCancelled ?? false) {
-      return RemoteCancelled<T>();
+    if (limit == null) {
+      return _attempt<T>(o, cancel, call, forPhoto: forPhoto);
     }
+    // One deadline for the whole call: services, waits and HTTP together.
+    Timer? timer;
+    bool reached = false;
+    timer = Timer(limit, () {
+      reached = true;
+      cancel?.cancel();
+    });
+    try {
+      return await _attempt<T>(
+        o,
+        cancel,
+        call,
+        forPhoto: forPhoto,
+        limitReached: () => reached,
+        user: user,
+      );
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  Future<RemoteOutcome<T>> _attempt<T>(
+    RemoteOptions o,
+    AiCancelToken? cancel,
+    Future<T> Function(AiProvider provider, AiCancelToken? token) call, {
+    bool forPhoto = false,
+    bool Function()? limitReached,
+    AiCancelToken? user,
+  }) async {
+    final bool Function() late = limitReached ?? _never;
+    RemoteOutcome<T>? stop() {
+      // A user cancel wins over the limit, even when both fired.
+      if (user?.isCancelled ?? false) return RemoteCancelled<T>();
+      if (late()) return _tooSlow<T>();
+      if (cancel?.isCancelled ?? false) return RemoteCancelled<T>();
+      return null;
+    }
+
+    final RemoteOutcome<T>? early = stop();
+    if (early != null) return early;
     final List<AiService> services = await order(o, forPhoto);
     if (services.isEmpty) {
       return _noKey<T>();
     }
+    final RemoteOutcome<T>? stopped = stop();
+    if (stopped != null) return stopped;
 
     AiError? last;
     AiService? lastService;
     int tried = 0;
     for (final AiService service in services) {
+      final RemoteOutcome<T>? before = stop();
+      if (before != null) return before;
       final AiProvider provider;
       if (service == AiService.own) {
         final String? id = o.ownServiceId;
@@ -293,10 +374,23 @@ final class RemoteAgent {
         provider = providerFor(service, key, transport);
       }
       tried++;
+      lastService = service;
       try {
         final T value = await call(provider, cancel);
+        // An answer that lands after the deadline is not used.
+        final RemoteOutcome<T>? after = stop();
+        if (after != null) {
+          if (user?.isCancelled ?? false) return RemoteCancelled<T>();
+          return _tooSlow<T>(service);
+        }
         return RemoteAnswered<T>(service, value);
       } on AiError catch (e) {
+        if (user?.isCancelled ?? false) {
+          return RemoteCancelled<T>();
+        }
+        if (late()) {
+          return _tooSlow<T>(service);
+        }
         if (e.kind == AiErrorKind.cancelled) {
           return RemoteCancelled<T>();
         }
@@ -314,9 +408,13 @@ final class RemoteAgent {
     if (last == null) {
       return _noKey<T>();
     }
+    // A late service timeout is the caller's limit showing through, so it gets
+    // the usual timeout message even if another key was tried.
+    if (last.kind == AiErrorKind.timeout) {
+      return _tooSlow<T>(lastService);
+    }
     final RemoteUnavailableReason reason = switch (last.kind) {
       AiErrorKind.offline => RemoteUnavailableReason.offline,
-      AiErrorKind.timeout => RemoteUnavailableReason.timeout,
       _ when last.fallbackable && tried > 1 =>
         RemoteUnavailableReason.allKeysFailed,
       _ => RemoteUnavailableReason.failed,
@@ -334,3 +432,6 @@ final class RemoteAgent {
     );
   }
 }
+
+/// The stand-in for "no limit" in [_RemoteAgent._attempt].
+bool _never() => false;

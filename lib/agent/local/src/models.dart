@@ -418,7 +418,15 @@ final class Several extends LocalAgentResult {
 }
 
 final class NotUnderstood extends LocalAgentResult {
-  const NotUnderstood({required this.suggestion, super.spans});
+  const NotUnderstood({
+    required this.suggestion,
+    this.asks = false,
+    super.spans,
+  });
+
+  /// True when [suggestion] asks about this very message (what "it" is, which
+  /// amount), instead of the general examples.
+  final bool asks;
 
   final String suggestion;
 }

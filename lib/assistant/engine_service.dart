@@ -54,7 +54,9 @@ extension _ServiceAnswers on AssistantEngine {
         ];
       case RemoteUnavailable(:final reason, :final message, :final keyRefused):
         if (reason == RemoteUnavailableReason.noKey) {
-          if (_unknownFood(parsed)) return [await _offline(parsed)];
+          if (_unknownFood(parsed) || _asks(parsed)) {
+            return [await _offline(parsed)];
+          }
           return [
             const SayStep(
               "I didn't understand that. $suggestionText Add an AI key "
@@ -67,7 +69,7 @@ extension _ServiceAnswers on AssistantEngine {
           // Never offer the camera here: a photo needs the same key.
           final rest = _unknownFood(parsed)
               ? "I don't know the calories for that food yet."
-              : suggestionText;
+              : _hint(parsed);
           return [SayStep('$message $rest', action: TextAction.openKeys)];
         }
         return [await _failedAnswer(message, parsed)];
@@ -149,7 +151,7 @@ extension _ServiceAnswers on AssistantEngine {
       final SayStep offline = await _offline(parsed);
       return SayStep('$message ${offline.text}', action: TextAction.openCamera);
     }
-    return SayStep('$message I used the built-in answers. $suggestionText');
+    return SayStep('$message I used the built-in answers. ${_hint(parsed)}');
   }
 
   Future<SayStep> _offline(LocalAgentResult parsed) async {
@@ -161,8 +163,17 @@ extension _ServiceAnswers on AssistantEngine {
         action: TextAction.openCamera,
       );
     }
-    return const SayStep(suggestionText);
+    return SayStep(_hint(parsed));
   }
+
+  /// True when the built-in parser has a question about this very message.
+  bool _asks(LocalAgentResult parsed) => parsed is NotUnderstood && parsed.asks;
+
+  /// That question, or else the general examples of what can be said.
+  String _hint(LocalAgentResult parsed) =>
+      parsed is NotUnderstood && parsed.asks
+      ? parsed.suggestion
+      : suggestionText;
 
   /// Whether the service and settings chosen now can read a photo.
   Future<bool> _canReadPhotos() async {

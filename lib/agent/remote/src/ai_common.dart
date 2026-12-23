@@ -173,6 +173,7 @@ final class AiRequest {
     required this.timeZone,
     this.currency = 'Rs',
     this.memoryFacts = const <String>[],
+    this.recent = const <String>[],
     this.data = const AiAppData(),
   });
 
@@ -183,6 +184,7 @@ final class AiRequest {
   final String timeZone;
   final String currency;
   final List<String> memoryFacts;
+  final List<String> recent;
   final AiAppData data;
 }
 

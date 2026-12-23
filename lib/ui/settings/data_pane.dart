@@ -1,5 +1,5 @@
-/// Settings > Your data: export a copy and delete everything, behind a
-/// typed-confirmation sheet. Both go through [DataPort].
+/// Settings > Your data: export a copy, put a copy back and delete everything,
+/// behind confirmation sheets. All go through [DataPort].
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
 import 'erase_sheet.dart';
+import 'restore_sheet.dart';
 import 'settings_panes_a.dart';
 import 'settings_rows.dart';
 import 'settings_services.dart';
@@ -31,6 +32,24 @@ class _DataPaneState extends ConsumerState<DataPane> {
     ref.read(appClockProvider),
   );
   late final Stream<bool> _present = _sample.watchPresent();
+
+  Future<void> _putCopy(DataPort port) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    try {
+      final String? json = await port.pickCopy();
+      if (!mounted || json == null) return;
+      final RestorePreview preview = port.previewCopy(json);
+      if (!mounted) return;
+      await showRestoreSheet(context, port: port, copy: json, preview: preview);
+    } catch (error) {
+      if (!mounted) return;
+      showSettingsToast(messenger, restoreErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +106,12 @@ class _DataPaneState extends ConsumerState<DataPane> {
                     : 'Export saved.',
               );
             },
+          ),
+          SettingsActionRow(
+            label: 'Put a copy back',
+            sub: 'Replaces everything in Aurora now',
+            cta: 'Choose',
+            onTap: _busy ? null : () => _putCopy(port),
           ),
           SettingsActionRow(
             label: 'Delete everything',
