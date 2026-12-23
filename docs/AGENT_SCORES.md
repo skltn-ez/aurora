@@ -80,6 +80,7 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 64 Undo of every kind of change | OpenCode, Freepi deepseek-v4.1-flash | logic | yes, with fixes | a strong test with five type mistakes; the app had no fault | 26 min |
 | 23 Dec | 59 everyday sentences in Talk | Devin, swe-2-flash-medium | logic | yes, with fixes | careful and complete, over 120 sentences; some new rules went too far and lost normal tasks | 60 min |
 | 23 Dec | 65 odd answers from the AI | Devin, swe-2-flash-medium | logic | yes, with a fix | over 170 cases and real gaps closed; one new rule would have refused normal yes or no habits | about 15 min |
+| 23 Dec | 66 labels and size of every button | Freepi, then Devin | UI | no, nothing written | both used up their daily allowance while still reading; done by the reviewer with a small shared check | none |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

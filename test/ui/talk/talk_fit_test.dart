@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../shared/reachable_buttons.dart';
 import 'talk_harness.dart';
 
 /// Sizes the brief names.
@@ -276,6 +277,7 @@ void main() {
               isNull,
               reason: 'talk ${state.name} must not overflow at $label',
             );
+            expectReachableButtons(tester, 'talk ${state.name}');
             semantics.dispose();
           });
         }

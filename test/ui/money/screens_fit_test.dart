@@ -27,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/helpers.dart';
+import '../shared/reachable_buttons.dart';
 import '../photo/fakes.dart';
 import '../talk/fakes.dart';
 
@@ -125,6 +126,7 @@ Future<void> _scrollThrough(WidgetTester tester) async {
     await tester.pump();
   }
   await tester.pumpAndSettle();
+  await expectReachableButtonsThroughout(tester, 'this screen');
 }
 
 /// A [KeyStore] that accepts any well-formed key and remembers only its last

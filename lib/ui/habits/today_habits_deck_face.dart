@@ -138,6 +138,7 @@ class HabitDeckFace extends StatelessWidget {
                   label: habitTapLabel(vm),
                   onTap: onTap,
                   child: GestureDetector(
+                    excludeFromSemantics: true,
                     onTap: onTap,
                     behavior: HitTestBehavior.opaque,
                     child: Container(

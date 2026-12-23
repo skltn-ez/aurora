@@ -191,7 +191,8 @@ class CategoriesCard extends StatelessWidget {
     final AuroraColors c = theme.colors;
     return AuroraCard(
       radius: theme.radii.r28,
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+      // Each category row brings 8 of its own space below.
+      padding: EdgeInsets.fromLTRB(20, 8, 20, categories.isEmpty ? 20 : 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -206,9 +207,12 @@ class CategoriesCard extends StatelessWidget {
               AuroraPressable(
                 onTap: onAddCategory,
                 semanticLabel: 'Add a category',
-                child: SizedBox(
+                child: Container(
                   height: 48,
-                  child: Center(
+                  constraints: const BoxConstraints(minWidth: 48),
+                  alignment: Alignment.centerRight,
+                  child: Align(
+                    widthFactor: 1,
                     child: Text(
                       'Add',
                       style: theme.text.link.copyWith(color: c.link),
@@ -226,14 +230,13 @@ class CategoriesCard extends StatelessWidget {
                 style: theme.text.body15.copyWith(color: c.mute),
               ),
             ),
-          for (final CategorySpend row in categories) ...<Widget>[
-            const SizedBox(height: 16),
+          if (categories.isNotEmpty) const SizedBox(height: 8),
+          for (final CategorySpend row in categories)
             _CategoryRow(
               row: row,
               fmt: _fmt,
               onTap: () => onOpenCategory(row.category.id),
             ),
-          ],
         ],
       ),
     );
@@ -274,69 +277,97 @@ class _CategoryRow extends StatelessWidget {
       onTap: onTap,
       semanticLabel:
           '${row.category.name}, ${fmt(row.spentMinor)} spent, $spokenLimit',
-      child: ExcludeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            // The amount keeps its natural width and always ends at the
-            // row's right edge; the name gives way first. Flex cannot size
-            // one child to its content and give the rest to the other, so
-            // the amount's width is measured here.
-            LayoutBuilder(
-              builder: (BuildContext context, BoxConstraints constraints) {
-                final TextStyle nameStyle = theme.text.body16.copyWith(
-                  color: c.ink,
-                  fontWeight: FontWeight.w600,
-                );
-                final TextStyle amountStyle = theme.text.body15.copyWith(
-                  color: over ? c.red : c.mute,
-                );
-                double widthOf(String text, TextStyle style) => (TextPainter(
-                  text: TextSpan(
-                    text: text,
-                    style: DefaultTextStyle.of(context).style.merge(style),
-                  ),
-                  textDirection: TextDirection.ltr,
-                  textScaler: MediaQuery.textScalerOf(context),
-                )..layout()).width;
-                var amountWidth = widthOf(amount, amountStyle);
-                if (amountWidth > constraints.maxWidth) {
-                  amountWidth = constraints.maxWidth;
-                }
-                final double nameWidth =
-                    constraints.maxWidth - 12 - amountWidth;
-                bool nameFits() {
-                  final TextPainter painter = TextPainter(
+      child: Padding(
+        // The space between rows is part of the tap area.
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              // The amount keeps its natural width and always ends at the
+              // row's right edge; the name gives way first. Flex cannot size
+              // one child to its content and give the rest to the other, so
+              // the amount's width is measured here.
+              LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final TextStyle nameStyle = theme.text.body16.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w600,
+                  );
+                  final TextStyle amountStyle = theme.text.body15.copyWith(
+                    color: over ? c.red : c.mute,
+                  );
+                  double widthOf(String text, TextStyle style) => (TextPainter(
                     text: TextSpan(
-                      text: row.category.name,
-                      style: DefaultTextStyle.of(context).style
-                          .merge(nameStyle),
+                      text: text,
+                      style: DefaultTextStyle.of(context).style.merge(style),
                     ),
                     textDirection: TextDirection.ltr,
                     textScaler: MediaQuery.textScalerOf(context),
-                    maxLines: 2,
-                  )..layout(maxWidth: nameWidth);
-                  final bool fits = !painter.didExceedMaxLines;
-                  painter.dispose();
-                  return fits;
-                }
+                  )..layout()).width;
+                  var amountWidth = widthOf(amount, amountStyle);
+                  if (amountWidth > constraints.maxWidth) {
+                    amountWidth = constraints.maxWidth;
+                  }
+                  final double nameWidth =
+                      constraints.maxWidth - 12 - amountWidth;
+                  bool nameFits() {
+                    final TextPainter painter = TextPainter(
+                      text: TextSpan(
+                        text: row.category.name,
+                        style: DefaultTextStyle.of(context).style
+                            .merge(nameStyle),
+                      ),
+                      textDirection: TextDirection.ltr,
+                      textScaler: MediaQuery.textScalerOf(context),
+                      maxLines: 2,
+                    )..layout(maxWidth: nameWidth);
+                    final bool fits = !painter.didExceedMaxLines;
+                    painter.dispose();
+                    return fits;
+                  }
 
-                // Two lines beside the amount are not enough (large text): the
-                // name keeps its own line and the amount drops under it,
-                // still right-aligned, like the bill rows do.
-                if (nameWidth < 64 || !nameFits()) {
-                  return Column(
+                  // Two lines beside the amount are not enough (large text): the
+                  // name keeps its own line and the amount drops under it,
+                  // still right-aligned, like the bill rows do.
+                  if (nameWidth < 64 || !nameFits()) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          row.category.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: nameStyle,
+                        ),
+                        const SizedBox(height: 2),
+                        SizedBox(
+                          width: constraints.maxWidth,
+                          child: Text(
+                            amount,
+                            maxLines: 1,
+                            textAlign: TextAlign.right,
+                            style: amountStyle,
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+                  return Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(
-                        row.category.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: nameStyle,
-                      ),
-                      const SizedBox(height: 2),
                       SizedBox(
-                        width: constraints.maxWidth,
+                        width: nameWidth,
+                        child: Text(
+                          row.category.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: nameStyle,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: amountWidth,
                         child: Text(
                           amount,
                           maxLines: 1,
@@ -346,41 +377,17 @@ class _CategoryRow extends StatelessWidget {
                       ),
                     ],
                   );
-                }
-                return Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    SizedBox(
-                      width: nameWidth,
-                      child: Text(
-                        row.category.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: nameStyle,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    SizedBox(
-                      width: amountWidth,
-                      child: Text(
-                        amount,
-                        maxLines: 1,
-                        textAlign: TextAlign.right,
-                        style: amountStyle,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 8),
-            AuroraProgressBar(
-              value: fraction,
-              height: 8,
-              color: over ? c.red : c.lime,
-              trackColor: c.track,
-            ),
-          ],
+                },
+              ),
+              const SizedBox(height: 8),
+              AuroraProgressBar(
+                value: fraction,
+                height: 8,
+                color: over ? c.red : c.lime,
+                trackColor: c.track,
+              ),
+            ],
+          ),
         ),
       ),
     );

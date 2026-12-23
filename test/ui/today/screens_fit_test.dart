@@ -27,6 +27,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/helpers.dart';
+import '../shared/reachable_buttons.dart';
 
 /// Sizes the brief names.
 const List<Size> _sizes = <Size>[Size(360, 740), Size(411, 890)];
@@ -439,6 +440,7 @@ void main() {
               isNull,
               reason: '${screen.name} must not overflow at $label',
             );
+            await expectReachableButtonsThroughout(tester, screen.name);
           });
         }
       }

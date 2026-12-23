@@ -248,7 +248,10 @@ class _HabitActionButton extends StatelessWidget {
       button: true,
       label: habitTapLabel(vm),
       onTap: onTap,
+      // The label and the tap belong to the node above; without this a second,
+      // nameless button is announced.
       child: GestureDetector(
+        excludeFromSemantics: true,
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
         child: Container(

@@ -192,7 +192,14 @@ class _AuroraTextFieldState extends State<AuroraTextField> {
       ),
     );
 
-    Widget content = field;
+    // The box is taller than the line of text in it; a tap anywhere on it
+    // starts typing.
+    Widget content = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTap: widget.enabled ? _focus.requestFocus : null,
+      child: field,
+    );
     if (widget.semanticLabel != null) {
       content = Semantics(
         container: true,
