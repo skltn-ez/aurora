@@ -689,6 +689,11 @@ LocalAgentResult? parseTask(
     time: time,
     leadMinutes: alarm ? 0 : lead,
     repeat: repeat?.repeat ?? const TaskRepeat.never(),
+    basis: hasPrefix || time != null || repeat != null
+        ? TaskBasis.clear
+        : when != null
+        ? TaskBasis.dayOnly
+        : TaskBasis.guess,
     spans: AgentSpans(title: titleSpan, time: when?.spans ?? repeat?.span),
   );
 }

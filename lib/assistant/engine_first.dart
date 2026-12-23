@@ -62,8 +62,11 @@ final class _FirstFailed extends _FirstAnswer {
 ///    the parser did not understand the message, or when the user only asked
 ///    something.
 /// 5. Words alone never lose a reminder: when the service answers without an
-///    action and the parser has something to save, only the parser's cards
-///    show. A message that only points at an earlier one ("add it") is one
+///    action and the parser read a clear request ("remind me to", a time, an
+///    amount), only the parser's cards show. Bare words are no such request:
+///    the service read them and chose to talk, so its words show.
+/// 5b. When a service is set up but could not answer, bare words with no day
+///    are not saved as a task either: the user is asked instead. A message that only points at an earlier one ("add it") is one
 ///    the parser does not understand, so there the service's words do show.
 /// 6. A late answer, after a stop, is dropped rather than shown.
 extension _ServiceFirst on AssistantEngine {
@@ -129,6 +132,15 @@ extension _ServiceFirst on AssistantEngine {
     RemoteOutcome<AiUnderstanding>? failure,
     bool failed = false,
   }) async {
+    // 5b. Bare words are only a guess: ask, never save them.
+    // With no service at all the parser stays the only reader.
+    final asked = failed || failure != null;
+    if (asked && _onlyGuesses(parsed, const {TaskBasis.guess})) {
+      parsed = NotUnderstood(
+        suggestion: askToAdd(_guessedTitle(parsed)),
+        asks: true,
+      );
+    }
     if (!_needsService(parsed)) return _FirstParser(await steps());
     final RemoteOutcome<AiUnderstanding> outcome =
         failure ??
@@ -164,6 +176,7 @@ extension _ServiceFirst on AssistantEngine {
     // 4. A real action, an unseen message, or a question: the service wins.
     if (serviceSteps.any(_savesSomething) ||
         _needsService(parsed) ||
+        _onlyGuesses(parsed, const {TaskBasis.guess, TaskBasis.dayOnly}) ||
         isOnlyQuestion(text)) {
       return _FirstService(serviceSteps);
     }
@@ -193,6 +206,22 @@ extension _ServiceFirst on AssistantEngine {
   bool _needsService(LocalAgentResult r) =>
       r is NotUnderstood || _unknownFood(r);
 
+  /// True when all the parser has is a task read from bare words.
+  bool _onlyGuesses(LocalAgentResult r, Set<TaskBasis> bases) => switch (r) {
+    AddTask(:final basis) => bases.contains(basis),
+    Several(:final results) =>
+      results.isNotEmpty && results.every((r) => _onlyGuesses(r, bases)),
+    _ => false,
+  };
+
+  String _guessedTitle(LocalAgentResult r) => switch (r) {
+    AddTask(:final title) => title,
+    Several(:final results) when results.isNotEmpty => _guessedTitle(
+      results.first,
+    ),
+    _ => '',
+  };
+
   /// True for the steps that change saved data, or wait to: a reminder that
   /// only misses its title is kept too.
   bool _savesSomething(Step step) => switch (step) {
@@ -209,6 +238,10 @@ extension _ServiceFirst on AssistantEngine {
     }
   }
 }
+
+/// The question for bare words that may or may not be a task.
+String askToAdd(String title) =>
+    'If you want this as a task, say "add $title".';
 
 /// What the failure answer says when there is no service to ask.
 const String noServiceMessage = 'No AI key is saved.';

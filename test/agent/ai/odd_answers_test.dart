@@ -94,6 +94,44 @@ typedef _Case = ({
 
 void main() {
   final List<_Case> cases = <_Case>[
+    // -- Fields an action does not use are never read, so an odd value in
+    // one of them must not cost the user the whole answer. ----
+    for (final MapEntry<String, Object?> odd in <String, Object?>{
+      'repeat': '',
+      'repeat_days': 'none',
+      'habit_kind': '',
+      'meal_type': '',
+      'fact_topic': '',
+      'currency': 'coins',
+      'goal': -1,
+      'items': 'none',
+      'day': 'soon',
+      'time': '99:99',
+      'group': 'A group name that is much longer than twenty letters',
+    }.entries)
+      (
+        name: 'a habit tick with an odd unused ${odd.key}',
+        answer: _answer(<Object?>[
+          <String, Object?>{
+            ...actionBody(action: 'log_habit', habit: 'Water'),
+            'amount': 1,
+            odd.key: odd.value,
+          },
+        ]),
+        ok: (AiUnderstanding u) {
+          final LogHabit log = u.result! as LogHabit;
+          expect(log.habit, 'Water');
+          expect(log.amount, 1);
+        },
+      ),
+    (
+      name: 'words with an empty list of actions',
+      answer: _answer(<Object?>[], answer: 'Which one do you mean?'),
+      ok: (AiUnderstanding u) {
+        expect(u.result, isNull);
+        expect(u.text, 'Which one do you mean?');
+      },
+    ),
     // -- The wrapper itself is damaged: nothing inside can be trusted. ----
     (name: 'empty answer', answer: '', ok: null),
     (name: 'whitespace only', answer: '  \n\t ', ok: null),
@@ -138,7 +176,7 @@ void main() {
       answer: jsonEncode(<String, Object?>{
         'actions': <Object?>[_act()],
       }),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'extra top-level key',
@@ -147,7 +185,7 @@ void main() {
         'actions': <Object?>[_act()],
         'run': 'rm -rf',
       }),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'actions is a string',
@@ -160,8 +198,8 @@ void main() {
       ok: null,
     ),
     (
-      name: 'empty actions list',
-      answer: '{"answer":"Done.","actions":[]}',
+      name: 'empty actions list and no words',
+      answer: '{"answer":"","actions":[]}',
       ok: null,
     ),
     (name: 'null action entry', answer: _answer(<Object?>[null]), ok: null),
@@ -234,14 +272,14 @@ void main() {
       answer: _answer(<Object?>[
         <String, Object?>{...actionBody()}..remove('note'),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'extra action key',
       answer: _answer(<Object?>[
         _act(<String, Object?>{'run_shell': 'rm -rf'}),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'null title',
@@ -364,7 +402,7 @@ void main() {
       answer: _answer(<Object?>[
         _act(<String, Object?>{'day': null}),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'numeric day',
@@ -420,7 +458,7 @@ void main() {
       answer: _answer(<Object?>[
         _act(<String, Object?>{'time': null}),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'numeric time',
@@ -476,7 +514,7 @@ void main() {
       answer: _answer(<Object?>[
         _act(<String, Object?>{'repeat_days': null}),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'repeat_days fractional',
@@ -530,7 +568,7 @@ void main() {
       answer: _answer(<Object?>[
         _act(<String, Object?>{'habit_kind': 'weird'}),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'bad meal_type',
@@ -891,7 +929,7 @@ void main() {
           time: '08:00',
         ),
       ]).replaceFirst('"every_minutes":0', '"every_minutes":null'),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddHabit>()),
     ),
     (
       name: 'habit end before its start',
@@ -1042,14 +1080,14 @@ void main() {
       answer: _answer(<Object?>[
         _act(<String, Object?>{'action': 'delete_last', 'day': 'garbage'}),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<DeleteLast>()),
     ),
     (
       name: 'undo_last carrying a bad time',
       answer: _answer(<Object?>[
         _act(<String, Object?>{'action': 'undo_last', 'time': '99:99'}),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<UndoLast>()),
     ),
     (
       name: 'create_group with no name',
@@ -1287,7 +1325,7 @@ void main() {
     (
       name: 'the same action twice',
       answer: _answer(<Object?>[_act(), _act()]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'the same action twice, keys reordered',
@@ -1299,7 +1337,7 @@ void main() {
             e.key: e.value,
         },
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) => expect(u.result, isA<AddTask>()),
     ),
     (
       name: 'one good and one damaged action',

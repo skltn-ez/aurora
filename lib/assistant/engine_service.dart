@@ -156,6 +156,8 @@ extension _ServiceAnswers on AssistantEngine {
       final SayStep offline = await _offline(parsed);
       return SayStep('$message ${offline.text}', action: TextAction.openCamera);
     }
+    // A question about this very message needs no list of examples.
+    if (_asks(parsed)) return SayStep('$message ${_hint(parsed)}');
     return SayStep('$message I used the built-in answers. ${_hint(parsed)}');
   }
 

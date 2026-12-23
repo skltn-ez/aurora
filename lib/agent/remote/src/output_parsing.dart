@@ -229,7 +229,6 @@ Map<String, Object?> understandSchema() => <String, Object?>{
     'answer': _string,
     'actions': <String, Object?>{
       'type': 'array',
-      'minItems': 1,
       'maxItems': _maxActions,
       'items': _actionSchema(),
     },
@@ -339,7 +338,7 @@ Map<String, Object?> _enum(Set<String> values) => <String, Object?>{
   'enum': values.toList(),
 };
 
-/// Parses a text answer into an [AiUnderstanding]. The answer holds 1 to
+/// Parses a text answer into an [AiUnderstanding]. The answer holds up to
 /// [_maxActions] actions; each is validated on its own and one bad action
 /// rejects the whole answer. Throws [AiError] with `badResponse` when
 /// anything is out of place.
@@ -349,7 +348,7 @@ AiUnderstanding parseUnderstanding(
   required String currency,
 }) {
   final Map<String, Object?> m = _decodeObject(text);
-  _checkKeys(m, _responseKeys);
+  m.putIfAbsent('answer', () => '');
   final String answer = _str(
     m,
     'answer',
@@ -357,13 +356,16 @@ AiUnderstanding parseUnderstanding(
     allowEmpty: true,
   );
   final Object? rawActions = m['actions'];
-  if (rawActions is! List<Object?> ||
-      rawActions.isEmpty ||
-      rawActions.length > _maxActions) {
+  // An empty list is an answer in words alone, as the instructions allow.
+  if (rawActions is! List<Object?> || rawActions.length > _maxActions) {
+    throw const AiError(AiErrorKind.badResponse);
+  }
+  if (rawActions.isEmpty && answer.isEmpty) {
     throw const AiError(AiErrorKind.badResponse);
   }
 
-  // Every field of every action is checked, even the ones it does not use.
+  // Only the fields an action uses are checked, each one strictly. The rest
+  // are never read, so an odd value there must not cost the user the answer.
   final List<LocalAgentResult> results = <LocalAgentResult>[];
   final Set<String> seen = <String>{};
   var askedQuestion = false;
@@ -371,19 +373,9 @@ AiUnderstanding parseUnderstanding(
     if (entry is! Map<String, Object?>) {
       throw const AiError(AiErrorKind.badResponse);
     }
-    // Some services leave the newer habit fields out; a missing field is 0.
-    // The group field is also recent: a missing one means no group.
-    final Map<String, Object?> action = Map<String, Object?>.from(entry)
-      ..putIfAbsent('every_minutes', () => 0)
-      ..putIfAbsent('until_minutes', () => 0)
-      ..putIfAbsent('group', () => '');
-    _checkKeys(action, _actionKeys);
-    _checkAllFields(action, today: today, currency: currency);
-    // The same action twice in one answer is a broken answer, not a request
-    // to do it twice.
-    if (!seen.add(_actionSignature(action))) {
-      throw const AiError(AiErrorKind.badResponse);
-    }
+    final Map<String, Object?> action = _withDefaults(entry);
+    // The same action twice in one answer is done once.
+    if (!seen.add(_actionSignature(action))) continue;
     final LocalAgentResult? result = _actionResult(action, today, currency);
     if (action['action'] == 'question') askedQuestion = true;
     if (result != null) {
@@ -400,6 +392,33 @@ AiUnderstanding parseUnderstanding(
     result: result,
     hasQuestion: askedQuestion,
   );
+}
+
+/// One action with every field it left out, or left null, filled in with that
+/// field's "nothing said" value. A field the action really needs still fails
+/// its own check, because "nothing said" is not a valid value for it.
+Map<String, Object?> _withDefaults(Map<String, Object?> entry) {
+  const Set<String> numbers = <String>{
+    'lead_minutes',
+    'every_minutes',
+    'until_minutes',
+    'goal',
+    'amount',
+  };
+  const Set<String> lists = <String>{'repeat_days', 'items'};
+  return <String, Object?>{
+    for (final String key in _actionKeys)
+      key:
+          entry[key] ??
+          (numbers.contains(key)
+              ? 0
+              : lists.contains(key)
+              ? const <Object?>[]
+              : ''),
+    if (entry['repeat'] == null || entry['repeat'] == '') 'repeat': 'never',
+    if (entry['habit_kind'] == null || entry['habit_kind'] == '')
+      'habit_kind': 'check',
+  };
 }
 
 /// A stable string for one action object, so the same action repeated in a
@@ -788,35 +807,6 @@ TaskRepeat _repeat(Map<String, Object?> m) {
     'weekdays' => const TaskRepeat.weekdays(),
     _ => TaskRepeat.weekly(days),
   };
-}
-
-/// Checks the type and range of every field in one action.
-void _checkAllFields(
-  Map<String, Object?> m, {
-  required DateTime today,
-  required String currency,
-}) {
-  _str(m, 'task', max: 200, allowEmpty: true);
-  _str(m, 'title', max: 200, allowEmpty: true);
-  _day(m, 'day', today);
-  _time(m, 'time');
-  _int(m, 'lead_minutes', min: 0, max: 1440);
-  _int(m, 'every_minutes', min: 0, max: 720);
-  _int(m, 'until_minutes', min: 0, max: 1439);
-  _repeat(m);
-  _str(m, 'habit', max: 60, allowEmpty: true);
-  _enumField(m, 'habit_kind', const {'check', 'count', 'steps'});
-  _num(m, 'goal', min: 0, max: 100000);
-  _str(m, 'unit', max: 20, allowEmpty: true);
-  _num(m, 'amount', min: -1, max: 10000000);
-  _str(m, 'category', max: 40, allowEmpty: true);
-  _str(m, 'group', max: 20, allowEmpty: true);
-  _str(m, 'note', max: 200, allowEmpty: true);
-  _currency(m, 'currency', currency);
-  _enumField(m, 'meal_type', const {'breakfast', 'lunch', 'dinner', 'snack'});
-  _items(m, 'items', allowEmpty: true);
-  _str(m, 'fact', max: 200, allowEmpty: true);
-  _enumField(m, 'fact_topic', const {'routine', 'food', 'money', 'talk'});
 }
 
 List<MealItem> _items(

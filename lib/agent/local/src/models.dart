@@ -178,6 +178,18 @@ class TaskRepeat {
   int get hashCode => Object.hash(type, Object.hashAllUnordered(days));
 }
 
+/// How sure the built-in parser is that a sentence asks for a new task.
+enum TaskBasis {
+  /// The user asked for it ("remind me to", "add"), or said a time.
+  clear,
+
+  /// Bare words with only a day: "water the plants tomorrow".
+  dayOnly,
+
+  /// Bare words with no day and no time: "sounds good to me".
+  guess,
+}
+
 final class AddTask extends LocalAgentResult {
   const AddTask({
     required this.title,
@@ -186,6 +198,7 @@ final class AddTask extends LocalAgentResult {
     this.leadMinutes = 0,
     this.repeat = const TaskRepeat.never(),
     this.group,
+    this.basis = TaskBasis.clear,
     super.spans,
   });
 
@@ -198,6 +211,9 @@ final class AddTask extends LocalAgentResult {
   /// The group (category) to put the new task in, by name. The runner makes
   /// the group first when it does not exist yet, in the same undoable step.
   final String? group;
+
+  /// Set by the built-in parser; an answer from the AI is always clear.
+  final TaskBasis basis;
 }
 
 enum HabitKind { check, count, steps }

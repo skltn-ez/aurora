@@ -376,7 +376,17 @@ final class RemoteAgent {
       tried++;
       lastService = service;
       try {
-        final T value = await call(provider, cancel);
+        T value;
+        try {
+          value = await call(provider, cancel);
+        } on AiError catch (e) {
+          // An answer that cannot be read is often a one-off: ask once more,
+          // inside the same limit. A photo is not sent twice.
+          if (e.kind != AiErrorKind.badResponse || forPhoto || stop() != null) {
+            rethrow;
+          }
+          value = await call(provider, cancel);
+        }
         // An answer that lands after the deadline is not used.
         final RemoteOutcome<T>? after = stop();
         if (after != null) {

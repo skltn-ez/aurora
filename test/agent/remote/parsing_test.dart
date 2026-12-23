@@ -53,13 +53,20 @@ void main() {
       expect(_parse(_valid()).result, isA<AddTask>());
     });
 
-    test('an unknown field is rejected', () {
-      _expectBad(<String, Object?>{..._valid(), 'run_shell': 'rm -rf'});
+    test('an unknown field is ignored', () {
+      final AiUnderstanding u = _parse(<String, Object?>{
+        ..._valid(),
+        'run_shell': 'rm -rf',
+      });
+      expect(u.result, isA<AddTask>());
     });
 
-    test('a missing field is rejected', () {
-      final Map<String, Object?> body = _valid()..remove('note');
-      _expectBad(body);
+    test('a missing field the action does not use is ignored', () {
+      expect(_parse(_valid()..remove('note')).result, isA<AddTask>());
+    });
+
+    test('a missing field the action needs is rejected', () {
+      _expectBad(_valid()..remove('title'));
     });
 
     test('an unknown action is rejected', () {
@@ -388,21 +395,19 @@ void main() {
       );
     });
 
-    test('an unknown field inside one action rejects the answer', () {
-      expect(
-        () => _parseRaw(
-          understandJson(<Map<String, Object?>>[
-            actionBody(),
-            <String, Object?>{...actionBody(), 'run_shell': 'rm -rf'},
-          ]),
-        ),
-        throwsA(isA<AiError>()),
+    test('an unknown field inside one action is ignored', () {
+      final AiUnderstanding u = _parseRaw(
+        understandJson(<Map<String, Object?>>[
+          actionBody(title: 'One'),
+          <String, Object?>{...actionBody(title: 'Two'), 'run_shell': 'rm -rf'},
+        ]),
       );
+      expect((u.result! as Several).results, hasLength(2));
     });
 
-    test('zero or more than 8 actions are rejected', () {
+    test('more than 8 actions, or no list, are rejected', () {
       for (final String bad in <String>[
-        jsonEncode(<String, Object?>{'answer': 'x', 'actions': <Object?>[]}),
+        jsonEncode(<String, Object?>{'answer': '', 'actions': <Object?>[]}),
         understandJson(
           List<Map<String, Object?>>.generate(
             9,
@@ -419,21 +424,19 @@ void main() {
       }
     });
 
-    test('a missing actions list or an extra top-level field is rejected', () {
+    test('a missing actions list is rejected, an extra field is ignored', () {
       expect(
         () => _parseRaw(jsonEncode(<String, Object?>{'answer': 'x'})),
         throwsA(isA<AiError>()),
       );
-      expect(
-        () => _parseRaw(
-          jsonEncode(<String, Object?>{
-            'answer': 'x',
-            'actions': <Object?>[actionBody()],
-            'extra': 1,
-          }),
-        ),
-        throwsA(isA<AiError>()),
+      final AiUnderstanding u = _parseRaw(
+        jsonEncode(<String, Object?>{
+          'answer': 'x',
+          'actions': <Object?>[actionBody()],
+          'extra': 1,
+        }),
       );
+      expect(u.result, isA<AddTask>());
     });
 
     test('none actions inside a list produce no result', () {
