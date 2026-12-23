@@ -40,19 +40,12 @@ extension _ServiceAnswers on AssistantEngine {
   ) async {
     switch (outcome) {
       case RemoteAnswered(:final value):
-        final steps = <Step>[];
-        final answer = value.text.trim();
-        if (answer.isNotEmpty) steps.add(SayStep(answer));
-        final result = value.result;
-        if (result != null && result is! NotUnderstood) {
-          final sg = await _taskGroup(text, result);
-          steps.addAll(
-            await _planner(currency)
-                .plan(result, fromService: true, group: sg.group),
-          );
-        }
-        if (steps.isEmpty) steps.add(await _offline(parsed));
-        return steps;
+        return _stepsFromAnswer(
+          value,
+          currency: currency,
+          parsed: parsed,
+          text: text,
+        );
       case RemoteCancelled():
         return null;
       case RemoteRefused():
@@ -79,6 +72,75 @@ extension _ServiceAnswers on AssistantEngine {
         }
         return [await _failedAnswer(message, parsed)];
     }
+  }
+
+  /// The steps for one service answer: its words, then what it asked for.
+  ///
+  /// A question never changes saved data: when the user only asked, only the
+  /// results that read are planned, and the answer text still shows. Actions
+  /// the built-in parser found are not read here and are never touched.
+  Future<List<Step>> _stepsFromAnswer(
+    AiUnderstanding value, {
+    required String currency,
+    required LocalAgentResult parsed,
+    required String text,
+  }) async {
+    final steps = <Step>[];
+    final answer = readableDates(value.text.trim(), ctx.today());
+    if (isOnlyQuestion(text)) {
+      // The answer comes first; the reading steps follow it.
+      if (answer.isNotEmpty) steps.add(SayStep(answer));
+      final result = value.result;
+      final readable = result == null ? null : _readOnly(result);
+      if (readable != null) {
+        steps.addAll(
+          await _planner(currency).plan(readable, fromService: true),
+        );
+      }
+      if (steps.isEmpty) steps.add(const SayStep(onlyLookedAnswer));
+      return steps;
+    }
+    final unchanged = <String>[];
+    if (answer.isNotEmpty) steps.add(SayStep(answer));
+    final result = value.result;
+    if (result != null && result is! NotUnderstood) {
+      final sg = await _taskGroup(text, result);
+      steps.addAll(
+        await _planner(currency).plan(
+          result,
+          fromService: true,
+          group: sg.group,
+          unchanged: unchanged,
+        ),
+      );
+    }
+    // Words that say nothing and a change that says nothing still say this.
+    if (steps.isEmpty) {
+      if (unchanged.isNotEmpty) {
+        steps.add(SayStep(alreadySetAnswer(unchanged.first)));
+      } else {
+        steps.add(await _offline(parsed));
+      }
+    }
+    return steps;
+  }
+
+  /// [r] with only what reads kept: a listing or a question, and inside a
+  /// Several just the children that only read. Null when nothing is left.
+  LocalAgentResult? _readOnly(LocalAgentResult r) => switch (r) {
+    ListFacts() || Question() => r,
+    Several(:final results) => _readableSeveral(results),
+    _ => null,
+  };
+
+  LocalAgentResult? _readableSeveral(List<LocalAgentResult> results) {
+    final kept = <LocalAgentResult>[];
+    for (final child in results) {
+      final read = _readOnly(child);
+      if (read != null) kept.add(read);
+    }
+    if (kept.isEmpty) return null;
+    return Several(results: kept);
   }
 
   /// A service failed: say so once, then give the built-in answer.

@@ -59,6 +59,14 @@ const String suggestionText =
     'Try "remind me to ...", "I had ...", "spent ... on ...", '
     '"every day ..." or "remember that ...".';
 
+/// The answer when a question's service reply was empty and nothing was
+/// allowed to change.
+const String onlyLookedAnswer =
+    'I only looked, and changed nothing. Ask me again in other words.';
+
+/// The answer for one change that alters nothing.
+String alreadySetAnswer(String title) => '"$title" is already set like that.';
+
 /// The answer for a food Aurora has no calories for when a service can read
 /// photos.
 const String unknownFoodWithReader =
@@ -98,13 +106,16 @@ class Planner {
 
   String get _today => ctx.today();
 
+  /// [unchanged] collects the titles of changes that would alter nothing, so
+  /// the caller can say so when the service gave no words of its own.
   Future<List<Step>> plan(
     LocalAgentResult result, {
     bool fromService = false,
     TaskGroup? group,
+    List<String>? unchanged,
   }) async {
     final out = <Step>[];
-    await _add(out, result, fromService, group);
+    await _add(out, result, fromService, group, unchanged);
     return out;
   }
 
@@ -113,11 +124,12 @@ class Planner {
     LocalAgentResult r,
     bool fromService,
     TaskGroup? group,
+    List<String>? unchanged,
   ) async {
     switch (r) {
       case Several(:final results):
         for (final child in results) {
-          await _add(out, child, fromService, group);
+          await _add(out, child, fromService, group, unchanged);
         }
       case AddTask():
         out.addAll(_addTask(r, fromService, group));
@@ -167,7 +179,8 @@ class Planner {
           _ => _noMatch(r.words, m),
         });
       case ChangeTask():
-        out.add(await _change(r, fromService));
+        final step = await _change(r, fromService, unchanged);
+        if (step != null) out.add(step);
       case DeleteTask():
         final candidates = await openTasks(db, tasks, _today);
         final m = matchTask(r.words, candidates);

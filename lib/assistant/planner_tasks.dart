@@ -76,12 +76,28 @@ extension _TaskSteps on Planner {
     );
   }
 
-  Future<Step> _change(ChangeTask r, bool fromService) async {
+  /// A change to the task the user named, or null when it alters nothing.
+  ///
+  /// A day, time, title or lead equal to what the task already has is dropped
+  /// before the action is built, so a repeating task's own start day never
+  /// moves because the same day was named. When every part is dropped there is
+  /// nothing to do: from a service the answer text speaks, told about through
+  /// [unchanged]; from the built-in parser a plain sentence says so.
+  Future<Step?> _change(
+    ChangeTask r,
+    bool fromService,
+    List<String>? unchanged,
+  ) async {
     final candidates = await openTasks(db, tasks, _today);
     final m = matchTask(r.words, candidates);
     if (m is! FoundTask) return _noMatch(r.words, m);
     final task = m.open.task;
     if (r.shiftMinutes != null) {
+      if (r.shiftMinutes == 0) {
+        unchanged?.add(task.title);
+        if (fromService) return null;
+        return SayStep(alreadySetAnswer(task.title));
+      }
       return _shift(
         task,
         r.shiftMinutes!,
@@ -90,23 +106,39 @@ extension _TaskSteps on Planner {
         fromService,
       );
     }
-    final day = r.day == null ? null : dayKey(r.day!);
+    final saidDay = r.day == null ? null : dayKey(r.day!);
     final title = r.title?.trim();
-    final lead = r.leadMinutes;
-    if (day == null &&
+    if (saidDay == null &&
         r.time == null &&
         (title == null || title.isEmpty) &&
-        lead == null) {
+        r.leadMinutes == null) {
       return SayStep('What should I change about "${task.title}"?');
     }
-    final time = r.time == null
+    // Only what differs is kept: naming what is already there is no change.
+    // A repeat found on a later day keeps its start day when that day is named.
+    final day = saidDay == null || saidDay == task.day || saidDay == m.open.day
         ? null
-        : _resolveTime(r, task, day ?? m.open.day);
+        : saidDay;
+    final resolved = r.time == null
+        ? null
+        : _resolveTime(r, task, saidDay ?? m.open.day);
+    final time = resolved == task.timeMinutes ? null : resolved;
+    final newTitle = title == null || title.isEmpty || title == task.title
+        ? null
+        : title;
+    final lead = r.leadMinutes == task.reminderLeadMinutes
+        ? null
+        : r.leadMinutes;
+    if (day == null && time == null && newTitle == null && lead == null) {
+      unchanged?.add(task.title);
+      if (fromService) return null;
+      return SayStep(alreadySetAnswer(task.title));
+    }
     return ActStep(
       ChangeTaskAction(
         taskId: task.id,
         title: task.title,
-        newTitle: title == null || title.isEmpty ? null : title,
+        newTitle: newTitle,
         day: day,
         timeMinutes: time,
         leadMinutes: lead,

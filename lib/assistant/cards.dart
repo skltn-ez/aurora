@@ -252,6 +252,47 @@ String weekdayName(String day) {
   return names[weekdayOf(day)];
 }
 
+/// The month names as they are read out.
+const List<String> _monthNames = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// Every real `yyyy-MM-dd` date in [text] as "Thursday, 24 December", with the
+/// year added when it is not [todayYear]'s (the year of the day key [today]).
+///
+/// A date that does not exist (2026-13-40) or digits joined to other digits or
+/// letters (a phone number, an id) is left exactly as it is.
+String readableDates(String text, String today) {
+  if (today.length < 4) return text;
+  final thisYear = today.substring(0, 4);
+  return text.replaceAllMapped(
+    RegExp(r'(?<![\w-])(\d{4})-(\d{2})-(\d{2})(?![\w-])'),
+    (match) {
+      final raw = match.group(0)!;
+      final key = raw;
+      if (!isValidDayKey(key)) return raw;
+      final year = match.group(1)!;
+      final p = parseDay(key);
+      final day = weekdayName(key);
+      final month = _monthNames[p.month - 1];
+      return year == thisYear
+          ? '$day, ${p.day} $month'
+          : '$day, ${p.day} $month $year';
+    },
+  );
+}
+
 /// Money as the Money screen writes it: "Rs 1,450" or "Rs 12.50".
 String formatMinor(int minor, String currency) {
   final negative = minor < 0;

@@ -213,18 +213,12 @@ extension _Replacement on AssistantEngine {
           case RemoteUnavailable():
             return const _PlanFailed();
           case RemoteAnswered(:final value):
-            final steps = <Step>[];
-            final answer = value.text.trim();
-            if (answer.isNotEmpty) steps.add(SayStep(answer));
-            final result = value.result;
-            if (result != null && result is! NotUnderstood) {
-              final sg = await _taskGroup(text, result);
-              steps.addAll(
-                await _planner(localCtx.currency)
-                    .plan(result, fromService: true, group: sg.group),
-              );
-            }
-            if (steps.isEmpty) steps.add(await _offline(parsed));
+            final steps = await _stepsFromAnswer(
+              value,
+              currency: localCtx.currency,
+              parsed: parsed,
+              text: text,
+            );
             if (gen != _generation) return const _PlanStopped();
             return _PlanReady(
               _TurnPlan(
