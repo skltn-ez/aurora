@@ -94,10 +94,14 @@ bool _bareTextLooksLikeTask(String text, {required bool hasWhen}) {
     return false;
   }
   // Questions we did not understand, and statements, are not tasks.
+  // "look" is an imperative in a chore ("look at two flats"), not the
+  // linking verb of a remark ("it looks fine"), so it is skipped before a
+  // preposition.
   if (RegExp(
     r'^(?:what|whats|how|when|where|which|who|whom|whose|why|can|could|'
     r'do|does|did|is|are|was|were|should|would|will)\b|'
-    r'\b(?:is|are|was|were|seems?|feels?|looks?)\b',
+    r'\b(?:is|are|was|were|seems?|feels?|'
+    r'looks?\b(?!\s+(?:at|after|for|into|around|through|up|over)\b))\b',
     caseSensitive: false,
   ).hasMatch(trimmed)) {
     return false;
@@ -419,18 +423,46 @@ LocalAgentResult? parseTask(
 
   // Changing, deleting, snoozing, moving, cancelling or undoing something
   // the user already has is beyond the offline agent: say so instead of
-  // turning the words into a brand-new task.
-  if (RegExp(
+  // turning the words into a brand-new task. A sentence that names its own
+  // job and says when ("change that bulb tomorrow at 6 pm") is a new chore,
+  // while a bare reference ("change that") or a new value ("change it to 7",
+  // "update the report to two pages") is about a saved item.
+  final RegExpMatch? existingChange = RegExp(
     r'^\s*(?:please\s+|hey\s+|ok(?:ay)?[,!\s]+|aurora[,!\s]+)*'
-    r'(?:delete|remove|cancel|snooze|move|change|update|edit|undo|'
+    r'(delete|remove|cancel|snooze|move|change|update|edit|undo|'
     r'reschedule|postpone)\b',
     caseSensitive: false,
-  ).hasMatch(trimmed)) {
-    return const NotUnderstood(
-      suggestion:
-          'I can\'t change or remove saved items yet. '
-          'Try "remind me to ..." for something new.',
-    );
+  ).firstMatch(trimmed);
+  if (existingChange != null) {
+    const Set<String> alwaysSaved = <String>{
+      'delete',
+      'remove',
+      'cancel',
+      'snooze',
+      'undo',
+      'reschedule',
+      'postpone',
+      'move',
+      'edit',
+    };
+    final String verb = existingChange.group(1)!.toLowerCase();
+    final bool changesValue = RegExp(
+      r'\b(?:to|until|till|into)\b',
+      caseSensitive: false,
+    ).hasMatch(trimmed.substring(existingChange.end));
+    // "change the meeting tomorrow" is about something already planned.
+    final bool namesSaved = RegExp(
+      r'\b(?:tasks?|reminders?|events?|meetings?|appointments?|habits?|'
+      r'times?|dates?|goals?|limits?|budgets?|names?)\b',
+      caseSensitive: false,
+    ).hasMatch(trimmed.substring(existingChange.end));
+    if (alwaysSaved.contains(verb) || changesValue || namesSaved) {
+      return const NotUnderstood(
+        suggestion:
+            'I can\'t change or remove saved items yet. '
+            'Try "remind me to ..." for something new.',
+      );
+    }
   }
 
   RegExpMatch? prefix = _taskPrefixPattern.firstMatch(trimmed);

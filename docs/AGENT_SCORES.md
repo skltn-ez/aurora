@@ -11,6 +11,7 @@ Claude reviews every piece and fills in this file from what the review found, no
 - Free models through OpenCode, one equal trial task: coarena deepseek-v4-1-flash was the most exact but has a small daily limit. tokenharbour deepseek-v4.1-flash is the everyday choice: fast, no limit met so far.
 - iceman-free (OpenCode): new on 22 December. Fast, follows a precise brief well and can do several at once. Its logic needs a careful review.
 - Freepi: only through OpenCode in a separate copy of the public code. Good code, but it stops to ask questions and needs a careful review of the edge cases.
+- Agentastic with Particle-1 (free, no account, no daily request limit according to its guide): exact on its first task and the only free one that runs the tests itself. Runs in its own Linux. Particle may keep and train on what it reads, so only give it public code.
 - On 23 December apinex answered "subscription expired" and quotum never got past its free queue.
 
 Everyone's reports say "done" too early. Always run the tests again and read the code.
@@ -81,6 +82,7 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 59 everyday sentences in Talk | Devin, swe-2-flash-medium | logic | yes, with fixes | careful and complete, over 120 sentences; some new rules went too far and lost normal tasks | 60 min |
 | 23 Dec | 65 odd answers from the AI | Devin, swe-2-flash-medium | logic | yes, with a fix | over 170 cases and real gaps closed; one new rule would have refused normal yes or no habits | about 15 min |
 | 23 Dec | 66 labels and size of every button | Freepi, then Devin | UI | no, nothing written | both used up their daily allowance while still reading; done by the reviewer with a small shared check | none |
+| 23 Dec | 67 chores that start with "look at" or "change" | Agentastic, Particle-1, high | logic | yes, with a small fix | real causes found, only allowed files touched, tests run and reported truthfully; one rule was too wide ("move the dentist" became a new task) | 10 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

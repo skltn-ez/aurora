@@ -29,9 +29,18 @@ bool pointsAtEarlierMessage(String text) {
     return true;
   }
 
-  return RegExp(
+  final bool remindsAbout = RegExp(
     '^(?:(?:please|hey)\\s+)*remind\\s+me\\s+(?:about|of)\\s+'
     '$pronoun\$',
+    caseSensitive: false,
+  ).hasMatch(command);
+  if (remindsAbout) {
+    return true;
+  }
+
+  // "look at that" points back too: the app cannot know what to look at.
+  return RegExp(
+    '^(?:(?:please|hey)\\s+)*look\\s+at\\s+$pronoun\$',
     caseSensitive: false,
   ).hasMatch(command);
 }
