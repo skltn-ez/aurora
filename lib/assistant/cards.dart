@@ -159,6 +159,7 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     :final title,
     :final day,
     :final timeMinutes,
+    :final leadMinutes,
     :final repeat,
     :final groupName,
   ) =>
@@ -168,9 +169,9 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
         dayLabel(day, today),
         if (timeMinutes != null) clockText(timeMinutes),
         if (groupName != null && groupName.isNotEmpty) groupName,
-        if (repeat == 'day') 'every day',
-        if (repeat == 'weekday') 'weekdays',
-        if (repeat == 'week') 'every ${weekdayName(day)}',
+        ?_repeatText(repeat, day),
+        // The usual 10 minutes needs no words.
+        if (timeMinutes != null && leadMinutes > 10) _leadText(leadMinutes),
       ].join(', '),
     ),
   AddHabitAction(
@@ -207,8 +208,11 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     :final newTitle,
     :final day,
     :final timeMinutes,
+    :final leadMinutes,
     :final groupName,
     :final createsGroup,
+    :final shownTime,
+    :final repeat,
   ) =>
     (
       newTitle ?? title,
@@ -216,7 +220,12 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
         if (groupName != null && groupName.isNotEmpty)
           createsGroup ? 'In $groupName, new category' : 'In $groupName',
         if (day != null) dayLabel(day, today),
-        if (timeMinutes != null) clockText(timeMinutes),
+        if (timeMinutes != null)
+          clockText(timeMinutes)
+        else if (day != null && shownTime != null)
+          clockText(shownTime),
+        if (day != null) ?_repeatText(repeat, day),
+        if (leadMinutes != null) _leadText(leadMinutes),
       ].join(', ').ifEmpty('Changed'),
     ),
   CreateGroupAction(:final name) => (name, 'New category'),
@@ -307,6 +316,21 @@ String dayLabel(String day, String today) {
   ];
   return '${names[d.weekday - 1]} ${d.day} ${months[d.month - 1]}';
 }
+
+/// How a task repeats, as a card says it; null when it does not.
+String? _repeatText(String repeat, String day) => switch (repeat) {
+  'day' => 'every day',
+  'weekday' => 'weekdays',
+  'week' => 'every ${weekdayName(day)}',
+  _ => null,
+};
+
+String _leadText(int minutes) => switch (minutes) {
+  0 => 'reminder at the start',
+  60 => 'reminder 1 hour before',
+  > 60 when minutes % 60 == 0 => 'reminder ${minutes ~/ 60} hours before',
+  _ => 'reminder $minutes min before',
+};
 
 String weekdayName(String day) {
   const names = [

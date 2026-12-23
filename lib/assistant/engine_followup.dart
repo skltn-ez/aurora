@@ -27,7 +27,16 @@ extension _FollowUps on AssistantEngine {
     return ctx.now().difference(at) <= pendingLife ? step : null;
   }
 
+  /// The message waiting for its day, if it is still live. Always clears it.
+  ({String rowId, String text, DateTime at})? _takePendingDay() {
+    final waiting = _pendingDay;
+    _pendingDay = null;
+    if (waiting == null) return null;
+    return ctx.now().difference(waiting.at) <= pendingLife ? waiting : null;
+  }
+
   void _clearPending() {
+    _pendingDay = null;
     _pendingTitle = null;
     _pendingAt = null;
     _pendingOwnerRowId = null;

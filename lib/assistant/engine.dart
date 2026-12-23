@@ -17,6 +17,7 @@ import 'package:aurora/assistant/answers.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/chat_store.dart';
+import 'package:aurora/assistant/day_question.dart';
 import 'package:aurora/assistant/group_words.dart';
 import 'package:aurora/assistant/hints.dart';
 import 'package:aurora/assistant/last_mentioned.dart';
@@ -146,6 +147,9 @@ class AssistantEngine implements Assistant {
   final Map<String, UndoableAction> _handles = <String, UndoableAction>{};
 
   /// "Remind me tonight" waiting for its title.
+  /// A message waiting for its day: the row, the words and when it was asked.
+  ({String rowId, String text, DateTime at})? _pendingDay;
+
   AskTitleStep? _pendingTitle;
   DateTime? _pendingAt;
   String? _pendingOwnerRowId;
@@ -248,9 +252,19 @@ class AssistantEngine implements Assistant {
     _thinkingChanges.add(now);
   }
 
-  Future<void> _runTurn(String text, int gen, {bool heard = false}) async {
+  Future<void> _runTurn(String said, int gen, {bool heard = false}) async {
     try {
       final localCtx = await _localContext();
+      // [said] is what the chat keeps; [text] is what is read. They differ
+      // only when the day had two meanings.
+      final waiting = _takePendingDay();
+      final answered = waiting == null
+          ? null
+          : answerDay(waiting.text, said, today: ctx.today());
+      final check = answered == null
+          ? checkDay(said, today: ctx.today(), hour: ctx.now().hour)
+          : null;
+      final text = answered ?? check!.text;
       final originalParsed = LocalAgent.parse(text, ctx.now(), localCtx);
       final pending = _takePending();
       final (parsedBefore, group) = await _withGroup(
@@ -274,10 +288,25 @@ class AssistantEngine implements Assistant {
         return;
       }
 
-      final marks = _marksFor(originalParsed, text);
-      final rowId = await _writes.run(
-        () => _store.addUser(text, marks, heard: heard),
+      final marks = _marksFor(
+        text == said
+            ? originalParsed
+            : LocalAgent.parse(said, ctx.now(), localCtx),
+        said,
       );
+      final rowId = await _writes.run(
+        () => _store.addUser(said, marks, heard: heard),
+      );
+
+      final question = check?.question;
+      if (question != null &&
+          pending == null &&
+          !_settledByParser(originalParsed) &&
+          !isOnlyQuestion(text)) {
+        _pendingDay = (rowId: rowId, text: said, at: ctx.now());
+        await _writes.run(() => _store.addText(question, null));
+        return;
+      }
 
       if (pending != null) {
         _titleAnswers[rowId] = pending;
@@ -315,6 +344,8 @@ class AssistantEngine implements Assistant {
         parsed: parsed,
         steps: () async =>
             _planner(localCtx.currency).plan(parsed, group: group),
+        // The first message and the question are inside [text] now.
+        replaces: answered == null ? null : waiting!.rowId,
       );
       final steps = answer.steps;
       if (steps == null) return;
@@ -387,6 +418,7 @@ class AssistantEngine implements Assistant {
   Future<void> clearChat() => _writes.run(() async {
     _handles.clear();
     _pendingTitle = null;
+    _pendingDay = null;
     _pendingAt = null;
     _pendingOwnerRowId = null;
     _titleAnswers.clear();

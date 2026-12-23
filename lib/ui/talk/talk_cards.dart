@@ -114,7 +114,7 @@ class TalkCardView extends StatelessWidget {
                                   ? c.mute2
                                   : c.ink,
                             ),
-                            maxLines: 2,
+                            maxLines: 4,
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),

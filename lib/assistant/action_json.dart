@@ -50,6 +50,8 @@ AssistantAction? actionFromJson(Object? raw) {
         // Cards saved before groups could be changed have neither field.
         groupName: _strOrNull(m, 'groupName', 20),
         createsGroup: m['createsGroup'] == true,
+        shownTime: _intOrNull(m, 'shownTime', 0, 1439),
+        repeat: m['repeat'] is String ? m['repeat']! as String : '',
       ),
       'createGroup' => CreateGroupAction(name: _str(m, 'name', kGroupNameMax)),
       'delete' => DeleteTaskAction(

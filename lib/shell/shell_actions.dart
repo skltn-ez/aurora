@@ -141,7 +141,8 @@ class ShellActions {
       return;
     }
     switch (card.kind) {
-      case CardKind.task:
+      // Every change card is about a task: ticked, moved, renamed or deleted.
+      case CardKind.task || CardKind.change:
         final Task? task = await (_db.select(
           _db.tasks,
         )..where((t) => t.id.equals(id))).getSingleOrNull();
@@ -179,8 +180,6 @@ class ShellActions {
         }
       case CardKind.memory:
         openSettings(pane: 'mem');
-      case CardKind.change:
-        toast("That change can't be edited.");
       case CardKind.category:
         toast('You can change categories in any task.');
     }

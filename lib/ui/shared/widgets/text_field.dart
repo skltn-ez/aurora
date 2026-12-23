@@ -22,6 +22,7 @@ class AuroraTextField extends StatefulWidget {
     this.prefix,
     this.suffix,
     this.maxLines = 1,
+    this.minLines,
     this.autofocus = false,
     this.enabled = true,
     this.filled = true,
@@ -47,6 +48,9 @@ class AuroraTextField extends StatefulWidget {
   final Widget? prefix;
   final Widget? suffix;
   final int? maxLines;
+
+  /// With [maxLines], lets the field grow from this many lines.
+  final int? minLines;
   final bool autofocus;
   final bool enabled;
   final bool filled;
@@ -165,6 +169,7 @@ class _AuroraTextFieldState extends State<AuroraTextField> {
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
               maxLines: widget.obscureText ? 1 : widget.maxLines,
+              minLines: widget.obscureText ? null : widget.minLines,
               autofocus: widget.autofocus,
               textAlign: widget.textAlign,
               style: baseStyle,

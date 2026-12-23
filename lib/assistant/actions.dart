@@ -196,6 +196,8 @@ final class ChangeTaskAction extends AssistantAction {
     this.leadMinutes,
     this.groupName,
     this.createsGroup = false,
+    this.shownTime,
+    this.repeat = '',
   });
 
   final String taskId;
@@ -214,6 +216,11 @@ final class ChangeTaskAction extends AssistantAction {
   /// True when [groupName] did not exist when the card was made, so the card
   /// can say so. The runner decides again when it runs.
   final bool createsGroup;
+
+  /// The task's time and repeat after the change. For the card only: a new
+  /// day is shown with the time and repeat it keeps.
+  final int? shownTime;
+  final String repeat;
 
   @override
   CardKind get cardKind => CardKind.change;
@@ -235,6 +242,8 @@ final class ChangeTaskAction extends AssistantAction {
     'lead': leadMinutes,
     'groupName': groupName,
     'createsGroup': createsGroup,
+    'shownTime': shownTime,
+    'repeat': repeat,
   };
 }
 

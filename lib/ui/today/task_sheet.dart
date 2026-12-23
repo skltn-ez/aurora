@@ -126,7 +126,9 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
     if (_saving || _deleted) return _deleted;
     _saving = true;
     try {
-      final String title = _title.text.trim();
+      final String title = _title.text
+          .replaceAll(RegExp(r'\s*\n\s*'), ' ')
+          .trim();
       final TaskRepository repo = ref.read(taskRepositoryProvider);
       final AppClock clock = ref.read(appClockProvider);
       final HistoryRepository history = ref.read(historyRepositoryProvider);
@@ -331,6 +333,10 @@ class _TaskSheetState extends ConsumerState<_TaskSheet> {
               child: AuroraTextField(
                 controller: _title,
                 hintText: 'Task name',
+                // A long name wraps onto a second line.
+                minLines: 1,
+                maxLines: 2,
+                textInputAction: TextInputAction.done,
                 semanticLabel: 'Task name',
                 autofocus: _isNew,
                 filled: false,

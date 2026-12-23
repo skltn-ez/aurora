@@ -76,6 +76,7 @@ extension _TaskSteps on Planner {
         day: addDays(day, dayOffset),
         timeMinutes: total - dayOffset * 1440,
         leadMinutes: lead,
+        repeat: task.repeat,
       ),
       fromService: fromService,
     );
@@ -170,6 +171,8 @@ extension _TaskSteps on Planner {
         leadMinutes: lead,
         groupName: moveGroup,
         createsGroup: moveGroup != null && group == null,
+        shownTime: time ?? task.timeMinutes,
+        repeat: task.repeat,
       ),
       fromService: fromService,
     );
