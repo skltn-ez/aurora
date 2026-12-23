@@ -52,47 +52,69 @@ class Answers {
 
   Future<String> _dayLine(String label, String day) async {
     final heading = _dayHeading(day);
-    final items = <(int?, String)>[];
+    final grouped = <String, _DayItem>{};
+    void add(int? at, String title) {
+      final shown = title.trim();
+      if (shown.isEmpty) return;
+      final key = shown.toLowerCase();
+      final item = grouped.putIfAbsent(key, () => _DayItem(shown));
+      if (at != null) item.times.add(at);
+    }
+
     for (final o in await tasks.occurrencesBetween(day, day)) {
       if (o.done) continue;
-      items.add((o.timeMinutes, o.task.title));
+      add(o.timeMinutes, o.task.title);
     }
     final events = calendar.mergedItemsOf(
       await calendar.watchRange(day, day).first,
     );
     for (final e in events) {
-      items.add((e.allDay ? null : e.startMinutes, e.title));
+      add(e.allDay ? null : e.startMinutes, e.title);
     }
-    if (items.isEmpty) {
+    if (grouped.isEmpty) {
       return 'Nothing is planned for ${label.toLowerCase()}, $heading.';
     }
-    items.sort((a, b) {
-      final at = a.$1;
-      final bt = b.$1;
-      if (at == null && bt == null) return a.$2.compareTo(b.$2);
-      if (at == null) return 1;
-      if (bt == null) return -1;
-      final byTime = at.compareTo(bt);
-      return byTime != 0 ? byTime : a.$2.compareTo(b.$2);
-    });
+    final items = grouped.values.toList()
+      ..sort((a, b) {
+        final at = a.firstTime;
+        final bt = b.firstTime;
+        if (at == null && bt == null) {
+          return a.title.toLowerCase().compareTo(b.title.toLowerCase());
+        }
+        if (at == null) return 1;
+        if (bt == null) return -1;
+        final byTime = at.compareTo(bt);
+        return byTime != 0
+            ? byTime
+            : a.title.toLowerCase().compareTo(b.title.toLowerCase());
+      });
     final shown = items.take(6).toList();
     final more = items.length - shown.length;
+    final texts = shown.map(_itemText).toList();
+    // Several times on one item read as a list of times, so the items
+    // themselves need a stronger separator than a comma.
+    final severalTimes = shown.any((item) => item.times.length > 1);
     String body;
     if (more > 0) {
-      body = '${shown.map(_itemText).join(', ')} and $more more';
-    } else if (shown.length == 1) {
-      body = _itemText(shown.single);
+      body = '${texts.join(severalTimes ? '; ' : ', ')} and $more more';
+    } else if (texts.length == 1) {
+      body = texts.single;
+    } else if (severalTimes) {
+      body = texts.join('; ');
     } else {
-      body =
-          '${shown.take(shown.length - 1).map(_itemText).join(', ')} and '
-          '${_itemText(shown.last)}';
+      body = '${texts.take(texts.length - 1).join(', ')} and ${texts.last}';
     }
     return '$label, $heading: $body.';
   }
 
-  String _itemText((int?, String) item) {
-    final (at, title) = item;
-    return at == null ? title : '$title at ${clockText(at)}';
+  String _itemText(_DayItem item) {
+    if (item.times.isEmpty) return item.title;
+    final times = item.times.toList()..sort();
+    final shown = times.map(clockText).toList();
+    final list = shown.length == 1
+        ? shown.single
+        : '${shown.take(shown.length - 1).join(', ')} and ${shown.last}';
+    return '${item.title} at $list';
   }
 
   String _dayHeading(String day) {
@@ -242,5 +264,18 @@ class Answers {
             ))
             .get();
     return rows.fold<int>(0, (s, t) => s + t.amountMinor);
+  }
+}
+
+/// One title in a day answer, with every time it happens that day.
+class _DayItem {
+  _DayItem(this.title);
+
+  final String title;
+  final Set<int> times = <int>{};
+
+  int? get firstTime {
+    if (times.isEmpty) return null;
+    return times.reduce((a, b) => a < b ? a : b);
   }
 }

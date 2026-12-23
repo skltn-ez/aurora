@@ -24,10 +24,18 @@ extension _ServiceAnswers on AssistantEngine {
       case RemoteCancelled():
         return null;
       case RemoteRefused():
+        if (parsed case NotUnderstood(asks: true)) {
+          return [SayStep(parsed.suggestion)];
+        }
         return [
           await _failedAnswer('The AI service would not answer that.', parsed),
         ];
       case RemoteUnavailable(:final reason, :final message, :final keyRefused):
+        // A question about this very message is the whole answer, with no
+        // word about the service in front of it.
+        if (parsed case NotUnderstood(asks: true)) {
+          return [SayStep(parsed.suggestion)];
+        }
         if (reason == RemoteUnavailableReason.noKey) {
           if (_unknownFood(parsed) || _asks(parsed)) {
             return [await _offline(parsed)];

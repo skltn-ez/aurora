@@ -14,6 +14,7 @@ import 'models.dart';
 import 'text_utils.dart';
 import 'money_parser.dart';
 import 'question_parser.dart';
+import 'plan_parser.dart';
 import 'smalltalk_parser.dart';
 import 'task_parser.dart';
 import 'reference_words.dart';
@@ -117,6 +118,7 @@ class LocalAgent {
         parseCompleteTask(trimmed) ??
         parseHabitCreate(trimmed, now, context) ??
         parseExistingTask(trimmed, now) ??
+        parsePlanRequest(trimmed) ??
         parseTask(trimmed, now, context);
 
     return result ?? const NotUnderstood(suggestion: _suggestion);

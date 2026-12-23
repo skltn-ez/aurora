@@ -61,7 +61,12 @@ const String understandInstructions =
     'category, use change_task with the field group and never add_task. When '
     'the user says it or that, use the task from the recent messages. If a '
     'category is wanted but no name was said, use the action question and ask '
-    'for its name. Never add a task whose title is a command about categories.';
+    'for its name. Never add a task whose title is a command about categories. '
+    'A request to plan a day without saying what to plan is a question: use '
+    'the action question and name the free parts of that day around the '
+    'stored tasks. Offer two or three concrete ideas from the user\'s own '
+    'habits and open tasks, ask which to add, and never add a task called '
+    '"Plan something".';
 
 const String foodPhotoInstructions =
     'You estimate the food in one photo. List each different food once, with the '
