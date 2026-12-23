@@ -174,6 +174,7 @@ final class AiRequest {
     this.currency = 'Rs',
     this.memoryFacts = const <String>[],
     this.recent = const <String>[],
+    this.now,
     this.data = const AiAppData(),
   });
 
@@ -185,6 +186,9 @@ final class AiRequest {
   final String currency;
   final List<String> memoryFacts;
   final List<String> recent;
+
+  /// The local date and time on the phone, so "in 2 hours" can be counted.
+  final DateTime? now;
   final AiAppData data;
 }
 

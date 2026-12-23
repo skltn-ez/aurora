@@ -173,7 +173,7 @@ Uint8List sampleJpeg() => img.encodeJpg(img.Image(width: 40, height: 30));
 /// An engine over [env], with an AI [remote] (none saved unless a key is put
 /// in the vault by the test).
 class Rig {
-  Rig(this.env, {AiTransport? transport}) {
+  Rig(this.env, {AiTransport? transport, this.serviceLimit}) {
     vault = KeyVault(
       store: secrets,
       transport:
@@ -192,6 +192,9 @@ class Rig {
   late final KeyVault vault;
   late final RemoteAgent remote;
   late AssistantEngine engine;
+
+  /// Shortens the wait for the AI service, so a slow service can be tested.
+  final Duration? serviceLimit;
 
   /// Saves a key for Claude, as the Settings screen would.
   Future<void> saveClaudeKey() => secrets.write(
@@ -215,7 +218,11 @@ class Rig {
   Future<List<ChatEntry>> chat() => engine.watchChat().first;
 }
 
-AssistantEngine engineOver(Env env, RemoteAgent remote) => AssistantEngine(
+AssistantEngine engineOver(
+  Env env,
+  RemoteAgent remote, {
+  Duration? serviceLimit,
+}) => AssistantEngine(
   db: env.db,
   ctx: env.ctx,
   remote: remote,
@@ -229,6 +236,7 @@ AssistantEngine engineOver(Env env, RemoteAgent remote) => AssistantEngine(
   memory: env.memory,
   history: env.history,
   groups: env.groups,
+  serviceLimit: serviceLimit ?? defaultServiceLimit,
 );
 
 /// The cards in [entries], in order.

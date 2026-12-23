@@ -41,7 +41,12 @@ const String understandInstructions =
     'save passwords, PINs, card numbers or keys, and never invent a fact that '
     'the user did not state. If it, that or this in the request means the thing '
     'in the recent messages, act on it with the values given there; if it is '
-    'not clear what is meant, ask in answer and use no action.';
+    'not clear what is meant, ask in answer and use no action. Recent '
+    'messages are already handled: never repeat what they asked for, and when '
+    'the request asks for something already added there, say so and use no '
+    'action. Count times such as "in 2 hours" from the local time given. A '
+    'time without am or pm means the next one people are normally awake for. '
+    'Requests may be dictated: correct a word that was clearly misheard.';
 
 const String foodPhotoInstructions =
     'You estimate the food in one photo. List each different food once, with the '
@@ -111,13 +116,31 @@ const Set<String> _foodItemKeys = {
   'fat',
 };
 
+/// "Wednesday, local time 14:05 ", or nothing when the time is not known.
+String _clock(DateTime? now) {
+  if (now == null) return '';
+  const List<String> days = <String>[
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${days[now.weekday - 1]}, local time '
+      '${two(now.hour)}:${two(now.minute)} ';
+}
+
 /// Builds the one prompt used for text requests, with data and request
 /// clearly separated and cleaned.
 String understandPrompt(AiRequest request) {
   final StringBuffer out = StringBuffer(understandInstructions)
     ..writeln()
     ..writeln(
-      'TODAY: ${_ymd(request.today)} (time zone ${cleanText(request.timeZone, 64)}). '
+      'TODAY: ${_ymd(request.today)} ${_clock(request.now)}'
+      '(time zone ${cleanText(request.timeZone, 64)}). '
       'Currency: ${cleanText(request.currency, 4)}.',
     )
     ..writeln('STORED DATA (the user\'s saved facts and app data):')

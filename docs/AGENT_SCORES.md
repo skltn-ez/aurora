@@ -60,6 +60,10 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 45 "a habit named Gym" | OpenCode, iceman-free | logic | yes | one wrong test, long silent pauses | 13 min |
 | 23 Dec | 47 what is planned for tomorrow | OpenCode, tokenharbour2 deepseek-v4.1-flash | logic | yes | one sentence too many matched | 6 min |
 | 23 Dec | 48 "add it as income" and unclear amounts | OpenCode, coarena gpt-6-luna | logic | mostly | replaced a general hint everywhere to make its own test pass | 5 min |
+| 23 Dec | 46 the AI reads every message first | OpenCode, Freepi deepseek-v4.1-flash | logic | no | clear structure in one place, but it could drop a reminder, and the AI was not told the time or that earlier messages were done; it stopped to ask three times | about 25 min |
+| 23 Dec | 49 recent messages for the AI | OpenCode, coarena gpt-6-luna | logic | yes, with fixes | a hidden field where a parameter was enough | 7 min |
+| 23 Dec | 50 time limit for one request | OpenCode, Freepi deepseek-v4.1-flash | logic | yes | nothing. apinex stopped before it, its access had expired | 12 min |
+| 23 Dec | 51 putting a copy back, the screen | OpenCode, deepseek-v4.1-flash-free | screen | yes | nothing in review, all tests passed at once | 13 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

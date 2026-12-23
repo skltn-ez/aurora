@@ -28,6 +28,7 @@ import 'package:aurora/assistant/runner.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
 
+part 'engine_first.dart';
 part 'engine_service.dart';
 part 'engine_steps.dart';
 part 'engine_followup.dart';
@@ -59,6 +60,7 @@ class AssistantEngine implements Assistant {
     required this.memory,
     required this.history,
     required this.groups,
+    this.serviceLimit = defaultServiceLimit,
   }) {
     _store = ChatStore(db, chat);
     _runner = ActionRunner(
@@ -112,6 +114,10 @@ class AssistantEngine implements Assistant {
   final MemoryRepository memory;
   final HistoryRepository history;
   final GroupRepository groups;
+
+  /// How long one message waits for the AI service. The 12-second default is
+  /// for the phone; tests pass a shorter one.
+  final Duration serviceLimit;
 
   late final ChatStore _store;
   late final ActionRunner _runner;
@@ -298,18 +304,17 @@ class AssistantEngine implements Assistant {
         }
       }
 
-      if (parsed is NotUnderstood || _unknownFood(parsed)) {
-        await _answerWithService(
-          text,
-          gen,
-          parsed,
-          localCtx.currency,
-          ownerRowId: rowId,
-        );
-        return;
-      }
-      final steps = await _planner(localCtx.currency)
-          .plan(parsed, group: group);
+      // Every other message: the service first when a key is saved, with the
+      // parser as a silent backup that never loses a reminder.
+      final answer = await _firstAnswer(
+        text: text,
+        gen: gen,
+        parsed: parsed,
+        steps: () async =>
+            _planner(localCtx.currency).plan(parsed, group: group),
+      );
+      final steps = answer.steps;
+      if (steps == null) return;
       await _applySteps(steps, gen, ownerRowId: rowId);
     } catch (_) {
       if (gen == _generation) {

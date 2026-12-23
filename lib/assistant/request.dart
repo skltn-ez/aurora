@@ -88,6 +88,7 @@ class RequestBuilder {
       currency: currency,
       memoryFacts: [for (final f in facts) f.content],
       recent: recent,
+      now: ctx.now(),
       data: AiAppData(
         tasks: open,
         habits: habits,

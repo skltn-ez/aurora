@@ -1,37 +1,12 @@
 part of 'engine.dart';
 
-/// Answers that need the built-in parser's result or an AI service: asking
-/// the service, saying what failed, and reading the chat marks.
+/// Answers that need the built-in parser's result or an AI service: reading a
+/// service's answer, saying what failed, and reading the chat marks.
+///
+/// Which of the two answers a message gets is decided in one place only, by
+/// [_ServiceFirst._firstAnswer]; this file only turns an outcome into steps.
 extension _ServiceAnswers on AssistantEngine {
-  Future<void> _answerWithService(
-    String text,
-    int gen,
-    LocalAgentResult parsed,
-    String currency, {
-    String? ownerRowId,
-  }) async {
-    if (gen != _generation) return;
-    final request = await _requests.build(text);
-    final token = AiCancelToken();
-    _remoteToken = token;
-    late RemoteOutcome<AiUnderstanding> outcome;
-    try {
-      outcome = await remote.understand(request, cancel: token);
-    } catch (_) {
-      outcome = RemoteUnavailable<AiUnderstanding>(
-        RemoteUnavailableReason.failed,
-        'The AI service had a problem.',
-      );
-    } finally {
-      if (identical(_remoteToken, token)) _remoteToken = null;
-    }
-    if (gen != _generation) return;
-    final steps = await _stepsFor(outcome, parsed, currency, text);
-    if (steps == null) return;
-    await _applySteps(steps, gen, ownerRowId: ownerRowId);
-  }
-
-  /// Steps for a service's answer, or null when the user cancelled.
+  /// Steps for a service's answer, or null when there is nothing to show.
   Future<List<Step>?> _stepsFor(
     RemoteOutcome<AiUnderstanding> outcome,
     LocalAgentResult parsed,
@@ -104,7 +79,10 @@ extension _ServiceAnswers on AssistantEngine {
     }
     final unchanged = <String>[];
     if (answer.isNotEmpty) steps.add(SayStep(answer));
-    final result = value.result;
+    final result = _withDefaultLead(
+      value.result,
+      await settings.getInt(SettingKeys.reminderLeadMinutes, fallback: 10),
+    );
     if (result != null && result is! NotUnderstood) {
       final sg = await _taskGroup(text, result);
       steps.addAll(
@@ -126,6 +104,24 @@ extension _ServiceAnswers on AssistantEngine {
     }
     return steps;
   }
+
+  /// A service gives 0 when no "minutes before" was said. The parser uses the
+  /// user's own setting then, so a service's task does too.
+  LocalAgentResult? _withDefaultLead(LocalAgentResult? r, int lead) =>
+      switch (r) {
+        AddTask(leadMinutes: 0) => AddTask(
+          title: r.title,
+          day: r.day,
+          time: r.time,
+          leadMinutes: lead,
+          repeat: r.repeat,
+          spans: r.spans,
+        ),
+        Several(:final results) => Several(
+          results: [for (final c in results) _withDefaultLead(c, lead)!],
+        ),
+        _ => r,
+      };
 
   /// [r] with only what reads kept: a listing or a question, and inside a
   /// Several just the children that only read. Null when nothing is left.
@@ -205,7 +201,7 @@ extension _ServiceAnswers on AssistantEngine {
   Future<LocalAgentContext> _localContext() async {
     final cats = await money.categories();
     final habitRows = await db.select(db.habits).get();
-    final currency = await settings.getString(SettingKeys.currency) ?? 'Rs';
+    final currency = await _currency();
     final reminder = await settings.getInt(
       SettingKeys.defaultReminderMinutes,
       fallback: 540,

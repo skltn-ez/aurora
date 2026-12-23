@@ -18,16 +18,18 @@ void main() {
   Future<List<Task>> tasks() => env.db.select(env.db.tasks).get();
 
   group('the service path', () {
-    test('a sentence the parser is sure of never calls the service', () async {
-      final ai = FakeAi();
-      final rig = Rig(env, transport: ai.transport);
-      await rig.saveClaudeKey();
+    test(
+      'without a key, a sentence the parser reads makes no request',
+      () async {
+        final ai = FakeAi();
+        final rig = Rig(env, transport: ai.transport);
 
-      await rig.engine.send('remind me to call sam at 3 pm');
+        await rig.engine.send('remind me to call sam at 3 pm');
 
-      expect(ai.requests, isEmpty);
-      expect(await tasks(), hasLength(1));
-    });
+        expect(ai.requests, isEmpty);
+        expect(await tasks(), hasLength(1));
+      },
+    );
 
     test(
       'an unclear sentence goes to the service and its answer is used',

@@ -190,53 +190,26 @@ extension _Replacement on AssistantEngine {
         }
       }
 
-      if (parsed is NotUnderstood || _unknownFood(parsed)) {
-        final request = await _requests.build(text, replaces: replaces);
-        final token = AiCancelToken();
-        _remoteToken = token;
-        late RemoteOutcome<AiUnderstanding> outcome;
-        try {
-          outcome = await remote.understand(request, cancel: token);
-        } catch (_) {
-          outcome = RemoteUnavailable<AiUnderstanding>(
-            RemoteUnavailableReason.failed,
-            'The AI service had a problem.',
-          );
-        } finally {
-          if (identical(_remoteToken, token)) _remoteToken = null;
-        }
-        if (gen != _generation) return const _PlanStopped();
-        switch (outcome) {
-          case RemoteCancelled():
-            return const _PlanStopped();
-          case RemoteRefused():
-          case RemoteUnavailable():
-            return const _PlanFailed();
-          case RemoteAnswered(:final value):
-            final steps = await _stepsFromAnswer(
-              value,
-              currency: localCtx.currency,
-              parsed: parsed,
-              text: text,
-            );
-            if (gen != _generation) return const _PlanStopped();
-            return _PlanReady(
-              _TurnPlan(
-                steps: steps,
-                userText: text,
-                marks: marks,
-                heard: true,
-              ),
-            );
-        }
-      }
-
-      final steps = await _planner(localCtx.currency)
-          .plan(parsed, group: group);
-      if (gen != _generation) return const _PlanStopped();
-      return _PlanReady(
-        _TurnPlan(steps: steps, userText: text, marks: marks, heard: true),
+      // The same rule as a new message, so a correction can never be read
+      // differently from the message it replaces.
+      final answer = await _firstAnswer(
+        text: text,
+        gen: gen,
+        parsed: parsed,
+        replaces: replaces,
+        steps: () async =>
+            _planner(localCtx.currency).plan(parsed, group: group),
       );
+      return switch (answer) {
+        _FirstStopped() => const _PlanStopped(),
+        _FirstFailed() => const _PlanFailed(),
+        _FirstService(:final steps) => _PlanReady(
+          _TurnPlan(steps: steps, userText: text, marks: marks, heard: true),
+        ),
+        _FirstParser(:final steps) => _PlanReady(
+          _TurnPlan(steps: steps, userText: text, marks: marks, heard: true),
+        ),
+      };
     } catch (_) {
       return const _PlanFailed();
     }

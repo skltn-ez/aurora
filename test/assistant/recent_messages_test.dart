@@ -18,22 +18,28 @@ void main() {
   test(
     'a follow-up income request includes the preceding conversation',
     () async {
+      // The first message is asked too; words alone leave it to the parser.
       final ai = FakeAi()
-        ..script.add(
+        ..script.addAll([
           claudeText(
             understandText([
               aiAction(action: 'question'),
             ], answer: 'Your brother gave you 2000.'),
           ),
-        );
+          claudeText(
+            understandText([
+              aiAction(action: 'question'),
+            ], answer: 'It is already added.'),
+          ),
+        ]);
       final rig = Rig(env, transport: ai.transport);
       await rig.saveClaudeKey();
 
       await rig.engine.send('I got 2000 from my brother');
       await rig.engine.send('add it as income');
 
-      expect(ai.requests, hasLength(1));
-      final prompt = _promptFrom(ai.requests.single);
+      expect(ai.requests, hasLength(2));
+      final prompt = _promptFrom(ai.requests.last);
       expect(prompt, contains('User: I got 2000 from my brother'));
       expect(prompt, contains('USER REQUEST:\nadd it as income'));
     },
