@@ -202,6 +202,27 @@ class _TransactionRow extends StatelessWidget {
     }
     final String sub =
         '${tx.note.isEmpty ? '' : '${categoryName ?? fallback}, '}$day';
+    final Widget texts = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          title,
+          style: theme.text.body16.copyWith(
+            color: c.ink,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text(sub, style: theme.text.body15.copyWith(color: c.mute2)),
+      ],
+    );
+    // The design keeps the amount on one line at the row's right edge. A bare
+    // Text would wrap at 360 px or with a big text scale, so its width is
+    // measured here and the title gives way first.
+    final TextStyle amountStyle = theme.text.body16.copyWith(
+      color: income ? c.gtext : c.ink,
+      fontWeight: FontWeight.w600,
+    );
+    final String amountText = income ? '+$amount' : amount;
     return AuroraPressable(
       onTap: onTap,
       semanticLabel: '$title, ${income ? 'income' : 'spent'} $amount, $sub',
@@ -209,35 +230,56 @@ class _TransactionRow extends StatelessWidget {
         child: Container(
           constraints: const BoxConstraints(minHeight: 60),
           alignment: Alignment.centerLeft,
-          child: Row(
-            children: <Widget>[
-              Expanded(
-                child: Column(
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              double widthOf(String text, TextStyle style) => (TextPainter(
+                text: TextSpan(
+                  text: text,
+                  style: DefaultTextStyle.of(context).style.merge(style),
+                ),
+                textDirection: TextDirection.ltr,
+                textScaler: MediaQuery.textScalerOf(context),
+              )..layout()).width;
+              double amountWidth = widthOf(amountText, amountStyle);
+              if (amountWidth > constraints.maxWidth) {
+                amountWidth = constraints.maxWidth;
+              }
+              final double titleWidth = constraints.maxWidth - 12 - amountWidth;
+              // Very large text: the amount alone needs the row, so the title
+              // keeps its own line and the amount drops under it, still right
+              // aligned, like the category and bill rows do.
+              if (titleWidth < 64) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(
-                      title,
-                      style: theme.text.body16.copyWith(
-                        color: c.ink,
-                        fontWeight: FontWeight.w600,
+                    texts,
+                    const SizedBox(height: 2),
+                    SizedBox(
+                      width: constraints.maxWidth,
+                      child: Text(
+                        amountText,
+                        textAlign: TextAlign.right,
+                        style: amountStyle,
                       ),
                     ),
-                    Text(
-                      sub,
-                      style: theme.text.body15.copyWith(color: c.mute2),
-                    ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                income ? '+$amount' : amount,
-                style: theme.text.body16.copyWith(
-                  color: income ? c.gtext : c.ink,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+                );
+              }
+              return Row(
+                children: <Widget>[
+                  SizedBox(width: titleWidth, child: texts),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: amountWidth,
+                    child: Text(
+                      amountText,
+                      textAlign: TextAlign.right,
+                      style: amountStyle,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),

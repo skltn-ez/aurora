@@ -55,7 +55,7 @@ void main() {
     );
 
     expect(find.text('Good morning'), findsOneWidget);
-    expect(find.text('Monday 22 December, 0 to do'), findsOneWidget);
+    expect(find.text('0 to do'), findsOneWidget);
     expect(find.text("What's next"), findsOneWidget);
     expect(find.text('Nothing with a time is coming up.'), findsOneWidget);
     expect(find.text('Connect a calendar'), findsOneWidget);

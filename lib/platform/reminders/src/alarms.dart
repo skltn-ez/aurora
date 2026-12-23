@@ -169,7 +169,16 @@ class ReminderScheduler {
     bool? previousExactAllowed,
     Set<String> activeKeys = const {},
   }) async {
-    final pending = await gateway.pendingAlarms();
+    // A plugin that cannot even list its alarms (a revoked permission, a
+    // dead engine in the background isolate) must not take the whole sync
+    // down: treat it as nothing pending and set the plan again. The next
+    // successful sync then repairs whatever the OS actually kept.
+    List<PendingAlarm> pending;
+    try {
+      pending = await gateway.pendingAlarms();
+    } catch (_) {
+      pending = const <PendingAlarm>[];
+    }
 
     // Ours = pending notifications whose payload decodes. Snoozed re-rings
     // are tracked separately: they are never adopted as the plan entry, but

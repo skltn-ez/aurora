@@ -56,10 +56,49 @@ class InsightsChartCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            AuroraSegmentedControl<InsightMetric>(
-              options: _metricOptions,
-              selected: metric,
-              onSelected: onMetricSelected,
+            // One size for all four labels: the largest text scale at which
+            // the widest label ("Calories") still fits its tab, so no tab
+            // shrinks alone and all four read equally.
+            LayoutBuilder(
+              builder: (BuildContext context, BoxConstraints constraints) {
+                final TextScaler base = MediaQuery.textScalerOf(context);
+                final double tabWidth =
+                    (constraints.maxWidth - 4) / _metricOptions.length - 8;
+                double widest = 0;
+                for (final AuroraSegmentedOption<InsightMetric> option
+                    in _metricOptions) {
+                  final double width = (TextPainter(
+                    text: TextSpan(
+                      text: option.label,
+                      style: DefaultTextStyle.of(context).style.merge(
+                        auroraSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                          color: c.mid,
+                        ),
+                      ),
+                    ),
+                    textDirection: TextDirection.ltr,
+                    textScaler: base,
+                    maxLines: 1,
+                  )..layout()).width;
+                  if (width > widest) widest = width;
+                }
+                final TextScaler scaler = widest <= tabWidth || widest <= 0
+                    ? base
+                    : TextScaler.linear(
+                        base.scale(16) / 16 * tabWidth / widest,
+                      );
+                return MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: scaler),
+                  child: AuroraSegmentedControl<InsightMetric>(
+                    options: _metricOptions,
+                    selected: metric,
+                    onSelected: onMetricSelected,
+                  ),
+                );
+              },
             ),
             if (data.hasData) ...<Widget>[
               const SizedBox(height: 18),

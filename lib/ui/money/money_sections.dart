@@ -72,44 +72,69 @@ class MoneySummaryCard extends StatelessWidget {
                 trackColor: c.track,
               ),
               const SizedBox(height: 14),
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        style: theme.text.body15.copyWith(color: c.mute),
-                        children: <InlineSpan>[
-                          const TextSpan(text: 'Expense '),
-                          TextSpan(
-                            text: _fmt(budget.spentMinor),
-                            style: TextStyle(
-                              color: c.ink,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
+              // The two totals sit side by side with at least 12 px between
+              // them. Each amount is measured so it never breaks between
+              // "Rs" and its number; when both do not fit on one line,
+              // Income moves under Expense, left aligned.
+              LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final TextStyle labelStyle = theme.text.body15.copyWith(
+                    color: c.mute,
+                  );
+                  final TextStyle amountStyle = labelStyle.copyWith(
+                    color: c.ink,
+                    fontWeight: FontWeight.w600,
+                  );
+                  final TextScaler scaler = MediaQuery.textScalerOf(context);
+                  final TextStyle base = DefaultTextStyle.of(context).style
+                      .merge(labelStyle);
+                  double widthOf(String text, TextStyle style) => (TextPainter(
+                    text: TextSpan(text: text, style: base.merge(style)),
+                    textDirection: TextDirection.ltr,
+                    textScaler: scaler,
+                    maxLines: 1,
+                  )..layout()).width;
+                  Widget amount(String label, String value) => Text.rich(
+                    TextSpan(
+                      style: labelStyle,
+                      children: <InlineSpan>[
+                        TextSpan(text: '$label '),
+                        TextSpan(text: value, style: amountStyle),
+                      ],
                     ),
-                  ),
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        style: theme.text.body15.copyWith(color: c.mute),
-                        children: <InlineSpan>[
-                          const TextSpan(text: 'Income '),
-                          TextSpan(
-                            text: _fmt(incomeMinor),
-                            style: TextStyle(
-                              color: c.ink,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      textAlign: TextAlign.right,
-                    ),
-                  ),
-                ],
+                    maxLines: 1,
+                    softWrap: false,
+                  );
+                  final String expense = _fmt(budget.spentMinor);
+                  final String income = _fmt(incomeMinor);
+                  final double expenseWidth =
+                      widthOf('Expense ', labelStyle) +
+                      widthOf(expense, amountStyle);
+                  final double incomeWidth =
+                      widthOf('Income ', labelStyle) +
+                      widthOf(income, amountStyle);
+                  final bool oneLine =
+                      expenseWidth + 12 + incomeWidth <= constraints.maxWidth;
+                  if (oneLine) {
+                    // Income keeps its place at the right edge; the spacer
+                    // leaves at least the 12 px the fit check asked for.
+                    return Row(
+                      children: <Widget>[
+                        amount('Expense', expense),
+                        const Spacer(),
+                        amount('Income', income),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      amount('Expense', expense),
+                      const SizedBox(height: 2),
+                      amount('Income', income),
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 18),
               Row(
@@ -280,16 +305,32 @@ class _CategoryRow extends StatelessWidget {
                 }
                 final double nameWidth =
                     constraints.maxWidth - 12 - amountWidth;
-                // The amount alone needs the row (very large text): the
+                bool nameFits() {
+                  final TextPainter painter = TextPainter(
+                    text: TextSpan(
+                      text: row.category.name,
+                      style: DefaultTextStyle.of(context).style
+                          .merge(nameStyle),
+                    ),
+                    textDirection: TextDirection.ltr,
+                    textScaler: MediaQuery.textScalerOf(context),
+                    maxLines: 2,
+                  )..layout(maxWidth: nameWidth);
+                  final bool fits = !painter.didExceedMaxLines;
+                  painter.dispose();
+                  return fits;
+                }
+
+                // Two lines beside the amount are not enough (large text): the
                 // name keeps its own line and the amount drops under it,
                 // still right-aligned, like the bill rows do.
-                if (nameWidth < 64) {
+                if (nameWidth < 64 || !nameFits()) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Text(
                         row.category.name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: nameStyle,
                       ),
@@ -298,6 +339,7 @@ class _CategoryRow extends StatelessWidget {
                         width: constraints.maxWidth,
                         child: Text(
                           amount,
+                          maxLines: 1,
                           textAlign: TextAlign.right,
                           style: amountStyle,
                         ),
@@ -306,12 +348,13 @@ class _CategoryRow extends StatelessWidget {
                   );
                 }
                 return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     SizedBox(
                       width: nameWidth,
                       child: Text(
                         row.category.name,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: nameStyle,
                       ),
@@ -321,6 +364,7 @@ class _CategoryRow extends StatelessWidget {
                       width: amountWidth,
                       child: Text(
                         amount,
+                        maxLines: 1,
                         textAlign: TextAlign.right,
                         style: amountStyle,
                       ),

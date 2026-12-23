@@ -181,27 +181,23 @@ class HabitCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                  // Name and value share a line while they fit; a long name
+                  // takes the full width and the value moves under it.
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.end,
                     children: <Widget>[
-                      Flexible(
-                        child: Text(
-                          vm.name,
-                          style: theme.text.input17Semi.copyWith(color: c.ink),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                      Text(
+                        vm.name,
+                        style: theme.text.input17Semi.copyWith(color: c.ink),
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          vm.valueText,
-                          style: theme.text.body15.copyWith(color: c.mute),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.end,
-                        ),
+                      Text(
+                        vm.valueText,
+                        style: theme.text.body15.copyWith(color: c.mute),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),

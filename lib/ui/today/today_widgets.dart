@@ -218,7 +218,7 @@ class DaySummaryCards extends StatelessWidget {
                 Text(
                   '$top left',
                   style: theme.text.body15Semi.copyWith(color: c.ink),
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                 ),
                 Padding(
@@ -226,16 +226,23 @@ class DaySummaryCards extends StatelessWidget {
                   child: Text(
                     sub,
                     style: theme.text.body15.copyWith(color: c.mute2),
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                // Keeps both bars on one line when only one card wraps.
+                const Spacer(),
                 const SizedBox(height: 12),
-                AuroraProgressBar(
-                  value: pct / 100,
+                // The fixed height lets the row measure both cards: the bar itself
+                // cannot answer how high it wants to be.
+                SizedBox(
                   height: 12,
-                  color: fill,
-                  semanticLabel: '$top progress',
+                  child: AuroraProgressBar(
+                    value: pct / 100,
+                    height: 12,
+                    color: fill,
+                    semanticLabel: '$top progress',
+                  ),
                 ),
               ],
             ),
@@ -244,27 +251,29 @@ class DaySummaryCards extends StatelessWidget {
       );
     }
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        card(
-          top: '${kcalText(kcalLeft)} kcal',
-          sub: '${kcalText(kcalEaten)} eaten',
-          pct: eatenPct,
-          fill: c.orange,
-          semanticLabel: 'Food today',
-          onTap: onOpenFood,
-        ),
-        const SizedBox(width: 10),
-        card(
-          top: moneyText(moneyLeftMinor, currency: currency),
-          sub: '${moneyText(moneySpentMinor, currency: currency)} spent',
-          pct: spentPct,
-          fill: overBudget ? c.red : c.lime,
-          semanticLabel: 'Money this month',
-          onTap: onOpenMoney,
-        ),
-      ],
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          card(
+            top: '${kcalText(kcalLeft)} kcal',
+            sub: '${kcalText(kcalEaten)} eaten',
+            pct: eatenPct,
+            fill: c.orange,
+            semanticLabel: 'Food today',
+            onTap: onOpenFood,
+          ),
+          const SizedBox(width: 10),
+          card(
+            top: moneyText(moneyLeftMinor, currency: currency),
+            sub: '${moneyText(moneySpentMinor, currency: currency)} spent',
+            pct: spentPct,
+            fill: overBudget ? c.red : c.lime,
+            semanticLabel: 'Money this month',
+            onTap: onOpenMoney,
+          ),
+        ],
+      ),
     );
   }
 }

@@ -268,19 +268,34 @@ class _TodayPageState extends ConsumerState<TodayPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(
-                  greetingFor(now),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.text.script38.copyWith(color: c.ink),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      greetingFor(now),
+                      maxLines: 1,
+                      style: theme.text.script38.copyWith(color: c.ink),
+                    ),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    '${longDayLabel(today)}, $leftCount to do',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.text.body16.copyWith(color: c.mute),
+                  // Two texts, so a narrow screen breaks before the count and
+                  // never inside "2 to do".
+                  child: Wrap(
+                    children: <Widget>[
+                      Text(
+                        '${longDayLabel(today)}, ',
+                        style: theme.text.body16.copyWith(color: c.mute),
+                      ),
+                      Text(
+                        '$leftCount to do',
+                        style: theme.text.body16.copyWith(color: c.mute),
+                      ),
+                    ],
                   ),
                 ),
               ],

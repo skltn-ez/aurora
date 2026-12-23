@@ -104,6 +104,27 @@ void main() {
     expect(ok, isTrue);
   });
 
+  test('a background pass sets the reminders again', () async {
+    final env = envAt();
+    addTearDown(env.close);
+    var synced = 0;
+    Future<bool> run({bool fails = false}) => runCheckInInBackground(
+      db: env.db,
+      ctx: env.clock.ctx,
+      notify: (text) async {},
+      syncReminders: (db, ctx) async {
+        synced++;
+        expect(db, same(env.db));
+        if (fails) throw StateError('no plugin');
+      },
+    );
+    expect(await run(), isTrue);
+    expect(synced, 1);
+    // A failed sync never costs the check-in.
+    expect(await run(fails: true), isTrue);
+    expect(synced, 2);
+  });
+
   test('the default notifier never throws in a test isolate', () async {
     final env = envAt();
     addTearDown(env.close);

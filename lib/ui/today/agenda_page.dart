@@ -20,6 +20,7 @@ import 'event_sheet.dart';
 import 'group_filter.dart';
 import 'kind_mark.dart';
 import 'plan_rows.dart';
+import 'task_rows.dart';
 import 'task_sheet.dart';
 import 'today_actions.dart';
 
@@ -282,11 +283,14 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           SizedBox(
-            width: 66,
+            width: 66 * MediaQuery.textScalerOf(context).scale(1),
             child: Padding(
               padding: const EdgeInsets.only(top: 12),
               child: Text(
                 row.when,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.visible,
                 style: theme.text.body15.copyWith(
                   color: titleColor,
                   fontWeight: FontWeight.w600,
@@ -317,47 +321,11 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
                       if (row.sub.isNotEmpty || row.late || row.repeats)
                         Padding(
                           padding: const EdgeInsets.only(top: 3),
-                          child: Wrap(
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 6,
-                            runSpacing: 2,
-                            children: <Widget>[
-                              if (row.late)
-                                Text(
-                                  'Late',
-                                  style: theme.text.body15.copyWith(
-                                    color: c.red,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              if (row.groupColor != null)
-                                ExcludeSemantics(
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: Color(row.groupColor!),
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                ),
-                              if (row.sub.isNotEmpty)
-                                Text(
-                                  row.sub,
-                                  style: theme.text.body15.copyWith(
-                                    color: c.mute,
-                                  ),
-                                ),
-                              if (row.repeats)
-                                Semantics(
-                                  label: 'Repeats',
-                                  child: Icon(
-                                    Icons.sync,
-                                    size: 16,
-                                    color: c.mute2,
-                                  ),
-                                ),
-                            ],
+                          child: TaskSubLine(
+                            sub: row.sub,
+                            late: row.late,
+                            groupColor: row.groupColor,
+                            repeats: row.repeats,
                           ),
                         ),
                     ],

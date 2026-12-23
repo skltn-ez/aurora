@@ -10,7 +10,6 @@ library;
 import 'dart:async';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 import '../../../data/data.dart';
 import 'alarms.dart';
@@ -34,6 +33,7 @@ Future<void> handleReminderAction(
   AuroraDatabase? db,
   AppClock? ctx,
   FlutterLocalNotificationsPlugin? plugin,
+  AlarmGateway? gateway,
 }) async {
   final payload = decodeReminderPayload(response.payload);
   if (payload == null) return;
@@ -43,15 +43,43 @@ Future<void> handleReminderAction(
   try {
     ensureTimeZonesInitialized();
     final clock = ctx ?? await deviceAppClock();
-    final notifications = plugin ?? FlutterLocalNotificationsPlugin();
+    final alarms =
+        gateway ??
+        FlutterAlarmGateway(plugin ?? FlutterLocalNotificationsPlugin());
+
+    // Deleted while its notification was still on screen: nothing to mark and
+    // nothing to ring again.
+    if (await _isGone(database, payload)) return;
 
     if (response.actionId == ReminderActions.done) {
       await _markDone(database, clock, payload);
     } else if (response.actionId == ReminderActions.snooze) {
-      await _snooze(database, clock, notifications, payload);
+      await _snooze(database, clock, alarms, payload);
     }
   } finally {
     if (ownsDb) await database.close();
+  }
+}
+
+/// True when the thing a payload points at no longer exists (deleted while its
+/// notification was on screen).
+Future<bool> _isGone(AuroraDatabase db, ReminderPayload payload) async {
+  switch (payload.kind) {
+    case ReminderKind.task:
+      final row = await (db.select(
+        db.tasks,
+      )..where((t) => t.id.equals(payload.refId))).getSingleOrNull();
+      return row == null;
+    case ReminderKind.habit:
+      final row = await (db.select(
+        db.habits,
+      )..where((h) => h.id.equals(payload.refId))).getSingleOrNull();
+      return row == null;
+    case ReminderKind.event:
+      final row = await (db.select(
+        db.calendarEvents,
+      )..where((e) => e.id.equals(payload.refId))).getSingleOrNull();
+      return row == null;
   }
 }
 
@@ -141,7 +169,7 @@ Future<void> _markHabitDone(
 Future<void> _snooze(
   AuroraDatabase db,
   AppClock ctx,
-  FlutterLocalNotificationsPlugin plugin,
+  AlarmGateway alarms,
   ReminderPayload payload,
 ) async {
   final settings = SettingsRepository(db, ctx);
@@ -154,40 +182,43 @@ Future<void> _snooze(
   // The id is derived from the reminder key so the scheduler can find and
   // cancel the re-ring (pending or already shown) when the item is done or
   // deleted. Probing forward only happens on the rare id collision.
-  final pending = await plugin.pendingNotificationRequests();
+  //
+  // A second Snooze tap (the action fired twice, or the user tapped again)
+  // must move the one re-ring, not add a second one: when a pending alarm
+  // already is this reminder's snooze, reuse its id so the OS replaces it.
+  final pending = await alarms.pendingAlarms();
   final used = {for (final p in pending) p.id};
   var id = ReminderScheduler.stableId('${payload.key}:snz');
-  while (used.contains(id)) {
+  var probed = false;
+  for (final p in pending) {
+    final existing = decodeReminderPayload(p.payload);
+    if (existing == null) continue;
+    if (existing.key == payload.key && existing.snoozed) {
+      id = p.id;
+      probed = true;
+      break;
+    }
+  }
+  while (!probed && used.contains(id)) {
     id = (id + 1) & 0x3fffffff;
     if (id == 0) id = 1;
   }
 
-  tz.Location location;
-  try {
-    location = tz.getLocation(ctx.zoneName);
-  } on tz.LocationNotFoundException {
-    location = tz.UTC;
-  }
-  final exact =
-      await plugin
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.canScheduleExactNotifications() ??
-      true;
-
-  await plugin.zonedSchedule(
-    id: id,
-    title: payload.title,
-    body: payload.body,
-    scheduledDate: tz.TZDateTime.from(fireAt, location),
-    notificationDetails: reminderNotificationDetails(snoozeLabel(minutes)),
-    payload: snoozeReminderPayload(
-      payload,
-      ringAtMillis: fireAt.millisecondsSinceEpoch,
+  // The zone name only has to be known to the plugin; an unknown one still
+  // preserves the instant (see FlutterAlarmGateway.scheduleAlarm).
+  await alarms.scheduleAlarm(
+    AlarmRequest(
+      id: id,
+      title: payload.title,
+      body: payload.body,
+      ringAtUtc: fireAt,
+      zone: ctx.zoneName,
+      payload: snoozeReminderPayload(
+        payload,
+        ringAtMillis: fireAt.millisecondsSinceEpoch,
+      ),
+      exact: await alarms.canScheduleExact(),
+      snoozeLabel: snoozeLabel(minutes),
     ),
-    androidScheduleMode: exact
-        ? AndroidScheduleMode.exactAllowWhileIdle
-        : AndroidScheduleMode.inexactAllowWhileIdle,
   );
 }

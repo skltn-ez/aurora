@@ -25,6 +25,82 @@ class TaskCheckbox extends StatelessWidget {
   }
 }
 
+/// The line under a task title: optional "Late", the group's colour dot kept
+/// on the first text line, and the group name (or other sub text) which may
+/// wrap to two lines, the repeats icon after it.
+class TaskSubLine extends StatelessWidget {
+  const TaskSubLine({
+    super.key,
+    this.sub = '',
+    this.late = false,
+    this.groupColor,
+    this.repeats = false,
+  });
+
+  final String sub;
+  final bool late;
+  final int? groupColor;
+  final bool repeats;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    final TextStyle body15 = theme.text.body15.copyWith(color: c.mute);
+    final double lineHeight =
+        MediaQuery.textScalerOf(context).scale(body15.fontSize!) *
+        (body15.height ?? 1.35);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (late) ...<Widget>[
+          Text(
+            'Late',
+            style: theme.text.body15.copyWith(
+              color: c.red,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (groupColor != null) ...<Widget>[
+          // Centred on the first line of the text beside it.
+          Padding(
+            padding: EdgeInsets.only(top: (lineHeight - 10) / 2),
+            child: ExcludeSemantics(
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: Color(groupColor!),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+        if (sub.isNotEmpty)
+          Flexible(
+            child: Text(
+              sub,
+              style: body15,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        if (repeats) ...<Widget>[
+          if (sub.isNotEmpty) const SizedBox(width: 6),
+          Semantics(
+            label: 'Repeats',
+            child: Icon(Icons.sync, size: 16, color: c.mute2),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
 /// One Today / Coming up row: kind mark, title, and trailing time/day label.
 class TaskRow extends StatelessWidget {
   const TaskRow({
@@ -113,48 +189,11 @@ class TaskRow extends StatelessWidget {
                                 if (showSub)
                                   Padding(
                                     padding: const EdgeInsets.only(top: 3),
-                                    child: Wrap(
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      spacing: 6,
-                                      runSpacing: 2,
-                                      children: <Widget>[
-                                        if (late && !done)
-                                          Text(
-                                            'Late',
-                                            style: theme.text.body15.copyWith(
-                                              color: c.red,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        if (groupColor != null)
-                                          ExcludeSemantics(
-                                            child: Container(
-                                              width: 10,
-                                              height: 10,
-                                              decoration: BoxDecoration(
-                                                color: Color(groupColor!),
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                          ),
-                                        if (subText.isNotEmpty)
-                                          Text(
-                                            subText,
-                                            style: theme.text.body15.copyWith(
-                                              color: c.mute,
-                                            ),
-                                          ),
-                                        if (repeats)
-                                          Semantics(
-                                            label: 'Repeats',
-                                            child: Icon(
-                                              Icons.sync,
-                                              size: 16,
-                                              color: c.mute2,
-                                            ),
-                                          ),
-                                      ],
+                                    child: TaskSubLine(
+                                      sub: subText,
+                                      late: late && !done,
+                                      groupColor: groupColor,
+                                      repeats: repeats,
                                     ),
                                   ),
                               ],

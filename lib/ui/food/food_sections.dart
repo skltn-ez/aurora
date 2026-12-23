@@ -61,7 +61,7 @@ class FoodSummaryCard extends StatelessWidget {
           ),
     ];
 
-    Widget macro(String name, double now, int goal) {
+    Widget macro(String name, double now, int goal, TextScaler scaler) {
       return Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -69,22 +69,31 @@ class FoodSummaryCard extends StatelessWidget {
             Text(name, style: theme.text.body15.copyWith(color: c.mute)),
             Padding(
               padding: const EdgeInsets.only(top: 2, bottom: 8),
-              child: Text.rich(
-                TextSpan(
-                  style: theme.text.body16.copyWith(
-                    color: c.ink,
-                    fontWeight: FontWeight.w600,
-                  ),
-                  children: <InlineSpan>[
-                    TextSpan(text: formatKcal(now)),
-                    TextSpan(
-                      text: ' / $goal g',
-                      style: TextStyle(
-                        color: c.mute2,
-                        fontWeight: FontWeight.w400,
-                      ),
+              // `32 / 120 g` stays on one line: it shrinks to fit rather
+              // than breaking before the `g`.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text.rich(
+                  TextSpan(
+                    style: theme.text.body16.copyWith(
+                      color: c.ink,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ],
+                    children: <InlineSpan>[
+                      TextSpan(text: formatKcal(now)),
+                      TextSpan(
+                        text: ' / $goal g',
+                        style: TextStyle(
+                          color: c.mute2,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  softWrap: false,
+                  textScaler: scaler,
                 ),
               ),
             ),
@@ -98,6 +107,31 @@ class FoodSummaryCard extends StatelessWidget {
           ],
         ),
       );
+    }
+
+    // All three values share one text scale: the largest at which the widest
+    // of them still fits its third of the row.
+    TextScaler valueScaler(BuildContext context, double columnWidth) {
+      final TextScaler base = MediaQuery.textScalerOf(context);
+      final TextStyle style = DefaultTextStyle.of(context).style
+          .merge(theme.text.body16.copyWith(fontWeight: FontWeight.w600));
+      double widest = 0;
+      for (final (double now, int goal) in <(double, int)>[
+        (totals.proteinG, goals.proteinG),
+        (totals.carbsG, goals.carbsG),
+        (totals.fatG, goals.fatG),
+      ]) {
+        final TextPainter painter = TextPainter(
+          text: TextSpan(text: '${formatKcal(now)} / $goal g', style: style),
+          textDirection: TextDirection.ltr,
+          textScaler: base,
+          maxLines: 1,
+        )..layout();
+        if (painter.width > widest) widest = painter.width;
+        painter.dispose();
+      }
+      if (widest <= columnWidth) return base;
+      return TextScaler.linear(base.scale(16) / 16 * columnWidth / widest);
     }
 
     return AuroraCard(
@@ -129,15 +163,23 @@ class FoodSummaryCard extends StatelessWidget {
                 semanticLabel: 'Meals today',
               ),
               const SizedBox(height: 20),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  macro('Protein', totals.proteinG, goals.proteinG),
-                  const SizedBox(width: 16),
-                  macro('Carbs', totals.carbsG, goals.carbsG),
-                  const SizedBox(width: 16),
-                  macro('Fat', totals.fatG, goals.fatG),
-                ],
+              LayoutBuilder(
+                builder: (BuildContext context, BoxConstraints constraints) {
+                  final TextScaler scaler = valueScaler(
+                    context,
+                    (constraints.maxWidth - 32) / 3,
+                  );
+                  return Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      macro('Protein', totals.proteinG, goals.proteinG, scaler),
+                      const SizedBox(width: 16),
+                      macro('Carbs', totals.carbsG, goals.carbsG, scaler),
+                      const SizedBox(width: 16),
+                      macro('Fat', totals.fatG, goals.fatG, scaler),
+                    ],
+                  );
+                },
               ),
             ],
           ),
@@ -290,8 +332,12 @@ class _MealRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
+            // The kcal number stays on one line at the row's right edge, as
+            // the design has it; a long item list gives way above it instead.
             Text(
               kcalText,
+              maxLines: 1,
+              textAlign: TextAlign.right,
               style: theme.text.body16.copyWith(
                 color: c.ink,
                 fontWeight: FontWeight.w600,

@@ -72,6 +72,11 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 23 Dec | 57 habit form layout | OpenCode, Freepi deepseek-v4.1-flash | screen | yes, with fixes | good layout, wrong checks in its own tests | 6 min |
 | 23 Dec | 58a fixed header on the task and event sheets | OpenCode, Freepi deepseek-v4.1-flash (two at once) | screen | yes | nothing, all tests passed | 9 min |
 | 23 Dec | 58b fixed header on the money and meal sheets | OpenCode, Freepi deepseek-v4.1-flash (two at once) | screen | yes, with fixes | forgot to switch one sheet, its tests hung and needed fixing | 12 min |
+| 23 Dec | 60a screens fit: Today, Habits, Talk | OpenCode, Freepi deepseek-v4.1-flash (three at once) | screen | yes, with fixes | good tests, two wrong lookups; asked for the scope after almost every step | 17 min |
+| 23 Dec | 60b screens fit: Money, Food, Settings and more | OpenCode, Freepi deepseek-v4.1-flash (three at once) | screen | yes, with fixes | one real fix; its tests hung on a live query and closed the sheets they checked | 14 min |
+| 23 Dec | 61 reminders in hard cases | OpenCode, Freepi deepseek-v4.1-flash (three at once) | logic | yes, with fixes | right about Snooze and deleted tasks; changed a limit that was meant to be so | 8 min |
+| 23 Dec | 62 export and restore of every column | OpenCode, coarena gpt-6-luna | logic | yes, with fixes | thorough test, did not compile when the daily limit ran out | 5 min |
+| 23 Dec | 63a and 63b cut-off text | OpenCode, Freepi deepseek-v4.1-flash (three at once) | screen | half | 7 of 10 points right, no tests, two files did not compile | 20 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

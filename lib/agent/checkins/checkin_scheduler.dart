@@ -84,6 +84,18 @@ Future<void> _showDefault(String text) async {
   await showCheckInNotification(text);
 }
 
+/// Sets the alarms again without the app being open, so reminders keep coming
+/// when the app is not opened for weeks and move to the new local time after
+/// the phone changes its time zone.
+Future<void> _syncReminders(AuroraDatabase db, AppClock ctx) async {
+  final reminders = ReminderSync(db: db, ctx: ctx);
+  try {
+    await reminders.sync();
+  } finally {
+    await reminders.dispose();
+  }
+}
+
 /// WorkManager entry point. Must be top-level and annotated.
 @pragma('vm:entry-point')
 void checkInCallbackDispatcher() {
@@ -95,18 +107,24 @@ void checkInCallbackDispatcher() {
 
 /// One background pass: open the database, run, close it. Returns false when
 /// the run failed, so WorkManager retries later. [notify] shows the one
-/// notification text, if any. [db] and [ctx] are for tests; production leaves
-/// them out, and the database is closed only when this call opened it.
+/// notification text, if any. [db], [ctx] and [syncReminders]
+/// are for tests; production leaves them out, and the database is closed only when this call opened it.
 Future<bool> runCheckInInBackground({
   AuroraDatabase? db,
   AppClock? ctx,
   CheckInNotify? notify,
+  Future<void> Function(AuroraDatabase db, AppClock ctx)? syncReminders,
 }) async {
   final ownsDb = db == null;
   final database = db ?? AuroraDatabase.open();
   try {
     ensureTimeZonesInitialized();
     final clock = ctx ?? await deviceAppClock();
+    // First and on its own: a failed check-in must not cost a reminder, and a
+    // failed sync must not cost the check-in.
+    try {
+      await (syncReminders ?? _syncReminders)(database, clock);
+    } catch (_) {}
     final run = await CheckIns(db: database, ctx: clock).run(clock.now());
     final text = run.notification;
     if (text != null) {
