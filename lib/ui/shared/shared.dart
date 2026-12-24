@@ -6,6 +6,7 @@ export 'aurora_motion.dart';
 export 'aurora_theme.dart';
 export 'fonts.dart';
 export 'gallery.dart';
+export 'laptop.dart';
 export 'widgets/aurora_face.dart';
 export 'widgets/aurora_glass_pill.dart';
 export 'widgets/bar_chart.dart';

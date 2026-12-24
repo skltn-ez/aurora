@@ -3,10 +3,9 @@
 library;
 
 import 'package:drift/drift.dart';
-import 'package:drift_flutter/drift_flutter.dart';
-import 'package:drift/native.dart';
 
 import 'defaults.dart';
+import 'open_device.dart' if (dart.library.js_interop) 'open_browser.dart';
 import 'settings_keys.dart';
 import 'tables.dart';
 
@@ -38,23 +37,18 @@ part 'aurora_database.g.dart';
   ],
 )
 class AuroraDatabase extends _$AuroraDatabase {
-  /// [executor] is a drift [QueryExecutor]; use [NativeDatabase.memory()] in
+  /// [executor] is a drift [QueryExecutor]; use [AuroraDatabase.memory] in
   /// tests or [openAuroraDatabase] on device.
   AuroraDatabase(super.executor);
 
   /// In-memory database for tests.
-  AuroraDatabase.memory() : super(NativeDatabase.memory());
+  AuroraDatabase.memory() : super(openInMemory());
 
   /// On-device database (drift_flutter picks the right sqlite for the
   /// platform and keeps it in the app's documents directory). Shared across
   /// isolates, so a notification button and the open app use one connection
   /// and the screens see its changes.
-  factory AuroraDatabase.open() => AuroraDatabase(
-    driftDatabase(
-      name: 'aurora',
-      native: const DriftNativeOptions(shareAcrossIsolates: true),
-    ),
-  );
+  factory AuroraDatabase.open() => AuroraDatabase(openOnDevice());
 
   @override
   int get schemaVersion => 5;
