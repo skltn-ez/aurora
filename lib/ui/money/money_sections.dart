@@ -92,18 +92,18 @@ class MoneySummaryCard extends StatelessWidget {
           const SizedBox(width: 10),
           if (onTap == null)
             Expanded(child: content)
-          else ...<Widget>[
+          else
+            // The amount stays beside its label like the other rows, and moves
+            // under it as a whole when the text is large.
             Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: labelStyle,
+              child: Wrap(
+                spacing: 4,
+                children: <Widget>[
+                  Text(label, style: labelStyle),
+                  Text(amount, maxLines: 1, style: amountStyle),
+                ],
               ),
             ),
-            const SizedBox(width: 8),
-            Text(amount, maxLines: 1, style: amountStyle),
-          ],
         ],
       );
       if (onTap == null) {
@@ -162,13 +162,18 @@ class MoneySummaryCard extends StatelessWidget {
               child: SizedBox(
                 height: 36,
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(18),
                   child: LayoutBuilder(
                     builder: (BuildContext context, BoxConstraints box) {
                       final double width = box.maxWidth.isFinite
                           ? box.maxWidth
                           : 0;
+                      final double saved = width * savedFraction;
+                      // A gap between the two colours, when there is room.
+                      final double gap = spentFraction > 0 && saved > 4 ? 2 : 0;
                       return Row(
+                        // Without this the colours have no height at all.
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
                           if (spentFraction > 0)
                             SizedBox(
@@ -176,11 +181,9 @@ class MoneySummaryCard extends StatelessWidget {
                               child: ColoredBox(color: over ? c.red : c.lime),
                             ),
                           if (savedFraction > 0) ...<Widget>[
-                            if (spentFraction > 0) const SizedBox(width: 2),
+                            SizedBox(width: gap),
                             SizedBox(
-                              width: (width * savedFraction - 2)
-                                  .clamp(0.0, double.infinity)
-                                  .toDouble(),
+                              width: saved - gap,
                               child: ColoredBox(color: c.saved),
                             ),
                           ],

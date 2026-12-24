@@ -127,6 +127,21 @@ void main() {
     expect(find.text('Rs 4,000'), findsOneWidget);
     expect(find.textContaining('Income Rs 0'), findsOneWidget);
 
+    // The bar really shows: its colours fill the full height, and their
+    // widths follow the budget.
+    final AuroraColors colors = AuroraTheme.of(
+      tester.element(find.byType(MoneyPage)),
+    ).colors;
+    Rect part(Color color) => tester.getRect(
+      find.byWidgetPredicate((Widget w) => w is ColoredBox && w.color == color),
+    );
+    final Rect spent = part(colors.lime);
+    final Rect saved = part(colors.saved);
+    expect(spent.height, 36);
+    expect(saved.height, 36);
+    expect(spent.width / saved.width, closeTo(23920 / 4000, 0.5));
+    expect(saved.left, greaterThan(spent.right));
+
     // Tapping the set-aside row opens the Wishlist.
     await tester.tap(find.textContaining('Saved for wishes'));
     await tester.pump();
