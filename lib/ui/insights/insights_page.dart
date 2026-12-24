@@ -48,7 +48,11 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
       context,
     );
     if (messenger != null) {
-      showMoneyToast(messenger, "Couldn't load insights. Try again.");
+      showMoneyToast(
+        messenger,
+        "Couldn't load insights. Try again.",
+        laptop: LaptopLayout.of(context),
+      );
     }
   }
 
@@ -68,6 +72,7 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
 
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final bool laptop = LaptopLayout.of(context);
     final InsightWeek week = ref.watch(insightWeekProvider);
     final AsyncValue<List<TaskOccurrence>> tasks = ref.watch(
       weekTaskOccurrencesProvider,
@@ -96,7 +101,9 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
 
     final List<Widget> children = <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 6, 2),
+        padding: laptop
+            ? const EdgeInsets.fromLTRB(6, 0, 6, 18)
+            : const EdgeInsets.fromLTRB(6, 0, 6, 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -184,6 +191,18 @@ class _InsightsPageState extends ConsumerState<InsightsPage> {
       }
     }
 
+    if (laptop) {
+      return Scaffold(
+        backgroundColor: c.ground,
+        body: AuroraLaptopScroll(
+          sections: <AuroraColumnSection>[
+            AuroraColumnSection(children.first, wide: true),
+            for (int i = 1; i < children.length; i++)
+              AuroraColumnSection(children[i]),
+          ],
+        ),
+      );
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         16,

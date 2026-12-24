@@ -101,7 +101,11 @@ class TodayHabitsContent extends ConsumerWidget {
           context,
         );
         if (messenger != null) {
-          showHabitToast(messenger, "Couldn't load your habits. Try again.");
+          showHabitToast(
+            messenger,
+            "Couldn't load your habits. Try again.",
+            laptop: LaptopLayout.of(context),
+          );
         }
       }
     });

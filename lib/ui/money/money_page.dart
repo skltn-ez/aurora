@@ -41,6 +41,7 @@ class MoneyPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final bool laptop = LaptopLayout.of(context);
     final String currency = ref.watch(currencyProvider);
     final String today =
         ref.watch(dayKeyProvider).value ?? ref.watch(appClockProvider).today();
@@ -65,13 +66,19 @@ class MoneyPage extends ConsumerWidget {
         context,
       );
       if (next.hasError && messenger != null) {
-        showMoneyToast(messenger, "Couldn't load your money. Try again.");
+        showMoneyToast(
+          messenger,
+          "Couldn't load your money. Try again.",
+          laptop: LaptopLayout.of(context),
+        );
       }
     });
 
     final List<Widget> children = <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 0, 2),
+        padding: laptop
+            ? const EdgeInsets.fromLTRB(6, 0, 0, 18)
+            : const EdgeInsets.fromLTRB(6, 0, 0, 2),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -192,6 +199,18 @@ class MoneyPage extends ConsumerWidget {
       }
     }
 
+    if (laptop) {
+      return Scaffold(
+        backgroundColor: c.ground,
+        body: AuroraLaptopScroll(
+          sections: <AuroraColumnSection>[
+            AuroraColumnSection(children.first, wide: true),
+            for (int i = 1; i < children.length; i++)
+              AuroraColumnSection(children[i]),
+          ],
+        ),
+      );
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -217,6 +236,7 @@ class MoneyPage extends ConsumerWidget {
     final String currency = ref.read(currencyProvider);
     await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () => repo.payBill(bill.id),
       message:

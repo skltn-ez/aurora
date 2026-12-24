@@ -93,6 +93,7 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
     final WishRepository repo = ref.read(wishRepositoryProvider);
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () => out
           ? repo.takeBack(view.wish.id, amount)
@@ -124,6 +125,7 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
     final WishRepository repo = ref.read(wishRepositoryProvider);
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () => repo.deleteWish(view.wish.id),
       message: back > 0
@@ -147,6 +149,7 @@ class _WishSheetState extends ConsumerState<_WishSheet> {
     final HistoryRepository history = ref.read(historyRepositoryProvider);
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () =>
           ref.read(wishRepositoryProvider).removeBoughtWish(view.wish.id),
@@ -549,6 +552,7 @@ class _WishBuySheetState extends ConsumerState<_WishBuySheet> {
     final HistoryRepository history = ref.read(historyRepositoryProvider);
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () =>
           ref.read(wishRepositoryProvider).buyWish(widget.view.wish.id, paid),

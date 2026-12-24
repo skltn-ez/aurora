@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../aurora_motion.dart';
 import '../aurora_theme.dart';
+import '../laptop.dart';
 
 /// The sheet surface: 32 px top corners, scrollable, keyboard safe, and
 /// draggable to close through the modal route.
@@ -56,6 +57,7 @@ class _AuroraBottomSheetState extends State<AuroraBottomSheet> {
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final bool laptop = LaptopLayout.of(context);
     const Widget dragStrip = SizedBox(height: 24, width: double.infinity);
     final Widget body = widget.bodyScrolls
         ? Flexible(
@@ -89,7 +91,7 @@ class _AuroraBottomSheetState extends State<AuroraBottomSheet> {
         // The top padding doubles as a drag-to-close strip. The modal route
         // also handles dragging the sheet; this strip works even when the
         // content inside is taller than the sheet and has to scroll.
-        if (widget.onDragToClose != null)
+        if (widget.onDragToClose != null && !laptop)
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             excludeFromSemantics: true,
@@ -115,9 +117,9 @@ class _AuroraBottomSheetState extends State<AuroraBottomSheet> {
       color: c.card,
       elevation: 0,
       clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(theme.radii.r32),
-      ),
+      borderRadius: laptop
+          ? BorderRadius.circular(theme.radii.r32)
+          : BorderRadius.vertical(top: Radius.circular(theme.radii.r32)),
       child: SafeArea(top: false, child: content),
     );
   }
@@ -240,6 +242,75 @@ Future<T?> showAuroraBottomSheet<T>({
   bool bodyScrolls = true,
 }) {
   final bool reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+  final bool laptop = LaptopLayout.of(context);
+  if (laptop) {
+    // On a laptop a sheet is a centred window. Escape and a click outside
+    // close it only when dragging would have closed it on the phone.
+    final bool canClose = isDismissible && enableDrag;
+    final Duration duration = reduce ? Duration.zero : AuroraMotion.fade;
+    return showGeneralDialog<T>(
+      context: context,
+      barrierDismissible: canClose,
+      barrierLabel: 'Close',
+      barrierColor: const Color.fromRGBO(0, 0, 0, 0.45),
+      transitionDuration: duration,
+      pageBuilder:
+          (
+            BuildContext dialogContext,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+          ) {
+            final MediaQueryData mq = MediaQuery.of(dialogContext);
+            final double maxHeight = math.max(
+              0.0,
+              math.min(752.0, mq.size.height - 48.0),
+            );
+            final double maxWidth = math.max(
+              0.0,
+              math.min(460.0, mq.size.width - 48.0),
+            );
+            final Widget window = ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: maxWidth,
+                maxHeight: maxHeight,
+              ),
+              child: AuroraBottomSheet(
+                semanticLabel: semanticLabel,
+                bodyScrolls: bodyScrolls,
+                child: Builder(builder: builder),
+              ),
+            );
+            return LaptopLayout(
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+                  child: window,
+                ),
+              ),
+            );
+          },
+      transitionBuilder:
+          (
+            BuildContext context,
+            Animation<double> animation,
+            Animation<double> secondaryAnimation,
+            Widget child,
+          ) {
+            final Animation<double> curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOut,
+              reverseCurve: Curves.easeIn,
+            );
+            return FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.97, end: 1.0).animate(curved),
+                child: child,
+              ),
+            );
+          },
+    );
+  }
   final AnimationStyle style = AnimationStyle(
     duration: reduce ? Duration.zero : AuroraMotion.sheet,
     reverseDuration: reduce ? Duration.zero : AuroraMotion.sheet,

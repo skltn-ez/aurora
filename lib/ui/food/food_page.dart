@@ -38,6 +38,7 @@ class FoodPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final bool laptop = LaptopLayout.of(context);
     final String today =
         ref.watch(dayKeyProvider).value ?? ref.watch(appClockProvider).today();
     final FoodGoals goals = ref.watch(foodGoalsProvider);
@@ -50,7 +51,9 @@ class FoodPage extends ConsumerWidget {
 
     final List<Widget> children = <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 6, 2),
+        padding: laptop
+            ? const EdgeInsets.fromLTRB(6, 0, 6, 18)
+            : const EdgeInsets.fromLTRB(6, 0, 6, 2),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
@@ -110,6 +113,18 @@ class FoodPage extends ConsumerWidget {
       }
     }
 
+    if (laptop) {
+      return Scaffold(
+        backgroundColor: c.ground,
+        body: AuroraLaptopScroll(
+          sections: <AuroraColumnSection>[
+            AuroraColumnSection(children.first, wide: true),
+            for (int i = 1; i < children.length; i++)
+              AuroraColumnSection(children[i]),
+          ],
+        ),
+      );
+    }
     return ListView(
       padding: EdgeInsets.fromLTRB(
         16,

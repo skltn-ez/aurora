@@ -115,13 +115,18 @@ class AnalyticsSettingsCard extends ConsumerWidget {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
+    final bool laptop = LaptopLayout.of(context);
     try {
       await ref
           .read(settingsRepositoryProvider)
           .setBool(SettingKeys.trackChanges, value);
     } catch (_) {
       if (messenger != null) {
-        showMoneyToast(messenger, "Couldn't save that. Try again.");
+        showMoneyToast(
+          messenger,
+          "Couldn't save that. Try again.",
+          laptop: laptop,
+        );
       }
     }
   }
@@ -180,12 +185,19 @@ class AnalyticsSettingsCard extends ConsumerWidget {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
+    final bool laptop = LaptopLayout.of(context);
     try {
       await ref.read(historyRepositoryProvider).clearHistory();
-      if (messenger != null) showMoneyToast(messenger, 'History cleared');
+      if (messenger != null) {
+        showMoneyToast(messenger, 'History cleared', laptop: laptop);
+      }
     } catch (_) {
       if (messenger != null) {
-        showMoneyToast(messenger, "Couldn't clear history. Try again.");
+        showMoneyToast(
+          messenger,
+          "Couldn't clear history. Try again.",
+          laptop: laptop,
+        );
       }
     }
   }

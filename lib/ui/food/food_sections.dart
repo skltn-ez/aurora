@@ -213,10 +213,12 @@ class FoodMealsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final bool laptop = LaptopLayout.of(context);
     final bool noLunch = !meals.any(
       (MealBundle bundle) => bundle.meal.mealType == 'Lunch',
     );
     final bool showPhoto = noLunch && onOpenPhoto != null;
+    final bool showScan = onScanBarcode != null;
 
     return AuroraCard(
       radius: theme.radii.r28,
@@ -235,7 +237,7 @@ class FoodMealsCard extends StatelessWidget {
             ),
           for (final MealBundle bundle in meals)
             _MealRow(bundle: bundle, onTap: () => onOpenMeal(bundle.meal.id)),
-          if (showPhoto || onScanBarcode != null)
+          if (showPhoto || showScan)
             Padding(
               padding: const EdgeInsets.only(top: 8, bottom: 6),
               child: Row(
@@ -244,23 +246,31 @@ class FoodMealsCard extends StatelessWidget {
                   if (showPhoto)
                     Expanded(
                       child: AuroraPillButton(
-                        label: 'Photograph lunch',
+                        label: laptop
+                            ? 'Add a photo of lunch'
+                            : 'Photograph lunch',
                         minHeight: 54,
                         expanded: true,
                         icon: Icon(Icons.photo_camera_outlined, size: 22),
                         onPressed: onOpenPhoto,
                       ),
                     ),
-                  if (showPhoto && onScanBarcode != null)
-                    const SizedBox(width: 8),
-                  if (onScanBarcode != null)
+                  if (showPhoto && showScan) const SizedBox(width: 8),
+                  if (showScan)
                     Expanded(
                       child: AuroraPillButton(
-                        label: 'Scan barcode',
+                        label: laptop
+                            ? 'Type a barcode number'
+                            : 'Scan barcode',
                         kind: AuroraPillButtonKind.soft,
                         minHeight: 54,
                         expanded: true,
-                        icon: Icon(Icons.qr_code_scanner, size: 22),
+                        icon: Icon(
+                          laptop
+                              ? Icons.keyboard_outlined
+                              : Icons.qr_code_scanner,
+                          size: 22,
+                        ),
                         onPressed: onScanBarcode,
                       ),
                     ),

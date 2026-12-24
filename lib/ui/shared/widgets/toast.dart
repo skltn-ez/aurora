@@ -39,57 +39,63 @@ class AuroraToast extends StatelessWidget {
       container: true,
       liveRegion: true,
       label: semanticLabel,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.fromLTRB(22, 6, 8, 6),
-        decoration: BoxDecoration(
-          color: background,
-          borderRadius: BorderRadius.circular(theme.radii.r28),
-        ),
-        child: Row(
-          children: <Widget>[
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom: actionLabel == null ? 6 : 0,
-                  top: actionLabel == null ? 6 : 0,
-                ),
-                child: Text(
-                  message,
-                  style: auroraSans(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    height: 1.35,
-                    color: foreground,
-                  ),
-                ),
-              ),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Container(
+            key: const ValueKey<String>('aurora-toast-surface'),
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: const EdgeInsets.fromLTRB(22, 6, 8, 6),
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(theme.radii.r28),
             ),
-            if (actionLabel != null)
-              AuroraPressable(
-                onTap: onAction,
-                semanticLabel: actionLabel,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(
-                    minHeight: 48,
-                    minWidth: 48,
-                  ),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Text(
-                        actionLabel!,
-                        style: theme.text.link.copyWith(color: action),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      bottom: actionLabel == null ? 6 : 0,
+                      top: actionLabel == null ? 6 : 0,
+                    ),
+                    child: Text(
+                      message,
+                      style: auroraSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                        color: foreground,
                       ),
                     ),
                   ),
                 ),
-              )
-            else
-              const SizedBox(width: 14),
-          ],
+                if (actionLabel != null)
+                  AuroraPressable(
+                    onTap: onAction,
+                    semanticLabel: actionLabel,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(
+                        minHeight: 48,
+                        minWidth: 48,
+                      ),
+                      child: Center(
+                        widthFactor: 1,
+                        heightFactor: 1,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: Text(
+                            actionLabel!,
+                            style: theme.text.link.copyWith(color: action),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  const SizedBox(width: 14),
+              ],
+            ),
+          ),
         ),
       ),
     );

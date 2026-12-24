@@ -13,6 +13,7 @@ export 'widgets/bar_chart.dart';
 export 'widgets/bottom_sheet.dart';
 export 'widgets/card.dart';
 export 'widgets/chip.dart';
+export 'widgets/columns.dart';
 export 'widgets/dock.dart';
 export 'widgets/dots.dart';
 export 'widgets/empty_state.dart';

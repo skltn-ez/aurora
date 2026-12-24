@@ -14,7 +14,7 @@ import 'barcode_result_sheet.dart';
 import 'barcode_simple_sheets.dart';
 import 'barcode_type_sheet.dart';
 
-enum _Stage { checking, camera, denied, blocked, looking }
+enum _Stage { checking, camera, denied, blocked, looking, typing }
 
 /// Full-page barcode scanner. [onClose] leaves the page.
 class BarcodeScanPage extends ConsumerStatefulWidget {
@@ -34,6 +34,7 @@ class _BarcodeScanPageState extends ConsumerState<BarcodeScanPage>
   bool _cameraRunning = false;
   bool _handling = false;
   bool _torchOn = false;
+  bool? _laptop;
 
   late final BarcodeCamera _camera;
   late final BarcodePermissions _permissions;
@@ -45,7 +46,23 @@ class _BarcodeScanPageState extends ConsumerState<BarcodeScanPage>
     _camera = ref.read(barcodeCameraProvider);
     _permissions = ref.read(barcodePermissionsProvider);
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_checkPermission());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_laptop != null) return;
+    _laptop = LaptopLayout.of(context);
+    if (_laptop == true) {
+      _stage = _Stage.typing;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _stage == _Stage.typing && !_handling) {
+          unawaited(_askForNumber());
+        }
+      });
+    } else {
+      unawaited(_checkPermission());
+    }
   }
 
   @override
@@ -59,6 +76,7 @@ class _BarcodeScanPageState extends ConsumerState<BarcodeScanPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      if (_laptop == true) return;
       if (_stage == _Stage.camera && !_handling) {
         unawaited(_startCamera());
       } else if (_stage == _Stage.denied || _stage == _Stage.blocked) {
@@ -294,6 +312,10 @@ class _BarcodeScanPageState extends ConsumerState<BarcodeScanPage>
   void _restartScan() {
     if (!mounted) return;
     _handling = false;
+    if (_laptop == true) {
+      setState(() => _stage = _Stage.typing);
+      return;
+    }
     if (_access == CameraAccess.granted) {
       _enterCamera();
     } else {
@@ -407,7 +429,46 @@ class _BarcodeScanPageState extends ConsumerState<BarcodeScanPage>
           preview: _camera.buildPreview,
           onType: _askForNumber,
         );
+      case _Stage.typing:
+        return _TypingBody(theme: theme, onType: _askForNumber);
     }
+  }
+}
+
+class _TypingBody extends StatelessWidget {
+  const _TypingBody({required this.theme, required this.onType});
+
+  final AuroraTheme theme;
+  final VoidCallback onType;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraColors c = theme.colors;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 16, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Icon(Icons.keyboard_outlined, size: 40, color: c.mute2),
+            const SizedBox(height: 14),
+            Text(
+              'Type the number under the barcode.',
+              textAlign: TextAlign.center,
+              style: theme.text.body16.copyWith(color: c.ink),
+            ),
+            const SizedBox(height: 18),
+            AuroraPillButton(
+              label: 'Type the number',
+              expanded: true,
+              minHeight: 54,
+              onPressed: onType,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

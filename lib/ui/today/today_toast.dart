@@ -18,18 +18,26 @@ void showTodayToast(
   double bottomPadding = 28,
 }) {
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final bool laptop = LaptopLayout.of(context);
   messenger.showSnackBar(
     SnackBar(
       behavior: SnackBarBehavior.floating,
       backgroundColor: const Color(0x00000000),
       elevation: 0,
       padding: EdgeInsets.zero,
-      margin: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        bottomPadding + MediaQuery.viewInsetsOf(context).bottom,
-      ),
+      margin: laptop
+          ? EdgeInsets.fromLTRB(
+              0,
+              0,
+              0,
+              24 + MediaQuery.viewInsetsOf(context).bottom,
+            )
+          : EdgeInsets.fromLTRB(
+              16,
+              0,
+              16,
+              bottomPadding + MediaQuery.viewInsetsOf(context).bottom,
+            ),
       duration: const Duration(seconds: 5),
       content: AuroraToast(
         message: message,

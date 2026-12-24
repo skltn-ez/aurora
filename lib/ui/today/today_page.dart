@@ -234,6 +234,120 @@ class _TodayPageState extends ConsumerState<TodayPage> {
       }
     }
 
+    if (LaptopLayout.of(context)) {
+      return Scaffold(
+        backgroundColor: c.ground,
+        body: AuroraLaptopScroll(
+          sections: <AuroraColumnSection>[
+            AuroraColumnSection(
+              _header(context, today, leftCount, greeting, laptop: true),
+              wide: true,
+            ),
+            const AuroraColumnSection(RemindersOffCard()),
+            if (showNext)
+              AuroraColumnSection(
+                WhatsNextCard(
+                  plan: nx,
+                  settings: settings,
+                  noCalendars: calendarSources.isEmpty,
+                  clock: clock,
+                  zone: zone,
+                  onSeeAll: widget.onOpenAgenda,
+                  onOpenCalendars: widget.onOpenCalendars,
+                  onOpenItem: openAgendaItem,
+                  names: names,
+                ),
+              ),
+            AuroraColumnSection(
+              TaskListCard(
+                title: 'Today',
+                items: visibleToday,
+                today: today,
+                showDayFor: (TaskOccurrence o) => o.day != today,
+                onToggle: (TaskOccurrence o) =>
+                    toggleTaskOccurrence(context, ref, o),
+                emptyText: todayItems.isEmpty
+                    ? 'Nothing here yet. Say something like "remind me to call mum at 6" and it lands on this list.'
+                    : null,
+                filterEmptyText: todayItems.isNotEmpty && visibleToday.isEmpty
+                    ? 'Nothing in this group today.'
+                    : null,
+                onAdd: widget.onOpenTalk,
+                headerAction: canSort
+                    ? cardLink(
+                        context,
+                        label: sortText,
+                        semanticLabel: sortText,
+                        expanded: sortOpen,
+                        onTap: () {
+                          setState(() {
+                            if (selectedGroup != 'all') {
+                              _todayGroup = 'all';
+                              _todayGroupsOpen = false;
+                            } else {
+                              _todayGroupsOpen = !_todayGroupsOpen;
+                            }
+                          });
+                        },
+                      )
+                    : null,
+                belowHeader: sortOpen
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: GroupFilterChips(
+                          options: groupFilterOptions(
+                            groups: groups,
+                            groupIds: todayGroups,
+                          ),
+                          selected: selectedGroup,
+                          onSelected: (String id) {
+                            setState(() {
+                              _todayGroup = id;
+                            });
+                          },
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            if (suggestion != null)
+              AuroraColumnSection(_suggestionCard(context, ref, suggestion)),
+            if (widget.habitsSection != null)
+              AuroraColumnSection(
+                HabitsCard(
+                  onSeeAll: widget.onOpenHabits,
+                  child: widget.habitsSection!,
+                ),
+              ),
+            AuroraColumnSection(
+              DaySummaryCards(
+                kcalLeft: (kcalGoal - food.kcal).clamp(0, double.infinity),
+                kcalEaten: food.kcal,
+                kcalGoal: kcalGoal,
+                moneyLeftMinor: budget?.leftMinor ?? 0,
+                moneySpentMinor: budget?.spentMinor ?? 0,
+                moneyBudgetMinor: budget?.budgetMinor ?? 0,
+                currency: currency,
+                onOpenFood: widget.onOpenFood,
+                onOpenMoney: widget.onOpenMoney,
+              ),
+            ),
+            if (laterItems.isNotEmpty)
+              AuroraColumnSection(
+                TaskListCard(
+                  title: 'Coming up',
+                  items: laterItems,
+                  today: today,
+                  showDay: true,
+                  onToggle: (TaskOccurrence o) =>
+                      toggleTaskOccurrence(context, ref, o),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: c.ground,
       body: SafeArea(
@@ -352,12 +466,15 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     BuildContext context,
     String today,
     int leftCount,
-    GreetingResolution greeting,
-  ) {
+    GreetingResolution greeting, {
+    bool laptop = false,
+  }) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 0, 0, 4),
+      padding: laptop
+          ? const EdgeInsets.fromLTRB(6, 0, 0, 18)
+          : const EdgeInsets.fromLTRB(6, 0, 0, 4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
@@ -389,17 +506,19 @@ class _TodayPageState extends ConsumerState<TodayPage> {
               ],
             ),
           ),
-          AuroraIconButton(
-            icon: Icon(Icons.photo_camera_outlined, size: 24, color: c.ink),
-            semanticLabel: 'Take a food photo',
-            onPressed: widget.onOpenCamera,
-          ),
-          const SizedBox(width: 8),
-          AuroraIconButton(
-            icon: Icon(Icons.tune, size: 24, color: c.ink),
-            semanticLabel: 'Settings',
-            onPressed: widget.onOpenSettings,
-          ),
+          if (!laptop) ...<Widget>[
+            AuroraIconButton(
+              icon: Icon(Icons.photo_camera_outlined, size: 24, color: c.ink),
+              semanticLabel: 'Take a food photo',
+              onPressed: widget.onOpenCamera,
+            ),
+            const SizedBox(width: 8),
+            AuroraIconButton(
+              icon: Icon(Icons.tune, size: 24, color: c.ink),
+              semanticLabel: 'Settings',
+              onPressed: widget.onOpenSettings,
+            ),
+          ],
         ],
       ),
     );

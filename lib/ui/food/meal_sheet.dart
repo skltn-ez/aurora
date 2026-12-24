@@ -56,6 +56,7 @@ class _MealSheet extends ConsumerWidget {
     String? message,
   }) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool laptop = LaptopLayout.of(context);
     final FoodRepository repo = ref.read(foodRepositoryProvider);
     final HistoryRepository history = ref.read(historyRepositoryProvider);
     if (message == null) {
@@ -64,13 +65,18 @@ class _MealSheet extends ConsumerWidget {
         return true;
       } catch (_) {
         if (context.mounted) {
-          showMoneyToast(messenger, "Couldn't save that. Try again.");
+          showMoneyToast(
+            messenger,
+            "Couldn't save that. Try again.",
+            laptop: laptop,
+          );
         }
         return false;
       }
     }
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: laptop,
       history: history,
       write: () => write(repo),
       message: message,
@@ -191,27 +197,29 @@ class _MealSheet extends ConsumerWidget {
                 style: theme.text.body15.copyWith(color: c.mute),
               ),
               const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: <Widget>[
-                    for (final String kind in _kinds) ...<Widget>[
-                      _KindChip(
-                        label: kind,
-                        selected: meal.mealType == kind,
-                        onTap: meal.mealType == kind
-                            ? null
-                            : () => _run(
-                                context,
-                                ref,
-                                (FoodRepository repo) => repo.updateMeal(
-                                  meal.copyWith(mealType: kind),
+              AuroraHorizontalScroll(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: <Widget>[
+                      for (final String kind in _kinds) ...<Widget>[
+                        _KindChip(
+                          label: kind,
+                          selected: meal.mealType == kind,
+                          onTap: meal.mealType == kind
+                              ? null
+                              : () => _run(
+                                  context,
+                                  ref,
+                                  (FoodRepository repo) => repo.updateMeal(
+                                    meal.copyWith(mealType: kind),
+                                  ),
                                 ),
-                              ),
-                      ),
-                      if (kind != _kinds.last) const SizedBox(width: 8),
+                        ),
+                        if (kind != _kinds.last) const SizedBox(width: 8),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
               const SizedBox(height: 8),

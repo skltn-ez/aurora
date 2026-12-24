@@ -36,6 +36,7 @@ class MoneySummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final bool laptop = LaptopLayout.of(context);
     final int left = budget.leftMinor;
     final bool over = left < 0;
     final String headline = over
@@ -226,7 +227,7 @@ class MoneySummaryCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: AuroraPillButton(
-                  label: 'Scan a receipt',
+                  label: laptop ? 'Add a receipt' : 'Scan a receipt',
                   kind: AuroraPillButtonKind.soft,
                   minHeight: 52,
                   expanded: true,

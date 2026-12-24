@@ -175,6 +175,7 @@ class _AddMoneySheetState extends ConsumerState<_AddMoneySheet> {
     if (existing == null) {
       final UndoableAction? action = await trackedWrite(
         messenger: messenger,
+        laptop: LaptopLayout.of(context),
         history: history,
         write: () => repo.addTransaction(
           day: today,
@@ -214,6 +215,7 @@ class _AddMoneySheetState extends ConsumerState<_AddMoneySheet> {
     );
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () => repo.updateTransaction(updated),
       message: '$title saved, $amount',
@@ -237,6 +239,7 @@ class _AddMoneySheetState extends ConsumerState<_AddMoneySheet> {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: ref.read(historyRepositoryProvider),
       write: () =>
           ref.read(moneyRepositoryProvider).deleteTransaction(existing.id),
@@ -255,6 +258,7 @@ class _AddMoneySheetState extends ConsumerState<_AddMoneySheet> {
   /// Saves the typed words as a new category of this kind and picks it, the
   /// design's one-tap "keep". Expense categories start with a Rs 2,000 limit.
   Future<void> _keep(List<Category> cats, String name) async {
+    final bool laptop = LaptopLayout.of(context);
     try {
       final Category cat = await ref
           .read(moneyRepositoryProvider)
@@ -269,6 +273,7 @@ class _AddMoneySheetState extends ConsumerState<_AddMoneySheet> {
         showMoneyToast(
           ScaffoldMessenger.of(context),
           "Couldn't add the category. Try again.",
+          laptop: laptop,
         );
       }
     }

@@ -310,6 +310,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
     final String zone = ref.read(appClockProvider).zoneName;
     await trackedHabitWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () async {
         if (widget.editing == null) {

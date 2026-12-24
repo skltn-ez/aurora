@@ -34,11 +34,47 @@ class HabitsPage extends ConsumerWidget {
           context,
         );
         if (messenger != null) {
-          showHabitToast(messenger, "Couldn't load your habits. Try again.");
+          showHabitToast(
+            messenger,
+            "Couldn't load your habits. Try again.",
+            laptop: LaptopLayout.of(context),
+          );
         }
       }
     });
 
+    if (LaptopLayout.of(context)) {
+      return Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(26, 24, 20, 18),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: AuroraScriptTitle(
+                    'Habits',
+                    style: theme.text.script34,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: _HabitList(habits: habits, laptop: true)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AuroraPillButton(
+                label: 'New habit',
+                minHeight: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 36),
+                onPressed: () => showHabitForm(context),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: <Widget>[
         SafeArea(
@@ -99,13 +135,26 @@ class _BackButton extends StatelessWidget {
 }
 
 class _HabitList extends ConsumerWidget {
-  const _HabitList({required this.habits});
+  const _HabitList({required this.habits, this.laptop = false});
 
   final AsyncValue<List<HabitVm>> habits;
+  final bool laptop;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (habits.hasError) {
+      if (laptop) {
+        return AuroraLaptopScroll(
+          sections: const <AuroraColumnSection>[
+            AuroraColumnSection(
+              AuroraEmptyState(
+                title: "Couldn't load your habits",
+                message: 'Nothing was changed. Try again in a moment.',
+              ),
+            ),
+          ],
+        );
+      }
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
         children: const <Widget>[
@@ -121,6 +170,19 @@ class _HabitList extends ConsumerWidget {
       return const Center(child: CircularProgressIndicator());
     }
     if (list.isEmpty) {
+      if (laptop) {
+        return AuroraLaptopScroll(
+          sections: <AuroraColumnSection>[
+            AuroraColumnSection(
+              Text(
+                'Start with one small thing you want to do most days.',
+                style: AuroraTheme.of(context).text.title18
+                    .copyWith(color: AuroraTheme.of(context).mid),
+              ),
+            ),
+          ],
+        );
+      }
       return ListView(
         padding: const EdgeInsets.fromLTRB(24, 20, 24, 16),
         children: <Widget>[
@@ -129,6 +191,21 @@ class _HabitList extends ConsumerWidget {
             style: AuroraTheme.of(context).text.title18
                 .copyWith(color: AuroraTheme.of(context).mid),
           ),
+        ],
+      );
+    }
+    if (laptop) {
+      return AuroraLaptopScroll(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        sections: <AuroraColumnSection>[
+          for (final HabitVm vm in list)
+            AuroraColumnSection(
+              HabitCard(
+                vm: vm,
+                onOpen: () => showHabitSheet(context, vm.id),
+                onTap: () => habitTap(context, ref, vm),
+              ),
+            ),
         ],
       );
     }

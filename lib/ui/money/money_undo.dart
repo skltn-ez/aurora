@@ -24,6 +24,7 @@ Future<UndoableAction?> trackedWrite({
   required Future<void> Function() write,
   required String message,
   String failureMessage = "Couldn't save that. Try again.",
+  bool laptop = false,
 }) async {
   try {
     final UndoableAction action = await history.runUndoable(write);
@@ -31,11 +32,14 @@ Future<UndoableAction?> trackedWrite({
       messenger,
       message,
       undoLabel: action.isEmpty ? null : 'Undo',
-      onUndo: action.isEmpty ? null : undoAction(messenger, history, action),
+      onUndo: action.isEmpty
+          ? null
+          : undoAction(messenger, history, action, laptop: laptop),
+      laptop: laptop,
     );
     return action;
   } catch (_) {
-    showMoneyToast(messenger, failureMessage);
+    showMoneyToast(messenger, failureMessage, laptop: laptop);
     return null;
   }
 }
@@ -46,16 +50,21 @@ Future<UndoableAction?> trackedWrite({
 VoidCallback undoAction(
   ScaffoldMessengerState messenger,
   HistoryRepository history,
-  UndoableAction action,
-) => () {
+  UndoableAction action, {
+  bool laptop = false,
+}) => () {
   history
       .undoAction(action)
       .then((UndoResult result) {
         if (result is UndoApplied) return;
-        showMoneyToast(messenger, _undoRefusal(result));
+        showMoneyToast(messenger, _undoRefusal(result), laptop: laptop);
       })
       .catchError((Object _) {
-        showMoneyToast(messenger, "Couldn't undo that. Try again.");
+        showMoneyToast(
+          messenger,
+          "Couldn't undo that. Try again.",
+          laptop: laptop,
+        );
       });
 };
 
@@ -83,6 +92,7 @@ void showMoneyToast(
   String message, {
   String? undoLabel,
   VoidCallback? onUndo,
+  bool laptop = false,
 }) {
   messenger
     ..hideCurrentSnackBar()
@@ -92,7 +102,9 @@ void showMoneyToast(
         elevation: 0,
         backgroundColor: Colors.transparent,
         padding: EdgeInsets.zero,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 112),
+        margin: laptop
+            ? const EdgeInsets.fromLTRB(0, 0, 0, 24)
+            : const EdgeInsets.fromLTRB(16, 0, 16, 112),
         duration: const Duration(seconds: 5),
         content: AuroraToast(
           message: message,

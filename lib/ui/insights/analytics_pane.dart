@@ -57,7 +57,11 @@ class _AnalyticsPaneState extends ConsumerState<AnalyticsPane> {
         context,
       );
       if (messenger != null) {
-        showMoneyToast(messenger, "Couldn't load analytics. Try again.");
+        showMoneyToast(
+          messenger,
+          "Couldn't load analytics. Try again.",
+          laptop: LaptopLayout.of(context),
+        );
       }
     });
 
@@ -188,12 +192,17 @@ class _AnalyticsPaneState extends ConsumerState<AnalyticsPane> {
       context,
     );
     if (messenger == null) return;
+    final bool laptop = LaptopLayout.of(context);
     undoChange(ref.read(historyRepositoryProvider), e.id)
         .then((String? refusal) {
-          showMoneyToast(messenger, refusal ?? 'Undone');
+          showMoneyToast(messenger, refusal ?? 'Undone', laptop: laptop);
         })
         .catchError((Object _) {
-          showMoneyToast(messenger, "Couldn't undo that. Try again.");
+          showMoneyToast(
+            messenger,
+            "Couldn't undo that. Try again.",
+            laptop: laptop,
+          );
         });
   }
 }

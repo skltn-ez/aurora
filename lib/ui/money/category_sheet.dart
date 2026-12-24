@@ -132,6 +132,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     Category? saved;
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () async {
         if (existing == null) {
@@ -163,6 +164,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     if (_busy) return;
     setState(() => _busy = true);
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool laptop = LaptopLayout.of(context);
     final HistoryRepository history = ref.read(historyRepositoryProvider);
     final MoneyRepository repo = ref.read(moneyRepositoryProvider);
     // The repository moves expense spending to 'fun'; say so when it will.
@@ -189,6 +191,7 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
     }
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: laptop,
       history: history,
       write: () => repo.deleteCategory(cat.id),
       message: '${cat.name} removed$moved',

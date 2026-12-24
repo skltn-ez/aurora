@@ -27,11 +27,16 @@ class SuggestionCard extends ConsumerWidget {
     final ScaffoldMessengerState? messenger = ScaffoldMessenger.maybeOf(
       context,
     );
+    final bool laptop = LaptopLayout.of(context);
     try {
       await ref.read(suggestionRepositoryProvider).decide(suggestion.id, state);
     } catch (_) {
       if (messenger != null) {
-        showMoneyToast(messenger, "Couldn't save that. Try again.");
+        showMoneyToast(
+          messenger,
+          "Couldn't save that. Try again.",
+          laptop: laptop,
+        );
       }
     }
   }

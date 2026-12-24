@@ -2,6 +2,7 @@
 library;
 
 import 'package:aurora/data/data.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../shared/shared.dart';
@@ -148,28 +149,38 @@ class GroupFilterChips extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AuroraColors c = AuroraTheme.of(context).colors;
-    return Semantics(
-      label: showLabel,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-          child: Row(
-            children: <Widget>[
-              for (int i = 0; i < options.length; i++) ...<Widget>[
-                if (i > 0) const SizedBox(width: 8),
-                _GroupChip(
-                  option: options[i],
-                  selected: options[i].id == selected,
-                  onTap: () => onSelected(options[i].id),
-                  unselectedBackground: unselectedBackground ?? c.soft,
-                ),
-              ],
+    Widget row = SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+        child: Row(
+          children: <Widget>[
+            for (int i = 0; i < options.length; i++) ...<Widget>[
+              if (i > 0) const SizedBox(width: 8),
+              _GroupChip(
+                option: options[i],
+                selected: options[i].id == selected,
+                onTap: () => onSelected(options[i].id),
+                unselectedBackground: unselectedBackground ?? c.soft,
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
+    if (LaptopLayout.of(context)) {
+      final ScrollBehavior behavior = ScrollConfiguration.of(context).copyWith(
+        dragDevices: const <PointerDeviceKind>{
+          PointerDeviceKind.touch,
+          PointerDeviceKind.mouse,
+          PointerDeviceKind.trackpad,
+          PointerDeviceKind.stylus,
+          PointerDeviceKind.invertedStylus,
+        },
+      );
+      row = ScrollConfiguration(behavior: behavior, child: row);
+    }
+    return Semantics(label: showLabel, child: row);
   }
 }
 

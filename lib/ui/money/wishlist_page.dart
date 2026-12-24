@@ -36,11 +36,70 @@ class WishlistPage extends ConsumerWidget {
           context,
         );
         if (messenger != null) {
-          showMoneyToast(messenger, "Couldn't load your wishlist. Try again.");
+          showMoneyToast(
+            messenger,
+            "Couldn't load your wishlist. Try again.",
+            laptop: LaptopLayout.of(context),
+          );
         }
       }
     });
 
+    if (LaptopLayout.of(context)) {
+      return Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(26, 24, 20, 18),
+            child: Row(
+              children: <Widget>[
+                Expanded(
+                  child: AuroraScriptTitle(
+                    'Wishlist',
+                    style: theme.text.script34,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: switch (list) {
+              AsyncValue<WishlistData>(hasError: true) => AuroraLaptopScroll(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                sections: <AuroraColumnSection>[
+                  AuroraColumnSection(
+                    AuroraEmptyState(
+                      title: "Couldn't load your wishlist",
+                      message: 'Nothing was changed. Try again in a moment.',
+                      action: AuroraPillButton(
+                        label: 'Try again',
+                        kind: AuroraPillButtonKind.soft,
+                        onPressed: () => ref.invalidate(wishlistProvider),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              AsyncValue<WishlistData>(value: final WishlistData? data)
+                  when data != null =>
+                _WishlistBody(data: data),
+              _ => const Center(child: CircularProgressIndicator()),
+            },
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AuroraPillButton(
+                label: 'Add a wish',
+                minHeight: 56,
+                padding: const EdgeInsets.symmetric(horizontal: 36),
+                onPressed: () => showWishFormSheet(context),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
     return Column(
       children: <Widget>[
         SafeArea(
@@ -142,6 +201,14 @@ class _WishlistBody extends ConsumerWidget {
       );
     }
 
+    if (LaptopLayout.of(context)) {
+      return AuroraLaptopScroll(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+        sections: <AuroraColumnSection>[
+          for (final Widget child in children) AuroraColumnSection(child),
+        ],
+      );
+    }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       itemCount: children.length,
@@ -353,6 +420,7 @@ class _BoughtCard extends ConsumerWidget {
     final HistoryRepository history = ref.read(historyRepositoryProvider);
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () =>
           ref.read(wishRepositoryProvider).removeBoughtWish(view.wish.id),

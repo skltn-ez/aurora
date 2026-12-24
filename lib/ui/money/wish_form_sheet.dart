@@ -280,6 +280,7 @@ class _WishFormSheetState extends ConsumerState<_WishFormSheet> {
 
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () => existing == null
           ? repo

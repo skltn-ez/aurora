@@ -206,6 +206,7 @@ class _BarcodeResultSheetState extends ConsumerState<BarcodeResultSheet> {
     final String kind = _kind;
     final UndoableAction? action = await trackedWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () => repo.createMeal(
         day: day,

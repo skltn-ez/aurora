@@ -24,6 +24,7 @@ Future<void> habitTap(BuildContext context, WidgetRef ref, HabitVm vm) async {
     return;
   }
   final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+  final bool laptop = LaptopLayout.of(context);
   final HabitActions actions = ref.read(habitActionsProvider);
   try {
     if (vm.isCheck) {
@@ -31,10 +32,10 @@ Future<void> habitTap(BuildContext context, WidgetRef ref, HabitVm vm) async {
     } else if (vm.isCount) {
       final HabitRepository repo = ref.read(habitRepositoryProvider);
       await actions.adjustCount(vm.id, vm.stepSize);
-      await _sayOverLimit(repo, messenger, vm, vm.stepSize);
+      await _sayOverLimit(repo, messenger, vm, vm.stepSize, laptop: laptop);
     }
   } catch (_) {
-    showHabitToast(messenger, "Couldn't save that. Try again.");
+    showHabitToast(messenger, "Couldn't save that. Try again.", laptop: laptop);
   }
 }
 
@@ -45,13 +46,14 @@ Future<void> _sayOverLimit(
   HabitRepository repo,
   ScaffoldMessengerState messenger,
   HabitVm vm,
-  int delta,
-) async {
+  int delta, {
+  bool laptop = false,
+}) async {
   if (!vm.isLimit || delta <= 0) return;
   final HabitEntry? entry = await repo.entryOn(vm.id, vm.today);
   final int value = entry?.value ?? 0;
   if (value <= vm.goal) return;
-  showHabitToast(messenger, habitOverLimitMessage(vm, value));
+  showHabitToast(messenger, habitOverLimitMessage(vm, value), laptop: laptop);
 }
 
 /// The spoken label of the quick-tap button, as the design writes it.
@@ -125,30 +127,45 @@ class _HabitSheetBody extends ConsumerWidget {
 
   Future<void> _adjust(BuildContext context, WidgetRef ref, int delta) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool laptop = LaptopLayout.of(context);
     try {
       final HabitRepository repo = ref.read(habitRepositoryProvider);
       await ref.read(habitActionsProvider).adjustCount(vm.id, delta);
-      await _sayOverLimit(repo, messenger, vm, delta);
+      await _sayOverLimit(repo, messenger, vm, delta, laptop: laptop);
     } catch (_) {
-      showHabitToast(messenger, "Couldn't save that. Try again.");
+      showHabitToast(
+        messenger,
+        "Couldn't save that. Try again.",
+        laptop: laptop,
+      );
     }
   }
 
   Future<void> _toggleStep(BuildContext context, WidgetRef ref, int pos) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool laptop = LaptopLayout.of(context);
     try {
       await ref.read(habitActionsProvider).toggleStep(vm.id, pos);
     } catch (_) {
-      showHabitToast(messenger, "Couldn't save that. Try again.");
+      showHabitToast(
+        messenger,
+        "Couldn't save that. Try again.",
+        laptop: laptop,
+      );
     }
   }
 
   Future<void> _toggleCheck(BuildContext context, WidgetRef ref) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
+    final bool laptop = LaptopLayout.of(context);
     try {
       await ref.read(habitActionsProvider).setChecked(vm.id, !vm.full);
     } catch (_) {
-      showHabitToast(messenger, "Couldn't save that. Try again.");
+      showHabitToast(
+        messenger,
+        "Couldn't save that. Try again.",
+        laptop: laptop,
+      );
     }
   }
 
@@ -158,6 +175,7 @@ class _HabitSheetBody extends ConsumerWidget {
     final HabitActions actions = ref.read(habitActionsProvider);
     trackedHabitWrite(
       messenger: messenger,
+      laptop: LaptopLayout.of(context),
       history: history,
       write: () => actions.delete(vm.id),
       message: '${vm.name} deleted',

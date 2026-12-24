@@ -35,6 +35,7 @@ Future<UndoableAction?> trackedHabitWrite({
   required String message,
   String failureMessage = "Couldn't save that. Try again.",
   Future<void> Function()? after,
+  bool laptop = false,
 }) async {
   try {
     final UndoableAction action = await history.runUndoable(write);
@@ -45,11 +46,12 @@ Future<UndoableAction?> trackedHabitWrite({
       undoLabel: action.isEmpty ? null : 'Undo',
       onUndo: action.isEmpty
           ? null
-          : habitUndoAction(messenger, history, action),
+          : habitUndoAction(messenger, history, action, laptop: laptop),
+      laptop: laptop,
     );
     return action;
   } catch (_) {
-    showHabitToast(messenger, failureMessage);
+    showHabitToast(messenger, failureMessage, laptop: laptop);
     return null;
   }
 }
@@ -60,16 +62,21 @@ Future<UndoableAction?> trackedHabitWrite({
 VoidCallback habitUndoAction(
   ScaffoldMessengerState messenger,
   HistoryRepository history,
-  UndoableAction action,
-) => () {
+  UndoableAction action, {
+  bool laptop = false,
+}) => () {
   history
       .undoAction(action)
       .then((UndoResult result) {
         if (result is UndoApplied) return;
-        showHabitToast(messenger, _undoRefusal(result));
+        showHabitToast(messenger, _undoRefusal(result), laptop: laptop);
       })
       .catchError((Object _) {
-        showHabitToast(messenger, "Couldn't undo that. Try again.");
+        showHabitToast(
+          messenger,
+          "Couldn't undo that. Try again.",
+          laptop: laptop,
+        );
       });
 };
 
@@ -89,6 +96,7 @@ void showHabitToast(
   String? undoLabel,
   VoidCallback? onUndo,
   double bottomPadding = 28,
+  bool laptop = false,
 }) {
   messenger
     ..hideCurrentSnackBar()
@@ -98,7 +106,9 @@ void showHabitToast(
         elevation: 0,
         backgroundColor: const Color(0x00000000),
         padding: EdgeInsets.zero,
-        margin: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
+        margin: laptop
+            ? const EdgeInsets.fromLTRB(0, 0, 0, 24)
+            : EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
         duration: const Duration(seconds: 5),
         content: AuroraToast(
           message: message,

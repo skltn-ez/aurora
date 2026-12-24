@@ -209,15 +209,19 @@ class SheetChipRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 48,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: <Widget>[
-          for (int i = 0; i < children.length; i++)
-            Padding(
-              padding: EdgeInsets.only(right: i == children.length - 1 ? 0 : 8),
-              child: children[i],
-            ),
-        ],
+      child: AuroraHorizontalScroll(
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: <Widget>[
+            for (int i = 0; i < children.length; i++)
+              Padding(
+                padding: EdgeInsets.only(
+                  right: i == children.length - 1 ? 0 : 8,
+                ),
+                child: children[i],
+              ),
+          ],
+        ),
       ),
     );
   }

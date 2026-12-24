@@ -111,6 +111,61 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     }
     final List<String> days = byDay.keys.toList()..sort();
 
+    if (LaptopLayout.of(context)) {
+      return Scaffold(
+        backgroundColor: c.ground,
+        body: Column(
+          children: <Widget>[
+            _header(context, laptop: true),
+            Expanded(
+              child: AuroraLaptopScroll(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                sections: <AuroraColumnSection>[
+                  if (showFilters)
+                    AuroraColumnSection(
+                      GroupFilterChips(
+                        options: groupFilterOptions(
+                          groups: groupById,
+                          groupIds: groupIds,
+                          includeEvents: hasEvents,
+                        ),
+                        selected: selected,
+                        onSelected: (String id) =>
+                            setState(() => _selected = id),
+                        unselectedBackground: c.card,
+                      ),
+                      wide: true,
+                    ),
+                  if (earlier.isNotEmpty)
+                    AuroraColumnSection(_earlierCard(context, earlier)),
+                  if (days.isEmpty)
+                    AuroraColumnSection(
+                      AuroraCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Text(
+                          agendaEmptyText(selected),
+                          style: theme.text.body16.copyWith(color: c.mute),
+                        ),
+                      ),
+                    )
+                  else
+                    for (final String day in days)
+                      AuroraColumnSection(
+                        _dayCard(
+                          context,
+                          dayHeading(day, today: today),
+                          byDay[day]!,
+                        ),
+                      ),
+                ],
+              ),
+            ),
+            _bottomBar(context, sources, laptop: true),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: c.ground,
       body: SafeArea(
@@ -162,9 +217,24 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, {bool laptop = false}) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final Widget title = Expanded(
+      child: Text(
+        "What's next",
+        style: theme.text.script34.copyWith(color: c.ink),
+      ),
+    );
+    if (laptop) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(26, 24, 20, 0),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Row(children: <Widget>[title]),
+        ),
+      );
+    }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
       child: Row(
@@ -175,12 +245,7 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
             onPressed: widget.onBack ?? () => Navigator.of(context).maybePop(),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              "What's next",
-              style: theme.text.script34.copyWith(color: c.ink),
-            ),
-          ),
+          title,
         ],
       ),
     );
@@ -396,12 +461,18 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     }
   }
 
-  Widget _bottomBar(BuildContext context, Set<String> sources) {
+  Widget _bottomBar(
+    BuildContext context,
+    Set<String> sources, {
+    bool laptop = false,
+  }) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final bool connected = sources.isNotEmpty;
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+      padding: laptop
+          ? const EdgeInsets.fromLTRB(20, 8, 20, 24)
+          : const EdgeInsets.fromLTRB(16, 8, 16, 28),
       child: Row(
         children: <Widget>[
           Expanded(
