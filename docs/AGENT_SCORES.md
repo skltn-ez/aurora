@@ -1,12 +1,12 @@
 # Which coding agent does what best
 
-Who gets a task: try the external agents first (Devin, OpenCode, Antigravity, Freepi). Claude Haiku is the fallback.
+Who gets a task: external agents only (Agentastic, OpenCode, Devin, Antigravity, Freepi), several at once where possible. Claude Haiku is no longer used, since 24 Dec.
 Claude reviews every piece and fills in this file from what the review found, not from the agent's own report.
 
 **Best so far**
 - New package with clear rules (data, reminders, updates): Devin, swe-2-flash-medium. Fast, and can run several at once.
 - Screens from the design: Devin for the first version. OpenCode, deepseek-v4.1-flash-free, does good shared UI but slowly.
-- Hard fixes, safety work and joining parts together: Haiku, so far. The others have not been tried on this yet.
+- Hard fixes, safety work and joining parts together: Agentastic Particle-1, which also runs the tests itself.
 - Tidying code without changing behavior: Antigravity, gemini-4-hydrogen-medium. Quick and exact in its first task.
 - Free models through OpenCode, one equal trial task: coarena deepseek-v4-1-flash was the most exact but has a small daily limit. tokenharbour deepseek-v4.1-flash is the everyday choice: fast, no limit met so far.
 - iceman-free (OpenCode): new on 22 December. Fast, follows a precise brief well and can do several at once. Its logic needs a careful review.
@@ -86,6 +86,15 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 24 Dec | 68 ticking habits and tasks from Talk | Agentastic, Particle-1, high | logic | yes, with two small fixes | right cause, 11 files, honest report; read the whole chat history to find the last item, and missed "Yeah Done" with a capital | 20 min |
 | 24 Dec | 69 vague plans and repeated reminders | Agentastic, Particle-1, high | logic | yes | finished after the PC went offline once and was resumed | about 30 min with the break |
 | 24 Dec | 70 simpler "Your own keys" screen | Agentastic, Particle-1, high | screens | yes, unchanged | also found and fixed the title under the status bar; checked large text and small phones | 25 min |
+| 24 Dec | 71 barcode scanner for packaged food | Agentastic, Particle-1, high (two at once) | logic and screen | yes, with small fixes | complete, with tests for a missing product, no network and no camera | about 55 min |
+| 24 Dec | 72 habit notes, limits and long gaps | Agentastic, Particle-1, high (two at once) | data and screen | yes, with small fixes | database upgrade right the first time, checked on a real copy | about 55 min |
+| 24 Dec | 73a colour theme palettes | Agentastic, Particle-1, high | screens | yes, unfinished | all 239 colours equal to the design; its service was busy before the screens | 15 min |
+| 24 Dec | 73b colour theme settings and tests | Claude Haiku | screens | yes, with fixes | right in every theme; preview spacing and one dark card corrected | not timed |
+| 24 Dec | 74a habit notes and limits in Talk | Claude Haiku | logic | yes, unfinished | sound structure, no tests, questions matched too much | not timed |
+| 24 Dec | 74b finishing 74a, with tests | Agentastic, Particle-1, high | logic | yes, unchanged | every point fixed, over 30 new tests, honest report | 14 min |
+| 24 Dec | 75a backup size, export message, silent reminder failures | OpenCode, Freepi deepseek-v4.1-flash | logic | half | the code it wrote was right, but it stopped to ask twice and did not compile | 8 min |
+| 24 Dec | 75b finishing 75a, with tests | Agentastic, Particle-1, high | logic | yes, with a small fix | all parts and tests right; one internal note would have shown in History. Guest use ended during its last test run: the service now asks for an account | 10 min |
+| 24 Dec | 76 food ideas, protein on the card, no full highlight | OpenCode, coarena gpt-6-luna | logic | yes, with fixes | quick and tidy; read "have" as a food word and guessed one test number | 11 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.
