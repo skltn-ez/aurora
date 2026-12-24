@@ -68,6 +68,12 @@ String _describe(LocalAgentResult r) {
     DeleteTask() => 'DeleteTask|${r.words}',
     DeleteLast() => 'DeleteLast',
     UndoLast() => 'UndoLast',
+    ListItems() => [
+      'ListItems',
+      r.kind.name,
+      r.day,
+      if (r.endDay != null) r.endDay!,
+    ].join('|'),
     CompleteTask() => 'CompleteTask|${r.words}',
     Question() => 'Question|${r.kind.name}',
     SmallTalk() => 'SmallTalk|${r.kind.name}',
@@ -203,7 +209,7 @@ const List<(String, String)> _rows = <(String, String)>[
   // Questions (79-92).
   ("what's next", 'Question|whatsNext'),
   ('whats next', 'Question|whatsNext'),
-  ('what do i have today', 'Question|today'),
+  ('what do i have today', 'ListItems|day|2026-12-22'),
   ('how much can i eat today', 'Question|foodLeft'),
   ('how much can i spend today', 'Question|budgetLeft'),
   ('how much did i spend this week', 'Question|budgetLeft'),

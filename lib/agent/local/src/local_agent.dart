@@ -11,6 +11,7 @@ import 'group_parser.dart';
 import 'habit_limit_parser.dart';
 import 'habit_parser.dart';
 import 'habit_question_parser.dart';
+import 'list_parser.dart';
 import 'memory_parser.dart';
 import 'models.dart';
 import 'text_utils.dart';
@@ -66,6 +67,12 @@ class LocalAgent {
     );
     if (timer != null) {
       return timer;
+    }
+
+    // A list request reads the app's own data and changes nothing.
+    final LocalAgentResult? list = parseList(trimmed, now);
+    if (list != null) {
+      return list;
     }
 
     // A question never writes anything. Only the known questions answer.

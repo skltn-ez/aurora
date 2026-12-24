@@ -37,11 +37,19 @@ class ChatStore {
     await (db.delete(db.chatMessages)..where((m) => m.id.isIn(ids))).go();
   }
 
-  Future<String> addText(String text, TextAction? action) async {
+  Future<String> addText(
+    String text,
+    TextAction? action, {
+    TalkList? list,
+  }) async {
     final row = await chat.addMessage(
       who: 'text',
       body: text,
-      payload: {'v': payloadVersion, 'action': action?.name},
+      payload: {
+        'v': payloadVersion,
+        'action': action?.name,
+        if (list != null) 'list': list.toJson(),
+      },
     );
     return row.id;
   }

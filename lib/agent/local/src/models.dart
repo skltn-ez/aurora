@@ -325,6 +325,24 @@ final class TimerQuestion extends LocalAgentResult {
   final String? name;
 }
 
+enum ListKind { tasks, events, day, habits, meals, spending }
+
+/// A request to see one of the app's own lists. [day] is a `yyyy-MM-dd` day;
+/// for spending [endDay] is the last day of a range such as this week.
+final class ListItems extends LocalAgentResult {
+  const ListItems({required this.kind, required this.day, this.endDay});
+
+  final ListKind kind;
+  final String day;
+  final String? endDay;
+
+  String get lastDay => endDay ?? day;
+
+  @override
+  String toString() =>
+      'ListItems(${kind.name}, $day${endDay == null ? '' : '..$endDay'})';
+}
+
 enum HabitQuestionKind {
   /// "how many coffees today", "how much water have I had".
   howMany,

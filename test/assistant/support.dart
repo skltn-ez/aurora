@@ -105,6 +105,7 @@ Map<String, Object?> aiAction({
   int timerSeconds = 0,
   String timerName = '',
   String timerChange = '',
+  String listKind = '',
 }) => <String, Object?>{
   'action': action,
   'task': task,
@@ -136,6 +137,7 @@ Map<String, Object?> aiAction({
   'timer_seconds': timerSeconds,
   'timer_name': timerName,
   'timer_change': timerChange,
+  'list_kind': listKind,
 };
 
 /// A valid food photo: one item with calories.

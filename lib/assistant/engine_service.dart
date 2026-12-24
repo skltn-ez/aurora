@@ -77,17 +77,20 @@ extension _ServiceAnswers on AssistantEngine {
     final answer = readableClock(readableDates(value.text.trim(), ctx.today()));
     if (isOnlyQuestion(text)) {
       // The answer comes first; the reading steps follow it.
-      if (answer.isNotEmpty) steps.add(SayStep(answer));
       final result = value.result;
       final readable = result == null ? null : _readOnly(result);
-      if (readable != null) {
-        steps.addAll(
-          await _planner(
-            currency,
-            sentAt: sentAt,
-          ).plan(readable, fromService: true),
-        );
+      final reading = readable == null
+          ? const <Step>[]
+          : await _planner(
+              currency,
+              sentAt: sentAt,
+            ).plan(readable, fromService: true);
+      final bool hasList =
+          reading.any((Step s) => s is ListStep) || _hasListResult(result);
+      if (answer.isNotEmpty && (!hasList || _adviceQuestion(parsed))) {
+        steps.add(SayStep(answer));
       }
+      steps.addAll(reading);
       if (steps.isEmpty) steps.add(const SayStep(onlyLookedAnswer));
       return steps;
     }
@@ -111,9 +114,16 @@ extension _ServiceAnswers on AssistantEngine {
     final changesData = plan.any(
       (Step step) => step is ActStep || step is UndoLastStep,
     );
+    final bool hasList =
+        plan.any((Step step) => step is ListStep) ||
+        _hasListResult(value.result);
     // Words next to a change can claim more than the change did, so only a
-    // service that also asked something keeps them beside a write.
-    final showWords = answer.isNotEmpty && (!changesData || value.hasQuestion);
+    // service that also asked something keeps them beside a write. A list
+    // speaks for itself, unless the user also asked for advice.
+    final showWords =
+        answer.isNotEmpty &&
+        (!changesData || value.hasQuestion) &&
+        (!hasList || _adviceQuestion(parsed));
     if (showWords) steps.add(SayStep(answer));
     steps.addAll(plan);
     // Words that say nothing and a change that says nothing still say this.
@@ -149,9 +159,21 @@ extension _ServiceAnswers on AssistantEngine {
   /// [r] with only what reads kept: a listing or a question, and inside a
   /// Several just the children that only read. Null when nothing is left.
   LocalAgentResult? _readOnly(LocalAgentResult r) => switch (r) {
-    ListFacts() || Question() || TimerQuestion() => r,
+    ListFacts() || Question() || TimerQuestion() || ListItems() => r,
     Several(:final results) => _readableSeveral(results),
     _ => null,
+  };
+
+  bool _adviceQuestion(LocalAgentResult r) => switch (r) {
+    Question(advice: true) => true,
+    Several(:final results) => results.any(_adviceQuestion),
+    _ => false,
+  };
+
+  bool _hasListResult(LocalAgentResult? r) => switch (r) {
+    ListItems() => true,
+    Several(:final results) => results.any(_hasListResult),
+    _ => false,
   };
 
   LocalAgentResult? _readableSeveral(List<LocalAgentResult> results) {
@@ -234,6 +256,8 @@ extension _ServiceAnswers on AssistantEngine {
     db: db,
     ctx: ctx,
     tasks: tasks,
+    habits: habits,
+    food: food,
     money: money,
     memory: memory,
     calendar: calendar,

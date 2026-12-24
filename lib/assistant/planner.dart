@@ -8,6 +8,7 @@ import 'package:aurora/agent/local/local_agent.dart';
 import 'package:aurora/assistant/actions.dart';
 import 'package:aurora/assistant/answers.dart';
 import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/group_words.dart';
 import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/matching.dart';
@@ -16,6 +17,7 @@ import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
 
 part 'planner_habits.dart';
+part 'planner_lists.dart';
 part 'planner_tasks.dart';
 part 'planner_timers.dart';
 
@@ -29,6 +31,15 @@ final class SayStep extends Step {
 
   final String text;
   final TextAction? action;
+}
+
+/// A readable list answer: the words kept for speech and history, and the
+/// heading and rows the Talk screen draws.
+final class ListStep extends Step {
+  const ListStep({required this.text, required this.list});
+
+  final String text;
+  final TalkList list;
 }
 
 /// A write, or a card that asks first.
@@ -126,6 +137,8 @@ class Planner {
     required this.db,
     required this.ctx,
     required this.tasks,
+    required this.habits,
+    required this.food,
     required this.money,
     required this.memory,
     required this.calendar,
@@ -139,6 +152,8 @@ class Planner {
   final AuroraDatabase db;
   final AppClock ctx;
   final TaskRepository tasks;
+  final HabitRepository habits;
+  final FoodRepository food;
   final MoneyRepository money;
   final MemoryRepository memory;
   final CalendarRepository calendar;
@@ -200,6 +215,8 @@ class Planner {
         out.addAll(await _changeTimers(r, fromService));
       case TimerQuestion():
         out.add(await _timerQuestion(r));
+      case ListItems():
+        out.addAll(await _listItems(r));
       case ChangeHabit():
         out.add(await _changeHabit(r, fromService));
       case HabitQuestion():
@@ -296,7 +313,14 @@ class Planner {
       case RefusedSecret():
         out.add(SayStep(r.message));
       case Question():
-        out.add(SayStep(await answers.answer(r.kind)));
+        if (!r.advice &&
+            (r.kind == QuestionKind.today || r.kind == QuestionKind.tomorrow)) {
+          out.addAll(
+            await _questionDayList(r.kind == QuestionKind.today ? 0 : 1),
+          );
+        } else {
+          out.add(SayStep(await answers.answer(r.kind)));
+        }
       case SmallTalk():
         out.add(SayStep(_smallTalk(r.kind)));
       case NotUnderstood():

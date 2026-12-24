@@ -32,6 +32,13 @@ final class TextWant extends Want {
   final String has;
 }
 
+/// A readable list answer of [kind], optionally with [heading].
+final class ListWant extends Want {
+  const ListWant(this.kind, {this.heading});
+  final TalkListKind kind;
+  final String? heading;
+}
+
 /// Nothing is written to any data table (the chat log aside).
 final class SavedWant extends Want {
   const SavedWant();
@@ -95,6 +102,22 @@ void main() {
             texts.any((t) => t.contains(w.has)),
             isTrue,
             reason: 'expected an answer containing "${w.has}", got $texts',
+          );
+        } else if (w is ListWant) {
+          final lists = fresh
+              .whereType<TextEntry>()
+              .where((TextEntry t) => t.list != null)
+              .toList();
+          expect(
+            lists.any(
+              (TextEntry t) =>
+                  t.list!.kind == w.kind &&
+                  (w.heading == null || t.list!.heading.contains(w.heading!)),
+            ),
+            isTrue,
+            reason:
+                'expected a ${w.kind.name} list, got '
+                '${lists.map((TextEntry t) => t.list!.heading).toList()}',
           );
         } else if (w is SavedWant) {
           final after = await tableCounts(env.db)
@@ -615,11 +638,11 @@ void main() {
     test('never save anything', () async {
       await send("what's next", [const TextWant('Next:'), const SavedWant()]);
       await send('what is on today', [
-        const TextWant('Today:'),
+        const ListWant(TalkListKind.day),
         const SavedWant(),
       ]);
       await send('what do i have tomorrow', [
-        const TextWant('Tomorrow'),
+        const ListWant(TalkListKind.day),
         const SavedWant(),
       ]);
       await send('how much budget is left this month', [
@@ -659,7 +682,7 @@ void main() {
         const SavedWant(),
       ]);
       await send('what did i eat today', [
-        const TextWant("I didn't understand"),
+        const TextWant('Nothing was eaten today'),
         const SavedWant(),
       ]);
       await send('do i have any bills due', [
@@ -667,7 +690,7 @@ void main() {
         const SavedWant(),
       ]);
       await send('show me my spending this week', [
-        const TextWant('left this month'),
+        const TextWant('Nothing was spent this week'),
         const SavedWant(),
       ]);
       await send('what is my budget for food', [
@@ -679,7 +702,7 @@ void main() {
         const SavedWant(),
       ]);
       await send('anything planned for sunday', [
-        const TextWant('Today:'),
+        const ListWant(TalkListKind.day),
         const SavedWant(),
       ]);
       await send('what should i cook tonight', [
@@ -691,7 +714,7 @@ void main() {
         const SavedWant(),
       ]);
       await send('is there anything on friday', [
-        const TextWant('Today:'),
+        const ListWant(TalkListKind.day),
         const SavedWant(),
       ]);
       await send('what time does the store close', [

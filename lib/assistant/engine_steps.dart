@@ -18,6 +18,8 @@ extension _StepRunner on AssistantEngine {
       switch (step) {
         case SayStep(:final text, :final action):
           await _store.addText(text, action);
+        case ListStep(:final text, :final list):
+          await _store.addText(text, null, list: list);
         case AskTitleStep():
           _pendingTitle = step;
           _pendingAt = ctx.now();

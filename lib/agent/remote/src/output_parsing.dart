@@ -102,7 +102,14 @@ const String understandInstructions =
     'one) and timer_seconds is the time to add for add_time. For a question '
     'about a timer use timer_question with timer_name ("" for any); never '
     'change anything. Running timers are listed with their time left; use '
-    'those real numbers. A timer starts right away.';
+    'those real numbers. A timer starts right away. For a request to see '
+    'tasks, events, habits, meals or spending, use show_list with list_kind '
+    '(tasks, events, day, habits, meals or spending) and day (the day to '
+    'show, or the first day of a week or month), and leave answer empty: the '
+    'app shows its own list. In answer, be brief: at most three short '
+    'sentences, or up to six lines that start with "- " with the item name '
+    'in ** ** when several things are listed. Use no headings and no tables. '
+    'Never write longer than the request needs.';
 
 const String foodPhotoInstructions =
     'You estimate the food in one photo. List each different food once, with the '
@@ -126,6 +133,7 @@ const Set<String> _actions = {
   'start_timer',
   'change_timer',
   'timer_question',
+  'show_list',
   'change_habit',
   'log_habit',
   'complete_task',
@@ -176,6 +184,7 @@ const Set<String> _actionKeys = {
   'timer_seconds',
   'timer_name',
   'timer_change',
+  'list_kind',
 };
 
 const Set<String> _foodItemKeys = {
@@ -336,6 +345,15 @@ Map<String, Object?> _actionSchema() => <String, Object?>{
     'timer_seconds': <String, Object?>{'type': 'integer'},
     'timer_name': _string,
     'timer_change': _enum(const {'', 'cancel', 'pause', 'resume', 'add_time'}),
+    'list_kind': _enum(const {
+      '',
+      'tasks',
+      'events',
+      'day',
+      'habits',
+      'meals',
+      'spending',
+    }),
   },
 };
 
@@ -547,6 +565,7 @@ LocalAgentResult? _actionResult(
     'start_timer' => _startTimer(m),
     'change_timer' => _changeTimer(m),
     'timer_question' => TimerQuestion(name: _timerName(m)),
+    'show_list' => _showList(m, today),
     'change_habit' => _changeHabit(m),
     'log_habit' => LogHabit(
       habit: _str(m, 'habit', max: 60),
@@ -583,6 +602,31 @@ LocalAgentResult? _actionResult(
 double _logAmount(Map<String, Object?> m) {
   final double amount = _num(m, 'amount', min: 0, max: 100000);
   return amount == 0 ? 1 : amount;
+}
+
+/// One `show_list` action. A missing kind means tasks and a missing day
+/// means today, so older answers without those fields still work.
+ListItems _showList(Map<String, Object?> m, DateTime today) {
+  final String kind = _enumField(m, 'list_kind', const {
+    '',
+    'tasks',
+    'events',
+    'day',
+    'habits',
+    'meals',
+    'spending',
+  });
+  final ListKind listKind = switch (kind) {
+    'events' => ListKind.events,
+    'day' => ListKind.day,
+    'habits' => ListKind.habits,
+    'meals' => ListKind.meals,
+    'spending' => ListKind.spending,
+    _ => ListKind.tasks,
+  };
+  final DateTime? day = _day(m, 'day', today);
+  final DateTime resolved = day ?? DateTime(today.year, today.month, today.day);
+  return ListItems(kind: listKind, day: _ymd(resolved));
 }
 
 /// The name a `complete_task` action is about: `task` when it is filled,

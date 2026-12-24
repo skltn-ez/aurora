@@ -92,15 +92,12 @@ void main() {
       ('whats next', QuestionKind.whatsNext),
       ('what is next', QuestionKind.whatsNext),
       ("what's my schedule", QuestionKind.whatsNext),
-      ("what's on today?", QuestionKind.today),
       ("what's left today?", QuestionKind.today),
-      ('what do I have today', QuestionKind.today),
       ('anything due today', QuestionKind.today),
       ('how much food is left', QuestionKind.foodLeft),
       ('how many calories do I have left', QuestionKind.foodLeft),
       ("what's my budget", QuestionKind.budgetLeft),
       ('how much did I spend this week', QuestionKind.budgetLeft),
-      ('what did I spend yesterday', QuestionKind.budgetLeft),
       ('how was my week', QuestionKind.weekSummary),
       ('weekly summary', QuestionKind.weekSummary),
     ];
@@ -111,6 +108,23 @@ void main() {
         expect((result as Question).kind, kind);
       });
     }
+
+    test('day and spending requests become lists', () {
+      const dayDate = '2025-12-22';
+      final List<(String, ListKind, String)> lists =
+          <(String, ListKind, String)>[
+            ("what's on today?", ListKind.day, dayDate),
+            ('what do I have today', ListKind.day, dayDate),
+            ('what did I spend yesterday', ListKind.spending, '2025-12-21'),
+          ];
+      for (final (String text, ListKind kind, String day) in lists) {
+        final LocalAgentResult result = p(text);
+        expect(result, isA<ListItems>(), reason: text);
+        final ListItems list = result as ListItems;
+        expect(list.kind, kind, reason: text);
+        expect(list.day, day, reason: text);
+      }
+    });
 
     test('"what do you know about me" lists facts', () {
       expect(p('what do you know about me'), isA<ListFacts>());

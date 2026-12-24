@@ -4,13 +4,18 @@ library;
 
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../assistant/assistant.dart';
+import '../../shell/shell_tab.dart';
+import '../habits/habit_sheet.dart';
 import '../shared/shared.dart';
+import '../today/event_sheet.dart';
+import '../today/task_sheet.dart';
 import 'talk_widgets.dart';
 
-class TalkChatList extends StatelessWidget {
+class TalkChatList extends ConsumerWidget {
   const TalkChatList({
     super.key,
     required this.controller,
@@ -47,7 +52,7 @@ class TalkChatList extends StatelessWidget {
   final ValueChanged<UserEntry>? onFix;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (entries.isEmpty && !thinking) {
       // Scrolls when large text and the keyboard leave little room.
       return LayoutBuilder(
@@ -78,7 +83,7 @@ class TalkChatList extends StatelessWidget {
         for (final ChatEntry entry in entries)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: _tile(entry),
+            child: _tile(context, ref, entry),
           ),
         if (thinking)
           const Padding(
@@ -89,13 +94,18 @@ class TalkChatList extends StatelessWidget {
     );
   }
 
-  Widget _tile(ChatEntry entry) {
+  Widget _tile(BuildContext context, WidgetRef ref, ChatEntry entry) {
     return switch (entry) {
       UserEntry user => TalkUserBubble(
         entry: user,
         showFix: user.canFix && !thinking && onFix != null,
         fixing: fixingId == user.id,
         onFix: onFix == null ? null : () => onFix!(user),
+      ),
+      TextEntry text when text.list != null => TalkListCard(
+        entry: text,
+        onOpen: (TalkListRow row) =>
+            _openRow(context, ref, row, text.list!.day),
       ),
       TextEntry text => TalkTextBubble(
         entry: text,
@@ -121,5 +131,34 @@ class TalkChatList extends StatelessWidget {
                     : null,
               ),
     };
+  }
+
+  /// Opens the place the row stands for: the task and event sheets, the habit
+  /// sheet, or the Food and Money tabs.
+  void _openRow(
+    BuildContext context,
+    WidgetRef ref,
+    TalkListRow row,
+    String day,
+  ) {
+    switch (row.type) {
+      case TalkListRowType.task:
+        showTaskSheet(context, taskId: row.id, day: day);
+      case TalkListRowType.event:
+        showEventSheet(context, row.id);
+      case TalkListRowType.habit:
+        showHabitSheet(context, row.id);
+      case TalkListRowType.meal:
+        ref.read(shellTabProvider.notifier).select(ShellTabIndex.food);
+        _closeTalk(context);
+      case TalkListRowType.expense:
+        ref.read(shellTabProvider.notifier).select(ShellTabIndex.money);
+        _closeTalk(context);
+    }
+  }
+
+  void _closeTalk(BuildContext context) {
+    final NavigatorState? navigator = Navigator.maybeOf(context);
+    if (navigator != null && navigator.canPop()) navigator.pop();
   }
 }

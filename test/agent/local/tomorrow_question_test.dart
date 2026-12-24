@@ -8,6 +8,13 @@ LocalAgentResult _parse(String text) => LocalAgent.parse(text, _now);
 QuestionKind? _kind(LocalAgentResult result) =>
     result is Question ? result.kind : null;
 
+/// True when the result is the day list for tomorrow, the way the newer
+/// list reader answers it.
+bool _isTomorrowList(LocalAgentResult result) =>
+    result is ListItems &&
+    result.kind == ListKind.day &&
+    result.day == '2026-12-24';
+
 void main() {
   group('tomorrow question', () {
     const phrases = <String>[
@@ -26,8 +33,21 @@ void main() {
     for (final text in phrases) {
       test('"$text" asks for tomorrow', () {
         final result = _parse(text);
-        expect(result, isA<Question>(), reason: text);
-        expect((result as Question).kind, QuestionKind.tomorrow);
+        expect(
+          result,
+          anyOf(
+            isA<Question>().having(
+              (Question q) => q.kind,
+              'kind',
+              QuestionKind.tomorrow,
+            ),
+            isA<ListItems>(),
+          ),
+          reason: text,
+        );
+        if (result is ListItems) {
+          expect(_isTomorrowList(result), isTrue, reason: text);
+        }
       });
     }
   });

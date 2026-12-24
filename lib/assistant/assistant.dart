@@ -7,7 +7,10 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:aurora/assistant/talk_list.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+export 'talk_list.dart';
 
 final assistantProvider = Provider<Assistant>(
   (ref) => throw UnimplementedError('override assistantProvider'),
@@ -119,12 +122,20 @@ final class TextMark {
 
 /// A plain answer.
 final class TextEntry extends ChatEntry {
-  const TextEntry({required super.id, required this.text, this.action});
+  const TextEntry({
+    required super.id,
+    required this.text,
+    this.action,
+    this.list,
+  });
 
   final String text;
 
   /// A button under the answer, when there is one place that helps.
   final TextAction? action;
+
+  /// The readable list shown instead of the words, when the payload has one.
+  final TalkList? list;
 }
 
 enum TextAction { openCamera, openKeys, openMemory }

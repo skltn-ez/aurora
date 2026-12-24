@@ -210,6 +210,7 @@ extension _ServiceFirst on AssistantEngine {
     StartTimer() ||
     ChangeTimer() ||
     TimerQuestion() ||
+    ListItems() ||
     Question(advice: false) ||
     ListFacts() => true,
     Several(:final results) =>

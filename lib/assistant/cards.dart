@@ -549,6 +549,9 @@ ChatEntry? _entryFor(
         id: row.id,
         text: body,
         action: _textAction(payload?['action']),
+        list: payload?['list'] == null
+            ? null
+            : TalkList.fromJson(payload!['list']),
       );
     case 'card':
       final p = CardPayload.fromJson(payload);

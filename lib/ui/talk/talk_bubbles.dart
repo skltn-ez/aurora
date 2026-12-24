@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../assistant/assistant.dart';
 import '../shared/shared.dart';
 import 'talk_fix.dart';
+import 'talk_text_format.dart';
 
 /// A user bubble: dark pill, right aligned, with the understood parts
 /// highlighted — titles blue, times and amounts peach.
@@ -128,6 +129,8 @@ class TalkTextBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final TextStyle base = theme.text.talkBubble.copyWith(color: c.ink);
+    final List<TalkBlock> blocks = parseTalkText(entry.text);
     return Align(
       alignment: Alignment.centerLeft,
       child: ConstrainedBox(
@@ -147,9 +150,22 @@ class TalkTextBubble extends StatelessWidget {
                   bottomRight: Radius.circular(24),
                 ),
               ),
-              child: Text(
-                entry.text,
-                style: theme.text.talkBubble.copyWith(color: c.ink),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (var i = 0; i < blocks.length; i++) ...<Widget>[
+                    if (i > 0 &&
+                        !(blocks[i].kind == TalkBlockKind.listItem &&
+                            blocks[i - 1].kind == TalkBlockKind.listItem))
+                      SizedBox(
+                        height: blocks[i].kind == TalkBlockKind.listItem
+                            ? 8
+                            : 10,
+                      ),
+                    _TalkBlockView(block: blocks[i], style: base),
+                  ],
+                ],
               ),
             ),
             if (entry.action != null && onAction != null)
@@ -188,6 +204,46 @@ class TalkTextBubble extends StatelessWidget {
     TextAction.openKeys => 'Add a key',
     TextAction.openMemory => 'Open memory',
   };
+}
+
+/// One formatted block of an answer. List rows use a fixed marker column so
+/// wrapped lines hang under the words, not under the marker.
+class _TalkBlockView extends StatelessWidget {
+  const _TalkBlockView({required this.block, required this.style});
+
+  final TalkBlock block;
+  final TextStyle style;
+
+  List<InlineSpan> _spans() => <InlineSpan>[
+    for (final TalkSpan span in block.spans)
+      TextSpan(
+        text: span.text,
+        style: span.bold ? const TextStyle(fontWeight: FontWeight.w500) : null,
+      ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (block.kind == TalkBlockKind.listItem) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          SizedBox(width: 22, child: Text(block.marker, style: style)),
+          Expanded(
+            child: Text.rich(TextSpan(style: style, children: _spans())),
+          ),
+        ],
+      );
+    }
+    return Text.rich(
+      TextSpan(
+        style: block.kind == TalkBlockKind.heading
+            ? style.copyWith(fontWeight: FontWeight.w500)
+            : style,
+        children: _spans(),
+      ),
+    );
+  }
 }
 
 /// "Working on it" while an answer is on its way.

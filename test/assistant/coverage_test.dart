@@ -147,6 +147,8 @@ void main() {
         db: env.db,
         ctx: env.ctx,
         tasks: env.tasks,
+        habits: env.habits,
+        food: env.food,
         money: env.money,
         memory: env.memory,
         calendar: env.calendar,
