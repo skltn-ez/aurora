@@ -22,6 +22,7 @@ final class CardPayload {
     required this.action,
     this.detail = '',
     this.target,
+    this.suggestions = const <String>[],
   });
 
   final CardKind kind;
@@ -31,6 +32,11 @@ final class CardPayload {
   final String detail;
   final String? target;
   final AssistantAction action;
+
+  /// Next steps offered as chips under this card. Kept with the card, so
+  /// they disappear with the next message and never show stale after a
+  /// restart.
+  final List<String> suggestions;
 
   /// A new asking card for [action], with the words for "Should I add this?".
   factory CardPayload.asking(
@@ -50,7 +56,11 @@ final class CardPayload {
     );
   }
 
-  CardPayload withState(CardState next, {String? target}) => CardPayload(
+  CardPayload withState(
+    CardState next, {
+    String? target,
+    List<String>? suggestions,
+  }) => CardPayload(
     kind: kind,
     state: next,
     label: labelFor(action, next),
@@ -58,6 +68,7 @@ final class CardPayload {
     detail: detail,
     target: target ?? this.target,
     action: action,
+    suggestions: suggestions ?? this.suggestions,
   );
 
   Map<String, Object?> toJson() => {
@@ -69,6 +80,7 @@ final class CardPayload {
     'detail': detail,
     'target': target,
     'action': action.toJson(),
+    if (suggestions.isNotEmpty) 'suggestions': suggestions,
   };
 
   /// Null when the payload is not a version this build can read.
@@ -86,6 +98,7 @@ final class CardPayload {
       detail: _text(raw['detail']),
       target: raw['target'] is String ? raw['target'] as String : null,
       action: action,
+      suggestions: _suggestionList(raw['suggestions']),
     );
   }
 
@@ -100,6 +113,22 @@ T? _enumNamed<T extends Enum>(List<T> values, Object? name) {
 }
 
 String _text(Object? v) => v is String ? v : '';
+
+List<String> _suggestionList(Object? raw) {
+  if (raw is! List || raw.length > 3) return const <String>[];
+  final out = <String>[];
+  for (final Object? entry in raw) {
+    if (entry is! String) return const <String>[];
+    final text = entry.trim();
+    if (text.isEmpty ||
+        text.length > 40 ||
+        RegExp(r'[\u0000-\u001F\u007F]').hasMatch(text)) {
+      return const <String>[];
+    }
+    out.add(text);
+  }
+  return List<String>.unmodifiable(out);
+}
 
 /// The small grey line on a card.
 String labelFor(AssistantAction a, CardState state) => switch (state) {

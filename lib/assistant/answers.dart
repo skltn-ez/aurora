@@ -212,15 +212,24 @@ class Answers {
   Future<String> _foodLeft() async {
     final today = ctx.today();
     final goal = await settings.getInt(SettingKeys.kcalGoal, fallback: 2100);
-    final eaten = (await food.totalsBetween(today, today)).kcal.round();
+    final proteinGoal = await settings.getInt(
+      SettingKeys.proteinGoalG,
+      fallback: 120,
+    );
+    final totals = await food.totalsBetween(today, today);
+    final eaten = totals.kcal.round();
+    final proteinLeft = (proteinGoal - totals.proteinG).round();
     if (eaten == 0) {
-      return 'Nothing logged yet today, so $goal kcal is left.';
+      return 'Nothing logged yet today, so $goal kcal is left. '
+          '$proteinGoal g protein is left.';
     }
     final left = goal - eaten;
     if (left < 0) {
-      return "You are ${-left} kcal over today's goal of $goal.";
+      return "You are ${-left} kcal over today's goal of $goal. "
+          '$proteinLeft g protein is left.';
     }
-    return '$left kcal left today ($eaten of $goal).';
+    return '$left kcal left today ($eaten of $goal). '
+        '$proteinLeft g protein is left.';
   }
 
   Future<String> _budgetLeft() async {

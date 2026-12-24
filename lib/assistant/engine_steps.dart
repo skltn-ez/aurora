@@ -16,8 +16,22 @@ extension _StepRunner on AssistantEngine {
     final askOn = await settings.getBool(SettingKeys.askBeforeAdding);
     for (final step in steps) {
       switch (step) {
-        case SayStep(:final text, :final action):
-          await _store.addText(text, action);
+        case SayStep(:final text, :final action, :final suggestions):
+          final chips = suggestions.isNotEmpty
+              ? suggestions
+              : await _hints.forQuestion(text);
+          await _store.addText(text, action, suggestions: chips);
+        case AskCorrectionStep(:final original, :final title):
+          _pendingCorrection = (
+            original: original,
+            title: title,
+            at: ctx.now(),
+          );
+          await _store.addText(
+            step.question,
+            null,
+            suggestions: <String>[title],
+          );
         case ListStep(:final text, :final list):
           await _store.addText(text, null, list: list);
         case AskTitleStep():
@@ -68,13 +82,17 @@ extension _StepRunner on AssistantEngine {
       await _store.addCard(await _askingCard(action));
       return;
     }
+    final suggestions = await _hints.forCard(action);
     // The change and its card row are one write: both or neither.
     String? cardId;
     final result = await _runner.run(
       action,
       inSameWrite: (targetId) async {
-        final card = (await _askingCard(action))
-            .withState(CardState.added, target: targetId);
+        final card = (await _askingCard(action)).withState(
+          CardState.added,
+          target: targetId,
+          suggestions: suggestions,
+        );
         cardId = await _store.addCard(card);
       },
     );
@@ -164,7 +182,10 @@ extension _StepRunner on AssistantEngine {
         _handles.remove(key);
         final card = await _store.card(key);
         if (card != null) {
-          await _store.updateCard(key, card.withState(CardState.undone));
+          await _store.updateCard(
+            key,
+            card.withState(CardState.undone, suggestions: const <String>[]),
+          );
         }
         if (!_changes.isClosed) _changes.add(null);
         return UndoAnswer.done;

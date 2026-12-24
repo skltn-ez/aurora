@@ -163,6 +163,9 @@ class AssistantEngine implements Assistant {
   ({TimerChangeKind kind, int seconds, List<TimerPick> timers})?
   _pendingTimerPick;
 
+  /// "Did you mean ...?": the original request, waiting for yes or the title.
+  ({LocalAgentResult original, String title, DateTime at})? _pendingCorrection;
+
   /// The title question each user row answered, for when that row is corrected.
   final Map<String, AskTitleStep> _titleAnswers = <String, AskTitleStep>{};
 
@@ -206,6 +209,8 @@ class AssistantEngine implements Assistant {
     db.habits,
     db.habitEntries,
     db.transactions,
+    db.bills,
+    db.chatMessages,
   ], () => _hints.compute());
 
   // ------------------------------------------------------------------
@@ -264,6 +269,32 @@ class AssistantEngine implements Assistant {
   Future<void> _runTurn(String said, int gen, {bool heard = false}) async {
     try {
       final DateTime sentAt = ctx.now();
+      final correction = _takePendingCorrection();
+      if (correction != null &&
+          (_isYes(said) || _sameTitle(said, correction.title))) {
+        final localCtx = await _localContext();
+        final corrected = _correctedResult(
+          correction.original,
+          correction.title,
+        );
+        final rowId = await _writes.run(
+          () => _store.addUser(said, const [], heard: heard),
+        );
+        await _applySteps(
+          await _planner(localCtx.currency).plan(corrected),
+          gen,
+          ownerRowId: rowId,
+        );
+        return;
+      }
+      final followUp = await _cardFollowUp(said);
+      if (followUp != null) {
+        final rowId = await _writes.run(
+          () => _store.addUser(said, const [], heard: heard),
+        );
+        await _applySteps(followUp, gen, ownerRowId: rowId);
+        return;
+      }
       final ({String name, DateTime at})? pendingTimer = _takePendingTimer();
       final ({TimerChangeKind kind, int seconds, List<TimerPick> timers})?
       pendingPick = _takePendingTimerPick();
@@ -439,11 +470,16 @@ class AssistantEngine implements Assistant {
     final card = await _store.card(cardId);
     if (card == null || card.state != CardState.asking) return;
     final action = card.action;
+    final suggestions = await _hints.forCard(action);
     final result = await _runner.run(
       action,
       inSameWrite: (targetId) => _store.updateCard(
         cardId,
-        card.withState(CardState.added, target: targetId),
+        card.withState(
+          CardState.added,
+          target: targetId,
+          suggestions: suggestions,
+        ),
       ),
     );
     switch (result) {
@@ -490,6 +526,7 @@ class AssistantEngine implements Assistant {
     _pendingDay = null;
     _pendingAt = null;
     _pendingOwnerRowId = null;
+    _pendingCorrection = null;
     _titleAnswers.clear();
     await _store.clear();
     if (!_changes.isClosed) _changes.add(null);

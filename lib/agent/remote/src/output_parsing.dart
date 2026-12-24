@@ -14,6 +14,9 @@ const int _maxRequestChars = 1000;
 const int _maxAnswerChars = 1000;
 const int _maxItems = 20;
 
+/// The longest answer a model may suggest as a chip.
+const int maxSuggestionLength = 40;
+
 const int _maxActions = 8;
 
 /// Marks where the user's stored data begins and ends in the prompt. Stored
@@ -109,7 +112,11 @@ const String understandInstructions =
     'app shows its own list. In answer, be brief: at most three short '
     'sentences, or up to six lines that start with "- " with the item name '
     'in ** ** when several things are listed. Use no headings and no tables. '
-    'Never write longer than the request needs.';
+    'Never write longer than the request needs. Only when your answer asked '
+    'the user a question, fill "suggestions" with up to 3 short answers the '
+    'user could tap next, in the user\'s words, each at most 40 characters of '
+    'plain text. Never invent facts in a suggestion; otherwise use an empty '
+    'list.';
 
 const String foodPhotoInstructions =
     'You estimate the food in one photo. List each different food once, with the '
@@ -151,7 +158,7 @@ const Set<String> _actions = {
   'create_group',
 };
 
-const Set<String> _responseKeys = {'answer', 'actions'};
+const Set<String> _responseKeys = {'answer', 'actions', 'suggestions'};
 
 const Set<String> _actionKeys = {
   'action',
@@ -302,6 +309,14 @@ Map<String, Object?> understandSchema() => <String, Object?>{
       'type': 'array',
       'maxItems': _maxActions,
       'items': _actionSchema(),
+    },
+    'suggestions': <String, Object?>{
+      'type': 'array',
+      'maxItems': 3,
+      'items': <String, Object?>{
+        'type': 'string',
+        'maxLength': maxSuggestionLength,
+      },
     },
   },
 };
@@ -478,7 +493,28 @@ AiUnderstanding parseUnderstanding(
     text: answer,
     result: result,
     hasQuestion: askedQuestion,
+    suggestions: _readSuggestions(m),
   );
+}
+
+/// The optional follow-up answers a service suggested. A missing, wrong or
+/// broken field is read as none, so older answers still work.
+List<String> _readSuggestions(Map<String, Object?> m) {
+  if (!m.containsKey('suggestions')) return const <String>[];
+  final Object? raw = m['suggestions'];
+  if (raw is! List<Object?> || raw.length > 3) return const <String>[];
+  final List<String> out = <String>[];
+  for (final Object? entry in raw) {
+    if (entry is! String) return const <String>[];
+    final String text = entry.trim();
+    if (text.isEmpty ||
+        text.length > maxSuggestionLength ||
+        RegExp(r'[\u0000-\u001F\u007F]').hasMatch(text)) {
+      return const <String>[];
+    }
+    out.add(text);
+  }
+  return List<String>.unmodifiable(out);
 }
 
 /// One action with every field it left out, or left null, filled in with that

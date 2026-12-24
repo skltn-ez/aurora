@@ -43,6 +43,183 @@ extension _FollowUps on AssistantEngine {
     _pendingTimerName = null;
     _pendingTimerAt = null;
     _pendingTimerPick = null;
+    _pendingCorrection = null;
+  }
+
+  /// The waiting "Did you mean ...?", if it is still live. Always clears it.
+  ({LocalAgentResult original, String title, DateTime at})?
+  _takePendingCorrection() {
+    final waiting = _pendingCorrection;
+    _pendingCorrection = null;
+    if (waiting == null) return null;
+    return ctx.now().difference(waiting.at) <= pendingLife ? waiting : null;
+  }
+
+  bool _isYes(String text) {
+    final t = text
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[.!?]+$'), '')
+        .trim();
+    return const {
+      'yes',
+      'yeah',
+      'yep',
+      'sure',
+      'ok',
+      'okay',
+      'yes please',
+    }.contains(t);
+  }
+
+  bool _sameTitle(String text, String title) {
+    String clean(String value) =>
+        value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    return clean(text) == clean(title);
+  }
+
+  LocalAgentResult _correctedResult(LocalAgentResult r, String title) =>
+      switch (r) {
+        ChangeTask() => ChangeTask(
+          words: title,
+          day: r.day,
+          time: r.time,
+          title: r.title,
+          leadMinutes: r.leadMinutes,
+          timeUnclear: r.timeUnclear,
+          shiftMinutes: r.shiftMinutes,
+          group: r.group,
+          spans: r.spans,
+        ),
+        CompleteTask() => CompleteTask(words: title, spans: r.spans),
+        DeleteTask() => DeleteTask(words: title, spans: r.spans),
+        ChangeHabit() => ChangeHabit(
+          habit: title,
+          note: r.note,
+          goal: r.goal,
+          atMostChange: r.atMostChange,
+          clearNote: r.clearNote,
+          spans: r.spans,
+        ),
+        LogHabit() => LogHabit(habit: title, amount: r.amount, spans: r.spans),
+        _ => r,
+      };
+
+  /// A chip offered right after the newest card, turned into the write it
+  /// promised. Null when the message is not one of those follow-ups.
+  Future<List<Step>?> _cardFollowUp(String said) async {
+    final rows =
+        await (db.select(db.chatMessages)
+              ..orderBy([(m) => OrderingTerm.desc(m.seq)])
+              ..limit(1))
+            .get();
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    if (row.who != 'card' || row.payload == null) return null;
+    final at = DateTime.tryParse(row.atUtc)?.toUtc();
+    final now = ctx.now().toUtc();
+    if (at == null || at.isAfter(now) || now.difference(at) > hintsLife) {
+      return null;
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(row.payload!);
+    } on FormatException {
+      return null;
+    }
+    final card = CardPayload.fromJson(decoded);
+    if (card == null || card.state != CardState.added || card.target == null) {
+      return null;
+    }
+    final text = said.trim();
+    if (card.action is AddTaskAction || card.action is ChangeTaskAction) {
+      return _taskCardFollowUp(card, text);
+    }
+    if (card.action is StartTimerAction || card.action is ChangeTimerAction) {
+      return _timerCardFollowUp(card, text);
+    }
+    return null;
+  }
+
+  Future<List<Step>?> _taskCardFollowUp(CardPayload card, String said) async {
+    final task = await (db.select(
+      db.tasks,
+    )..where((t) => t.id.equals(card.target!))).getSingleOrNull();
+    if (task == null) return null;
+
+    final early = RegExp(
+      r'^remind me\s+(\d{1,4})\s*(?:min|mins|minutes?)\s+early[.!]?$',
+      caseSensitive: false,
+    ).firstMatch(said);
+    if (early != null) {
+      final lead = int.parse(early.group(1)!);
+      if (lead < 0 || lead > maxLeadMinutes) return null;
+      return <Step>[
+        ActStep(
+          ChangeTaskAction(
+            taskId: task.id,
+            title: task.title,
+            leadMinutes: lead,
+            shownTime: task.timeMinutes,
+            repeat: task.repeat,
+          ),
+        ),
+      ];
+    }
+
+    final set = RegExp(
+      r'^set (?:it|that|this) (?:for|to|at) (.+?)[.!]?$',
+      caseSensitive: false,
+    ).firstMatch(said);
+    if (set == null) return null;
+    final localCtx = await _localContext();
+    final parsed = LocalAgent.parse(
+      'move ${task.title} to ${set.group(1)!.trim()}',
+      ctx.now(),
+      localCtx,
+    );
+    if (parsed is! ChangeTask || parsed.time == null) return null;
+    final when = parsed.time!.minutesSinceMidnight;
+    final day = parsed.day == null ? null : dayKey(parsed.day!);
+    return <Step>[
+      ActStep(
+        ChangeTaskAction(
+          taskId: task.id,
+          title: task.title,
+          day: day == task.day ? null : day,
+          timeMinutes: when,
+          shownTime: when,
+          repeat: task.repeat,
+        ),
+      ),
+    ];
+  }
+
+  List<Step>? _timerCardFollowUp(CardPayload card, String said) {
+    final add = RegExp(
+      r'^add\s+(\d{1,4})\s*(min|mins|minutes?|sec|secs|seconds?)[.!]?$',
+      caseSensitive: false,
+    ).firstMatch(said);
+    if (add == null) return null;
+    final amount = int.parse(add.group(1)!);
+    final unit = add.group(2)!.toLowerCase();
+    final seconds = unit.startsWith('s') ? amount : amount * 60;
+    if (seconds < 1 || seconds > maxTimerSeconds) return null;
+    final name = switch (card.action) {
+      StartTimerAction(:final name) => name,
+      ChangeTimerAction(:final name) => name,
+      _ => '',
+    };
+    return <Step>[
+      ActStep(
+        ChangeTimerAction(
+          timerId: card.target!,
+          kind: 'addTime',
+          name: name,
+          seconds: seconds,
+        ),
+      ),
+    ];
   }
 
   ({String name, DateTime at})? _takePendingTimer() {

@@ -34,7 +34,10 @@ void main() {
 
     expect(
       textsOf(await rig.chat()),
-      contains('Nothing logged yet today, so 2100 kcal is left.'),
+      contains(
+        'Nothing logged yet today, so 2100 kcal is left. '
+        '120 g protein is left.',
+      ),
     );
   });
 
@@ -45,7 +48,10 @@ void main() {
 
     expect(
       textsOf(await rig.chat()),
-      contains('Nothing logged yet today, so 2100 kcal is left.'),
+      contains(
+        'Nothing logged yet today, so 2100 kcal is left. '
+        '120 g protein is left.',
+      ),
     );
   });
 

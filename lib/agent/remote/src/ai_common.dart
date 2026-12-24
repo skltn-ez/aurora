@@ -214,6 +214,7 @@ final class AiUnderstanding {
     required this.text,
     this.result,
     this.hasQuestion = false,
+    this.suggestions = const <String>[],
   });
 
   final String text;
@@ -221,6 +222,10 @@ final class AiUnderstanding {
 
   /// True when the service also sent a `question` action.
   final bool hasQuestion;
+
+  /// Up to three short answers the user could tap next, when the service
+  /// asked something. Empty when it gave none or the field was broken.
+  final List<String> suggestions;
 }
 
 /// The result of reading a photo.

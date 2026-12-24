@@ -96,7 +96,15 @@ extension _TaskSteps on Planner {
   ) async {
     final candidates = await openTasks(db, tasks, _today);
     final m = matchTask(r.words, candidates);
-    if (m is! FoundTask) return _noMatch(r.words, m);
+    if (m is! FoundTask) {
+      if (m is NoTaskMatch) {
+        final guess = await soundTask(db, r.words, candidates);
+        if (guess != null) {
+          return AskCorrectionStep(original: r, title: guess.task.title);
+        }
+      }
+      return _noMatch(r.words, m);
+    }
     final task = m.open.task;
     if (r.shiftMinutes != null) {
       if (r.shiftMinutes == 0) {
@@ -256,6 +264,14 @@ extension _TaskSteps on Planner {
     final habit = await findHabit(db, r.words);
     if (habit != null) {
       return _tickHabit(habit, fromService, amount: 1, checkTicked: true);
+    }
+    final guessTask = await soundTask(db, r.words, candidates);
+    final guessHabit = await soundHabit(db, r.words);
+    if (guessTask != null && guessHabit == null) {
+      return AskCorrectionStep(original: r, title: guessTask.task.title);
+    }
+    if (guessHabit != null && guessTask == null) {
+      return AskCorrectionStep(original: r, title: guessHabit.name);
     }
     return _noMatch(r.words, m);
   }

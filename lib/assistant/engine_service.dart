@@ -88,7 +88,7 @@ extension _ServiceAnswers on AssistantEngine {
       final bool hasList =
           reading.any((Step s) => s is ListStep) || _hasListResult(result);
       if (answer.isNotEmpty && (!hasList || _adviceQuestion(parsed))) {
-        steps.add(SayStep(answer));
+        steps.add(SayStep(answer, suggestions: value.suggestions));
       }
       steps.addAll(reading);
       if (steps.isEmpty) steps.add(const SayStep(onlyLookedAnswer));
@@ -124,7 +124,7 @@ extension _ServiceAnswers on AssistantEngine {
         answer.isNotEmpty &&
         (!changesData || value.hasQuestion) &&
         (!hasList || _adviceQuestion(parsed));
-    if (showWords) steps.add(SayStep(answer));
+    if (showWords) steps.add(SayStep(answer, suggestions: value.suggestions));
     steps.addAll(plan);
     // Words that say nothing and a change that says nothing still say this.
     if (steps.isEmpty) {

@@ -32,7 +32,13 @@ extension _HabitSteps on Planner {
   Future<Step> _changeHabit(ChangeHabit r, bool fromService) async {
     final Habit? habit =
         await exactHabit(db, r.habit) ?? await findHabit(db, r.habit);
-    if (habit == null) return _noHabit(r.habit);
+    if (habit == null) {
+      final guess = await soundHabit(db, r.habit);
+      if (guess != null) {
+        return AskCorrectionStep(original: r, title: guess.name);
+      }
+      return _noHabit(r.habit);
+    }
     final bool? setLimit = switch (r.atMostChange) {
       'at_most' => true,
       'at_least' => false,

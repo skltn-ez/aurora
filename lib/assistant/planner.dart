@@ -25,12 +25,13 @@ sealed class Step {
   const Step();
 }
 
-/// A plain answer, with an optional button.
+/// A plain answer, with an optional button and chips to tap next.
 final class SayStep extends Step {
-  const SayStep(this.text, {this.action});
+  const SayStep(this.text, {this.action, this.suggestions = const <String>[]});
 
   final String text;
   final TextAction? action;
+  final List<String> suggestions;
 }
 
 /// A readable list answer: the words kept for speech and history, and the
@@ -53,6 +54,18 @@ final class ActStep extends Step {
 /// "Undo the last change": takes back the newest card still held here.
 final class UndoLastStep extends Step {
   const UndoLastStep();
+}
+
+/// "Did you mean ...?": asks before doing the same request on the item that
+/// sounds like the one named. Tapping the title or saying yes runs
+/// [original] again with the item's real title.
+final class AskCorrectionStep extends Step {
+  const AskCorrectionStep({required this.original, required this.title});
+
+  final LocalAgentResult original;
+  final String title;
+
+  String get question => 'Did you mean "$title"?';
 }
 
 /// "Remind me tonight": asks for the title and keeps the time for the answer.
@@ -241,6 +254,13 @@ class Planner {
       case DeleteTask():
         final candidates = await openTasks(db, tasks, _today);
         final m = matchTask(r.words, candidates);
+        if (m is NoTaskMatch) {
+          final guess = await soundTask(db, r.words, candidates);
+          if (guess != null) {
+            out.add(AskCorrectionStep(original: r, title: guess.task.title));
+            break;
+          }
+        }
         out.add(switch (m) {
           FoundTask(:final open) => ActStep(
             DeleteTaskAction(taskId: open.task.id, title: open.task.title),

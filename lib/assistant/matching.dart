@@ -2,6 +2,7 @@
 /// compared with the user's words; it is never read as an instruction.
 library;
 
+import 'package:aurora/assistant/sounds_like.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 
 /// A task and the day it is shown on (for a repeat: its next open day).
@@ -164,6 +165,55 @@ Future<Habit?> findHabit(AuroraDatabase db, String words) async {
     if (want.every((w) => have.any((x) => x == w || x.startsWith(w)))) {
       return h;
     }
+  }
+  return null;
+}
+
+/// The one open task whose title, or a bill linked to it, sounds like
+/// [words], or null.
+Future<OpenTask?> soundTask(
+  AuroraDatabase db,
+  String words,
+  List<OpenTask> open,
+) async {
+  final bills = await db.select(db.bills).get();
+  final aliases = <String, List<String>>{
+    for (final o in open) o.task.id: <String>[o.task.title],
+  };
+  for (final bill in bills) {
+    if (bill.settled || bill.taskId == null) continue;
+    final names = aliases[bill.taskId];
+    if (names != null) names.add(bill.title);
+  }
+  final entries = <({String key, OpenTask task})>[];
+  for (final o in open) {
+    final names = aliases[o.task.id]!;
+    entries.add((key: names.join(' '), task: o));
+  }
+  final title = soundAlike(words, [
+    for (final o in open)
+      SoundCandidate(
+        title: aliases[o.task.id]!.join(' '),
+        createdAtUtc: o.task.createdAtUtc,
+        open: true,
+      ),
+  ]);
+  if (title == null) return null;
+  for (final entry in entries) {
+    if (entry.key == title) return entry.task;
+  }
+  return null;
+}
+
+/// The one habit whose name sounds like [words], or null.
+Future<Habit?> soundHabit(AuroraDatabase db, String words) async {
+  final all = await db.select(db.habits).get();
+  final title = soundAlike(words, [
+    for (final h in all) SoundCandidate(title: h.name, open: true),
+  ]);
+  if (title == null) return null;
+  for (final h in all) {
+    if (h.name == title) return h;
   }
   return null;
 }

@@ -728,4 +728,77 @@ void main() {
       expect(preparePhoto(sampleJpeg(width: 40, height: 30)).width, 40);
     });
   });
+
+  group('suggestions', () {
+    test('are read when they fit', () {
+      final AiUnderstanding u = _parseRaw(
+        jsonEncode(<String, Object?>{
+          'answer': 'Which one?',
+          'actions': <Object?>[
+            <String, Object?>{...actionBody(action: 'question')},
+          ],
+          'suggestions': <Object?>['Pay rent', 'Call Sam'],
+        }),
+      );
+      expect(u.suggestions, ['Pay rent', 'Call Sam']);
+    });
+
+    test('a missing field is none', () {
+      final AiUnderstanding u = _parseRaw(
+        jsonEncode(<String, Object?>{
+          'answer': 'Which one?',
+          'actions': <Object?>[
+            <String, Object?>{...actionBody(action: 'question')},
+          ],
+        }),
+      );
+      expect(u.suggestions, isEmpty);
+    });
+
+    test('a broken field is none and keeps the answer', () {
+      for (final Object? broken in <Object?>[
+        'Yes',
+        <Object?>[42],
+        <Object?>['a', 'b', 'c', 'd'],
+        <Object?>[
+          <String, Object?>{'t': 'Yes'},
+        ],
+        <Object?>[''],
+        <Object?>['x' * 41],
+      ]) {
+        final AiUnderstanding u = _parseRaw(
+          jsonEncode(<String, Object?>{
+            'answer': 'Which one?',
+            'actions': <Object?>[
+              <String, Object?>{...actionBody(action: 'question')},
+            ],
+            'suggestions': broken,
+          }),
+        );
+        expect(u.suggestions, isEmpty, reason: '$broken');
+        expect(u.text, 'Which one?');
+      }
+    });
+
+    test(
+      'the schema and prompt ask for short suggestions only on a question',
+      () {
+        final schema = understandSchema();
+        final properties = schema['properties']! as Map<String, Object?>;
+        final suggestions = properties['suggestions']! as Map<String, Object?>;
+        expect(suggestions['maxItems'], 3);
+        expect(suggestions['type'], 'array');
+        final prompt = understandPrompt(
+          AiRequest(
+            text: 'hello',
+            today: DateTime.utc(2025, 12, 22),
+            timeZone: 'UTC',
+          ),
+        );
+        expect(prompt, contains('"suggestions"'));
+        expect(prompt, contains('40 characters'));
+        expect(prompt, contains('Never invent'));
+      },
+    );
+  });
 }
