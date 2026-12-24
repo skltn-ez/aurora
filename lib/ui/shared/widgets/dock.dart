@@ -1,25 +1,26 @@
-import 'dart:math' as math;
 import 'dart:ui' show ImageFilter, MaskFilter;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../aurora_motion.dart';
 import '../aurora_theme.dart';
+import 'aurora_face.dart';
 import 'pressable.dart';
 import 'stretch_blob.dart';
 
 /// The floating glass dock: four tabs with the stretching blob and a round
-/// mic button for Talk.
+/// face button for Talk.
 class AuroraDock extends StatelessWidget {
   const AuroraDock({
     super.key,
     required this.selectedIndex,
     required this.onTabSelected,
     this.onTalk,
+    this.face = AuroraFaceKind.smile,
     this.tabs = defaultTabs,
     this.margin = const EdgeInsets.symmetric(horizontal: 16),
     this.semanticLabel = 'Main',
-    this.talkLabel = 'Talk to Aurora',
+    this.talkLabel = 'Ask Aurora',
   });
 
   static const List<String> defaultTabs = <String>[
@@ -32,6 +33,7 @@ class AuroraDock extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int>? onTabSelected;
   final VoidCallback? onTalk;
+  final AuroraFaceKind face;
   final List<String> tabs;
   final EdgeInsetsGeometry margin;
   final String semanticLabel;
@@ -113,13 +115,12 @@ class AuroraDock extends StatelessWidget {
         width: 56,
         height: 56,
         child: DecoratedBox(
-          decoration: BoxDecoration(color: c.pill, shape: BoxShape.circle),
-          child: Center(
-            child: CustomPaint(
-              size: const Size(24, 24),
-              painter: _MicPainter(c.onpill),
-            ),
+          decoration: BoxDecoration(
+            color: c.pill,
+            shape: BoxShape.circle,
+            boxShadow: <BoxShadow>[BoxShadow(color: c.ground, spreadRadius: 3)],
           ),
+          child: AuroraFace(kind: face, size: 56),
         ),
       ),
     );
@@ -242,54 +243,5 @@ class _DockTab extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _MicPainter extends CustomPainter {
-  const _MicPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double scale = math.min(size.width, size.height) / 22;
-    canvas.save();
-    canvas.translate(
-      (size.width - 22 * scale) / 2,
-      (size.height - 22 * scale) / 2,
-    );
-    canvas.scale(scale);
-
-    final Paint fill = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    final Paint stroke = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        const Rect.fromLTWH(8, 2.5, 6, 10.5),
-        const Radius.circular(3),
-      ),
-      fill,
-    );
-    final Path path = Path()
-      ..addArc(
-        Rect.fromCircle(center: const Offset(11, 10.5), radius: 6.5),
-        0,
-        math.pi,
-      )
-      ..moveTo(11, 17)
-      ..lineTo(11, 19.5);
-    canvas.drawPath(path, stroke);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _MicPainter oldDelegate) {
-    return oldDelegate.color != color;
   }
 }

@@ -84,6 +84,9 @@ Widget buildAppearancePane(SettingsValues v) {
   final AuroraLook look = AuroraLook.fromId(
     v.stringOf(SettingKeys.colourLook, fallback: 'aurora'),
   );
+  final AuroraFaceKind face = AuroraFaceKind.fromId(
+    v.stringOf(SettingKeys.assistantFace, fallback: 'smile'),
+  );
   return settingsPaneBody(
     <Widget>[
       SettingsRowFrame(
@@ -107,6 +110,16 @@ Widget buildAppearancePane(SettingsValues v) {
         selected: theme,
         onSelected: (String t) => v.setString(SettingKeys.theme, t),
       ),
+      SettingsRowFrame(
+        label: 'Assistant',
+        below: <Widget>[
+          _FacePicker(
+            selected: face,
+            onSelected: (AuroraFaceKind picked) =>
+                v.setString(SettingKeys.assistantFace, picked.id),
+          ),
+        ],
+      ),
       SettingsPickRow<String>(
         label: 'Show habits as',
         options: _options(const <(String, String)>[
@@ -121,6 +134,88 @@ Widget buildAppearancePane(SettingsValues v) {
         ? 'Swipe left for the next habit, right for the one before.'
         : 'Tap a habit to add to it. Drag sideways to see the others.',
   );
+}
+
+/// The three assistant faces side by side, as in the design's faces grid.
+class _FacePicker extends StatelessWidget {
+  const _FacePicker({required this.selected, required this.onSelected});
+
+  final AuroraFaceKind selected;
+  final ValueChanged<AuroraFaceKind> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          for (final AuroraFaceKind kind in AuroraFaceKind.values) ...<Widget>[
+            if (kind != AuroraFaceKind.values.first) const SizedBox(width: 10),
+            Expanded(
+              child: _FaceOption(
+                kind: kind,
+                selected: kind == selected,
+                onTap: onSelected,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _FaceOption extends StatelessWidget {
+  const _FaceOption({
+    required this.kind,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AuroraFaceKind kind;
+  final bool selected;
+  final ValueChanged<AuroraFaceKind> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return AuroraPressable(
+      semanticLabel: kind.name,
+      selected: selected,
+      onTap: () => onTap(kind),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.card,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: selected
+                  ? <BoxShadow>[BoxShadow(color: c.ink, spreadRadius: 3)]
+                  : const <BoxShadow>[],
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: AuroraFace(kind: kind, size: 56),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Text(
+            kind.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: theme.text.body15.copyWith(
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? c.ink : c.mute,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Settings > Suggestions.

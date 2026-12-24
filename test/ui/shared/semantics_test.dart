@@ -101,16 +101,16 @@ void main() {
     );
 
     final SemanticsNode mic = tester.getSemantics(
-      find.bySemanticsLabel('Talk to Aurora'),
+      find.bySemanticsLabel('Ask Aurora'),
     );
     expect(
       mic,
-      isSemantics(label: 'Talk to Aurora', isButton: true, hasTapAction: true),
+      isSemantics(label: 'Ask Aurora', isButton: true, hasTapAction: true),
     );
 
     await tester.tap(find.bySemanticsLabel('Money'));
     expect(tapped, 2);
-    await tester.tap(find.bySemanticsLabel('Talk to Aurora'));
+    await tester.tap(find.bySemanticsLabel('Ask Aurora'));
     expect(talks, 1);
     handle.dispose();
   });

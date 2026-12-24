@@ -70,7 +70,7 @@ void main() {
     // The dock keeps its 48 px tap targets and 56 px mic target.
     final SemanticsHandle handle = tester.ensureSemantics();
     expect(tester.getSize(find.bySemanticsLabel('Food')).height, 48);
-    expect(tester.getSize(find.bySemanticsLabel('Talk to Aurora')).height, 56);
+    expect(tester.getSize(find.bySemanticsLabel('Ask Aurora')).height, 56);
     handle.dispose();
 
     final Uint8List pixels = await _capture(tester, key);

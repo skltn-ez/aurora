@@ -2,6 +2,8 @@
 /// tab other than Today goes to Today first; back on Today leaves the app.
 library;
 
+import 'package:aurora/app_providers.dart';
+import 'package:aurora/data/data.dart';
 import 'package:aurora/shell/shell_actions.dart';
 import 'package:aurora/shell/shell_tab.dart';
 import 'package:aurora/shell/tab_pages.dart';
@@ -17,6 +19,11 @@ class ShellScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final int tab = ref.watch(shellTabProvider);
     final ShellActions actions = ShellActions(context, ref);
+    final Map<String, Setting> all =
+        ref.watch(settingsProvider).value ?? const <String, Setting>{};
+    final AuroraFaceKind face = AuroraFaceKind.fromId(
+      SettingsRepository.stringOf(all, SettingKeys.assistantFace),
+    );
     return PopScope(
       canPop: tab == ShellTabIndex.today,
       onPopInvokedWithResult: (bool didPop, Object? result) {
@@ -47,6 +54,7 @@ class ShellScreen extends ConsumerWidget {
                   selectedIndex: tab,
                   onTabSelected: actions.selectTab,
                   onTalk: () => actions.openTalk(listen: true),
+                  face: face,
                 ),
               ),
             ),

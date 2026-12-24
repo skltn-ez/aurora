@@ -434,9 +434,11 @@ class _TalkPageState extends ConsumerState<TalkPage>
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
-    _readAloud = SettingsRepository.boolOf(
-      ref.watch(settingsProvider).value ?? const <String, Setting>{},
-      SettingKeys.readAloud,
+    final Map<String, Setting> all =
+        ref.watch(settingsProvider).value ?? const <String, Setting>{};
+    _readAloud = SettingsRepository.boolOf(all, SettingKeys.readAloud);
+    final AuroraFaceKind face = AuroraFaceKind.fromId(
+      SettingsRepository.stringOf(all, SettingKeys.assistantFace),
     );
 
     return Scaffold(
@@ -455,6 +457,16 @@ class _TalkPageState extends ConsumerState<TalkPage>
                     onPressed: widget.onBack,
                     backgroundColor: c.card,
                     foregroundColor: c.ink,
+                  ),
+                  const SizedBox(width: 12),
+                  AuroraFace(
+                    kind: face,
+                    size: 40,
+                    mood: _listening
+                        ? AuroraFaceMood.hearing
+                        : _thinking
+                        ? AuroraFaceMood.thinking
+                        : AuroraFaceMood.idle,
                   ),
                   const SizedBox(width: 12),
                   // Expanded so a large text size ellipsises instead of

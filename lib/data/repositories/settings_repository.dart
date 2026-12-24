@@ -34,6 +34,7 @@ const Map<String, String> settingLabels = {
   SettingKeys.habitView: 'Habits view',
   SettingKeys.theme: 'Theme',
   SettingKeys.colourLook: 'Colours',
+  SettingKeys.assistantFace: 'Assistant',
   SettingKeys.calendarSyncWay: 'Calendar sync',
   SettingKeys.calendarHome: 'Calendar for tasks',
   SettingKeys.calendarSyncBetween: 'Sync between calendars',
@@ -54,6 +55,14 @@ const Map<String, String> _lookNames = {
   'plum': 'Plum',
   'rose': 'Rose',
   'ink': 'Ink',
+};
+
+/// The names of the assistant faces, for History. An id not listed here is
+/// Smile.
+const Map<String, String> _faceNames = {
+  'dot': 'Dot',
+  'smile': 'Smile',
+  'pip': 'Pip',
 };
 
 /// Settings whose stored value is not for people to read. History says only
@@ -159,6 +168,9 @@ class SettingsRepository {
     final label = settingLabels[key] ?? key;
     if (key == SettingKeys.colourLook) {
       return '$label changed to ${_lookNames[value] ?? 'Aurora'}';
+    }
+    if (key == SettingKeys.assistantFace) {
+      return '$label changed to ${_faceNames[value] ?? 'Smile'}';
     }
     if (type == 'bool') {
       return '$label turned ${value == 'true' ? 'on' : 'off'}';
