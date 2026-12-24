@@ -102,6 +102,9 @@ Map<String, Object?> aiAction({
   bool atMost = false,
   String atMostChange = '',
   bool clearNote = false,
+  int timerSeconds = 0,
+  String timerName = '',
+  String timerChange = '',
 }) => <String, Object?>{
   'action': action,
   'task': task,
@@ -130,6 +133,9 @@ Map<String, Object?> aiAction({
   'at_most': atMost,
   'at_most_change': atMostChange,
   'clear_note': clearNote,
+  'timer_seconds': timerSeconds,
+  'timer_name': timerName,
+  'timer_change': timerChange,
 };
 
 /// A valid food photo: one item with calories.

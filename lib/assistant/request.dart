@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/matching.dart';
+import 'package:aurora/assistant/timer_state.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
@@ -81,6 +82,7 @@ class RequestBuilder {
 
     final foodToday = aboutFood ? await _foodToday(today) : <String>[];
     final recent = await _recentMessages(text, replaces: replaces);
+    final timerLines = await _timerLines();
 
     final groupRows = await (db.select(
       db.taskGroups,
@@ -102,8 +104,24 @@ class RequestBuilder {
         foodToday: foodToday,
         spendingThisMonth: spending,
         groups: groupNames,
+        timerLines: timerLines,
       ),
     );
+  }
+
+  Future<List<String>> _timerLines() async {
+    final DateTime now = ctx.now().toUtc();
+    final List<CountdownTimer> all = await TimerRepository(db, ctx).all();
+    final List<CountdownTimer> running =
+        [
+          for (final t in all)
+            if (t.phaseAt(now) == TimerPhase.running) t,
+        ]..sort((CountdownTimer a, CountdownTimer b) {
+          final DateTime ae = a.endsAtUtc ?? now;
+          final DateTime be = b.endsAtUtc ?? now;
+          return ae.compareTo(be);
+        });
+    return [for (final t in running.take(5)) timerAiLine(t, now, ctx)];
   }
 
   Future<List<String>> _recentMessages(String text, {String? replaces}) async {

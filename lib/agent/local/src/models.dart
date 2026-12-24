@@ -283,6 +283,48 @@ final class ChangeHabit extends LocalAgentResult {
   final bool clearNote;
 }
 
+/// Start a countdown timer. A [length] of zero means no length was said yet
+/// ("set a timer"), and the app asks for one before starting a second timer.
+final class StartTimer extends LocalAgentResult {
+  const StartTimer({required this.length, this.name = '', super.spans});
+
+  final Duration length;
+
+  /// What the timer is for, capitalised, or '' when nothing was said.
+  final String name;
+}
+
+enum TimerChangeKind { cancel, pause, resume, addTime }
+
+/// A change to a timer that is already going. [name] is null when the user
+/// did not name one, so the only active timer is meant.
+final class ChangeTimer extends LocalAgentResult {
+  const ChangeTimer({
+    required this.kind,
+    this.name,
+    this.all = false,
+    this.amount = Duration.zero,
+    super.spans,
+  });
+
+  final TimerChangeKind kind;
+  final String? name;
+
+  /// "Cancel all timers": every one that is going.
+  final bool all;
+
+  /// How much time to add, for [TimerChangeKind.addTime].
+  final Duration amount;
+}
+
+/// A question about the timers that are going. [name] is null for "any
+/// timers running" or "how long is left on my timer".
+final class TimerQuestion extends LocalAgentResult {
+  const TimerQuestion({this.name, super.spans});
+
+  final String? name;
+}
+
 enum HabitQuestionKind {
   /// "how many coffees today", "how much water have I had".
   howMany,
@@ -547,7 +589,11 @@ class LocalAgentContext {
     this.groupNames = const <String>[],
     this.foodEntries = const <FoodEntry>[],
     this.skipGroups = false,
+    this.timerNames = const <String>[],
   });
+
+  /// The names of the timers going now, '' for one without a name.
+  final List<String> timerNames;
 
   final LocalTime defaultReminderTime;
   final int defaultLeadMinutes;

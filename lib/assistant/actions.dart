@@ -26,6 +26,9 @@ sealed class AssistantAction {
   /// Asks first when the request came from an AI service.
   bool get asksWhenFromService => false;
 
+  /// Runs even when "Ask before adding" is on (a timer must not wait).
+  bool get runsRightAway => false;
+
   Map<String, Object?> toJson();
 }
 
@@ -70,6 +73,76 @@ final class AddTaskAction extends AssistantAction {
     'repeat': repeat,
     'groupId': groupId,
     'groupName': groupName,
+  };
+}
+
+/// The longest timer a message may start: a full day.
+const int maxTimerSeconds = 24 * 60 * 60;
+
+/// Start a countdown timer. It counts from [fromUtc] (the moment the message
+/// was sent), so time spent asking an AI service never makes it late.
+final class StartTimerAction extends AssistantAction {
+  const StartTimerAction({required this.seconds, this.name = '', this.fromUtc});
+
+  final int seconds;
+  final String name;
+  final DateTime? fromUtc;
+
+  @override
+  CardKind get cardKind => CardKind.change;
+
+  @override
+  String get type => 'startTimer';
+
+  @override
+  bool get runsRightAway => true;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'seconds': seconds,
+    'name': name,
+    'from': fromUtc?.millisecondsSinceEpoch,
+  };
+}
+
+/// Pause, resume, cancel or add time to a timer that is going.
+final class ChangeTimerAction extends AssistantAction {
+  const ChangeTimerAction({
+    required this.timerId,
+    required this.kind,
+    required this.name,
+    this.seconds = 0,
+  });
+
+  final String timerId;
+
+  /// 'cancel', 'pause', 'resume' or 'addTime'.
+  final String kind;
+  final String name;
+
+  /// How many seconds to add, for 'addTime'.
+  final int seconds;
+
+  @override
+  CardKind get cardKind => CardKind.change;
+
+  @override
+  String get type => 'changeTimer';
+
+  @override
+  String get existingId => timerId;
+
+  @override
+  bool get runsRightAway => true;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'id': timerId,
+    'kind': kind,
+    'name': name,
+    'seconds': seconds,
   };
 }
 

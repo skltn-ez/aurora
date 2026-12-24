@@ -11,8 +11,9 @@ extension _ServiceAnswers on AssistantEngine {
     RemoteOutcome<AiUnderstanding> outcome,
     LocalAgentResult parsed,
     String currency,
-    String text,
-  ) async {
+    String text, {
+    DateTime? sentAt,
+  }) async {
     switch (outcome) {
       case RemoteAnswered(:final value):
         return _stepsFromAnswer(
@@ -20,6 +21,7 @@ extension _ServiceAnswers on AssistantEngine {
           currency: currency,
           parsed: parsed,
           text: text,
+          sentAt: sentAt,
         );
       case RemoteCancelled():
         return null;
@@ -69,6 +71,7 @@ extension _ServiceAnswers on AssistantEngine {
     required String currency,
     required LocalAgentResult parsed,
     required String text,
+    DateTime? sentAt,
   }) async {
     final steps = <Step>[];
     final answer = readableClock(readableDates(value.text.trim(), ctx.today()));
@@ -79,7 +82,10 @@ extension _ServiceAnswers on AssistantEngine {
       final readable = result == null ? null : _readOnly(result);
       if (readable != null) {
         steps.addAll(
-          await _planner(currency).plan(readable, fromService: true),
+          await _planner(
+            currency,
+            sentAt: sentAt,
+          ).plan(readable, fromService: true),
         );
       }
       if (steps.isEmpty) steps.add(const SayStep(onlyLookedAnswer));
@@ -94,7 +100,7 @@ extension _ServiceAnswers on AssistantEngine {
     if (result != null && result is! NotUnderstood) {
       final sg = await _taskGroup(text, result);
       plan.addAll(
-        await _planner(currency).plan(
+        await _planner(currency, sentAt: sentAt).plan(
           result,
           fromService: true,
           group: sg.group,
@@ -143,7 +149,7 @@ extension _ServiceAnswers on AssistantEngine {
   /// [r] with only what reads kept: a listing or a question, and inside a
   /// Several just the children that only read. Null when nothing is left.
   LocalAgentResult? _readOnly(LocalAgentResult r) => switch (r) {
-    ListFacts() || Question() => r,
+    ListFacts() || Question() || TimerQuestion() => r,
     Several(:final results) => _readableSeveral(results),
     _ => null,
   };
@@ -224,7 +230,7 @@ extension _ServiceAnswers on AssistantEngine {
     };
   }
 
-  Planner _planner(String currency) => Planner(
+  Planner _planner(String currency, {DateTime? sentAt}) => Planner(
     db: db,
     ctx: ctx,
     tasks: tasks,
@@ -235,6 +241,7 @@ extension _ServiceAnswers on AssistantEngine {
     currency: currency,
     groups: groups,
     hasPhotoReader: _canReadPhotos,
+    sentAt: sentAt,
   );
 
   Future<LocalAgentContext> _localContext() async {
@@ -250,6 +257,8 @@ extension _ServiceAnswers on AssistantEngine {
       fallback: 10,
     );
     final groupRows = await groups.groups();
+    final now = ctx.now().toUtc();
+    final timers = await TimerRepository(db, ctx).all();
     return LocalAgentContext(
       defaultReminderTime: LocalTime(reminder ~/ 60 % 24, reminder % 60),
       defaultLeadMinutes: lead,
@@ -260,6 +269,10 @@ extension _ServiceAnswers on AssistantEngine {
       ],
       habitNames: [for (final h in habitRows) h.name],
       groupNames: [for (final g in groupRows) g.name],
+      timerNames: [
+        for (final t in timers)
+          if (t.isActiveAt(now)) t.name,
+      ],
     );
   }
 

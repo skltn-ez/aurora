@@ -158,6 +158,7 @@ final class AiAppData {
     this.foodToday = const <String>[],
     this.spendingThisMonth = const <String>[],
     this.groups = const <String>[],
+    this.timerLines = const <String>[],
   });
 
   final List<String> tasks;
@@ -173,6 +174,9 @@ final class AiAppData {
 
   /// The names of the task categories the user already has.
   final List<String> groups;
+
+  /// Running timers with their time left, at most five.
+  final List<String> timerLines;
 }
 
 /// One request from the user. Memory facts are passed in already filtered by

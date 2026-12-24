@@ -25,16 +25,20 @@ final class RunDone extends RunResult {
 
 /// Nothing was written. [reason] is a plain sentence.
 final class RunFailed extends RunResult {
-  const RunFailed(this.reason);
+  const RunFailed(this.reason, {this.verbatim = false});
 
   final String reason;
+
+  /// True when [reason] is already a full sentence for the user.
+  final bool verbatim;
 }
 
 /// Thrown inside a write to refuse it. Rolls the write back.
 class WriteRefused implements Exception {
-  const WriteRefused(this.reason);
+  const WriteRefused(this.reason, {this.verbatim = false});
 
   final String reason;
+  final bool verbatim;
 }
 
 class ActionRunner {
@@ -60,6 +64,8 @@ class ActionRunner {
   final MemoryRepository memory;
   final GroupRepository groups;
 
+  late final TimerRepository timers = TimerRepository(db, ctx);
+
   /// [inSameWrite] runs in the same transaction, after the action, and gets
   /// the id of the row the action touched. If it throws, the action is undone.
   Future<RunResult> run(
@@ -81,7 +87,7 @@ class ActionRunner {
       });
       return RunDone(handle, target);
     } on WriteRefused catch (e) {
-      return RunFailed(e.reason);
+      return RunFailed(e.reason, verbatim: e.verbatim);
     } catch (_) {
       return const RunFailed('it could not be saved');
     }
@@ -98,6 +104,38 @@ class ActionRunner {
           groupId: named.isEmpty ? null : (await _groupNamed(named)).id,
         );
         return t.id;
+      case StartTimerAction():
+        try {
+          final t = await timers.start(
+            length: Duration(seconds: a.seconds),
+            name: a.name,
+            from: a.fromUtc,
+            who: _who,
+          );
+          return t.id;
+        } on TimerLimit catch (e) {
+          throw WriteRefused(e.message, verbatim: true);
+        }
+      case ChangeTimerAction():
+        try {
+          final CountdownTimer? changed = switch (a.kind) {
+            'cancel' => await timers.cancel(a.timerId, who: _who),
+            'pause' => await timers.pause(a.timerId, who: _who),
+            'resume' => await timers.resume(a.timerId, who: _who),
+            'addTime' => await timers.addTime(
+              a.timerId,
+              Duration(seconds: a.seconds),
+              who: _who,
+            ),
+            _ => null,
+          };
+          if (changed == null) {
+            throw const WriteRefused('that timer is no longer going');
+          }
+          return a.timerId;
+        } on TimerLimit catch (e) {
+          throw WriteRefused(e.message, verbatim: true);
+        }
       case AddHabitAction():
         final h = await habits.createHabit(
           name: a.name,

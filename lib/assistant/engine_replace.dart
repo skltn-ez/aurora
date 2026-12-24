@@ -130,6 +130,7 @@ extension _Replacement on AssistantEngine {
     int gen,
   ) async {
     try {
+      final DateTime sentAt = ctx.now();
       final localCtx = await _localContext();
       final originalParsed = LocalAgent.parse(text, ctx.now(), localCtx);
       // The title question this message once answered, never a newer one.
@@ -198,8 +199,11 @@ extension _Replacement on AssistantEngine {
         gen: gen,
         parsed: parsed,
         replaces: replaces,
-        steps: () async =>
-            _planner(localCtx.currency).plan(parsed, group: group),
+        steps: () async => _planner(
+          localCtx.currency,
+          sentAt: sentAt,
+        ).plan(parsed, group: group),
+        sentAt: sentAt,
       );
       return switch (answer) {
         _FirstStopped() => const _PlanStopped(),

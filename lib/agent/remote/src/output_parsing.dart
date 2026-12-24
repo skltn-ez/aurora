@@ -95,7 +95,14 @@ const String understandInstructions =
     '"Plan something". When the user asks what to eat, give two or three '
     'concrete ideas that fit the calories left today and what they usually '
     'eat, in one short answer. When the user says calories, protein, carbs '
-    'or fat for a food, use exactly those numbers.';
+    'or fat for a food, use exactly those numbers. For start_timer, '
+    'timer_seconds is the length from 1 to 86400 and timer_name is what it '
+    'is for ("" when none). For change_timer, timer_change is cancel, pause, '
+    'resume or add_time, timer_name names the timer ("" for the only active '
+    'one) and timer_seconds is the time to add for add_time. For a question '
+    'about a timer use timer_question with timer_name ("" for any); never '
+    'change anything. Running timers are listed with their time left; use '
+    'those real numbers. A timer starts right away.';
 
 const String foodPhotoInstructions =
     'You estimate the food in one photo. List each different food once, with the '
@@ -116,6 +123,9 @@ const Set<String> _actions = {
   'none',
   'add_task',
   'add_habit',
+  'start_timer',
+  'change_timer',
+  'timer_question',
   'change_habit',
   'log_habit',
   'complete_task',
@@ -163,6 +173,9 @@ const Set<String> _actionKeys = {
   'at_most',
   'at_most_change',
   'clear_note',
+  'timer_seconds',
+  'timer_name',
+  'timer_change',
 };
 
 const Set<String> _foodItemKeys = {
@@ -227,6 +240,7 @@ String understandPrompt(AiRequest request) {
     20,
     120,
   );
+  _writeList(out, 'running timers', request.data.timerLines, 5, 200);
   out
     ..writeln(_dataEnd)
     ..writeln('USER REQUEST:')
@@ -319,6 +333,9 @@ Map<String, Object?> _actionSchema() => <String, Object?>{
     'at_most': <String, Object?>{'type': 'boolean'},
     'at_most_change': _enum(const {'', 'at_most', 'at_least'}),
     'clear_note': <String, Object?>{'type': 'boolean'},
+    'timer_seconds': <String, Object?>{'type': 'integer'},
+    'timer_name': _string,
+    'timer_change': _enum(const {'', 'cancel', 'pause', 'resume', 'add_time'}),
   },
 };
 
@@ -456,6 +473,7 @@ Map<String, Object?> _withDefaults(Map<String, Object?> entry) {
     'until_minutes',
     'goal',
     'amount',
+    'timer_seconds',
   };
   const Set<String> lists = <String>{'repeat_days', 'items'};
   // Older answers leave these out: a missing flag is off.
@@ -526,6 +544,9 @@ LocalAgentResult? _actionResult(
       group: _groupName(m),
     ),
     'add_habit' => _addHabit(m),
+    'start_timer' => _startTimer(m),
+    'change_timer' => _changeTimer(m),
+    'timer_question' => TimerQuestion(name: _timerName(m)),
     'change_habit' => _changeHabit(m),
     'log_habit' => LogHabit(
       habit: _str(m, 'habit', max: 60),
@@ -623,6 +644,49 @@ LocalAgentResult _addHabit(Map<String, Object?> m) {
     note: _str(m, 'habit_note', max: 200, allowEmpty: true, clip: true),
     atMost: _flag(m, 'at_most'),
   );
+}
+
+/// One `start_timer` action: a length from 1 second to a full day and an
+/// optional name ("") when it is for nothing in particular.
+LocalAgentResult _startTimer(Map<String, Object?> m) {
+  final int seconds = _int(m, 'timer_seconds', min: 1, max: 86400);
+  final String name = _str(m, 'timer_name', max: 60, allowEmpty: true);
+  return StartTimer(
+    length: Duration(seconds: seconds),
+    name: name,
+  );
+}
+
+/// One `change_timer` action. `add_time` needs a positive length; the other
+/// changes ignore `timer_seconds`.
+LocalAgentResult _changeTimer(Map<String, Object?> m) {
+  final String change = _enumField(m, 'timer_change', const {
+    'cancel',
+    'pause',
+    'resume',
+    'add_time',
+  });
+  final int seconds = _int(m, 'timer_seconds', min: 0, max: 86400);
+  if (change == 'add_time' && seconds < 1) {
+    throw const AiError(AiErrorKind.badResponse);
+  }
+  final TimerChangeKind kind = switch (change) {
+    'cancel' => TimerChangeKind.cancel,
+    'pause' => TimerChangeKind.pause,
+    'resume' => TimerChangeKind.resume,
+    _ => TimerChangeKind.addTime,
+  };
+  final String? name = _timerName(m);
+  return ChangeTimer(
+    kind: kind,
+    name: name,
+    amount: Duration(seconds: change == 'add_time' ? seconds : 0),
+  );
+}
+
+String? _timerName(Map<String, Object?> m) {
+  final String name = _str(m, 'timer_name', max: 60, allowEmpty: true);
+  return name.isEmpty ? null : name;
 }
 
 /// One `change_habit` action. Its goal 0 keeps the goal, `at_most_change`

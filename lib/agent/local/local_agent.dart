@@ -5,3 +5,4 @@ library;
 export 'src/food_table.dart';
 export 'src/local_agent.dart';
 export 'src/models.dart';
+export 'src/timer_parser.dart' show parseTimerLength;

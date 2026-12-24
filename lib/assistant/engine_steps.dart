@@ -23,6 +23,20 @@ extension _StepRunner on AssistantEngine {
           _pendingAt = ctx.now();
           _pendingOwnerRowId = ownerRowId;
           await _store.addText('What should I remind you about?', null);
+        case AskTimerLengthStep():
+          _clearPending();
+          _pendingTimerName = step.name;
+          _pendingTimerAt = ctx.now();
+          await _store.addText(step.question, null);
+        case AskTimerPickStep():
+          _clearPending();
+          _pendingTimerPick = (
+            kind: step.kind,
+            seconds: step.seconds,
+            timers: step.timers,
+          );
+          _pendingTimerAt = ctx.now();
+          await _store.addText(step.question, null);
         case UndoLastStep():
           await _undoNewest();
         case ActStep(:final action, :final fromService):
@@ -44,9 +58,10 @@ extension _StepRunner on AssistantEngine {
     bool replacing = false,
   }) async {
     final asks =
-        action.alwaysAsks ||
-        askOn ||
-        (fromService && action.asksWhenFromService);
+        !action.runsRightAway &&
+        (action.alwaysAsks ||
+            askOn ||
+            (fromService && action.asksWhenFromService));
     if (asks) {
       await _store.addCard(await _askingCard(action));
       return;
@@ -68,10 +83,13 @@ extension _StepRunner on AssistantEngine {
         }
         await _noticeSpending(action);
         await _noticeLimit(action);
-      case RunFailed(:final reason):
+      case RunFailed(:final reason, :final verbatim):
         // The old answer must not go when the new one could not be saved.
         if (replacing) throw const _ReplaceAborted();
-        await _store.addText(_failure(action, reason), null);
+        await _store.addText(
+          verbatim ? reason : _failure(action, reason),
+          null,
+        );
     }
   }
 

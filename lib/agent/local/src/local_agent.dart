@@ -19,6 +19,7 @@ import 'question_parser.dart';
 import 'plan_parser.dart';
 import 'smalltalk_parser.dart';
 import 'task_parser.dart';
+import 'timer_parser.dart';
 import 'reference_words.dart';
 
 class LocalAgent {
@@ -55,6 +56,16 @@ class LocalAgent {
     final SmallTalk? talk = parseSmallTalk(trimmed);
     if (talk != null) {
       return talk;
+    }
+
+    // Timers are read before tasks, habits and meals, so "20 min timer for
+    // microwave" never becomes a task.
+    final LocalAgentResult? timer = parseTimer(
+      trimmed,
+      timerNames: context.timerNames,
+    );
+    if (timer != null) {
+      return timer;
     }
 
     // A question never writes anything. Only the known questions answer.

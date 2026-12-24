@@ -80,6 +80,7 @@ extension _ServiceFirst on AssistantEngine {
     required LocalAgentResult parsed,
     required Future<List<Step>> Function() steps,
     String? replaces,
+    required DateTime sentAt,
   }) async {
     if (gen != _generation) return const _FirstStopped();
     // 3. Messages the parser reads whole are answered by it at once.
@@ -115,7 +116,14 @@ extension _ServiceFirst on AssistantEngine {
       case RemoteCancelled():
         return const _FirstStopped();
       case RemoteAnswered(:final value):
-        return _firstFromService(value, parsed, text, steps, gen);
+        return _firstFromService(
+          value,
+          parsed,
+          text,
+          steps,
+          gen,
+          sentAt: sentAt,
+        );
       case RemoteRefused():
       case RemoteUnavailable():
         return _notFromService(parsed, steps, gen, failure: outcome);
@@ -166,13 +174,15 @@ extension _ServiceFirst on AssistantEngine {
     LocalAgentResult parsed,
     String text,
     Future<List<Step>> Function() steps,
-    int gen,
-  ) async {
+    int gen, {
+    required DateTime sentAt,
+  }) async {
     final serviceSteps = await _stepsFromAnswer(
       value,
       currency: await _currency(),
       parsed: parsed,
       text: text,
+      sentAt: sentAt,
     );
     if (gen != _generation) return const _FirstStopped();
 
@@ -197,6 +207,9 @@ extension _ServiceFirst on AssistantEngine {
     UndoLast() ||
     DeleteLast() ||
     HabitQuestion() ||
+    StartTimer() ||
+    ChangeTimer() ||
+    TimerQuestion() ||
     Question(advice: false) ||
     ListFacts() => true,
     Several(:final results) =>
@@ -235,7 +248,11 @@ extension _ServiceFirst on AssistantEngine {
   /// True for the steps that change saved data, or wait to: a reminder that
   /// only misses its title is kept too.
   bool _savesSomething(Step step) => switch (step) {
-    ActStep() || UndoLastStep() || AskTitleStep() => true,
+    ActStep() ||
+    UndoLastStep() ||
+    AskTitleStep() ||
+    AskTimerLengthStep() ||
+    AskTimerPickStep() => true,
     _ => false,
   };
 

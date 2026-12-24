@@ -158,6 +158,7 @@ final class CardEntry extends ChatEntry {
     this.targetId,
     this.canUndo = false,
     this.canEdit = false,
+    this.isTimer = false,
   });
 
   final CardKind kind;
@@ -174,6 +175,10 @@ final class CardEntry extends ChatEntry {
   final String? targetId;
   final bool canUndo;
   final bool canEdit;
+
+  /// True for a countdown timer card, which shows the live timer instead of
+  /// the ordinary title and detail.
+  final bool isTimer;
 }
 
 enum PhotoSubject { food, receipt }

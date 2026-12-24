@@ -20,6 +20,22 @@ AssistantAction? actionFromJson(Object? raw) {
         groupId: _strOrNull(m, 'groupId', 80),
         groupName: _strOrNull(m, 'groupName', 20),
       ),
+      'startTimer' => StartTimerAction(
+        seconds: _int(m, 'seconds', 1, maxTimerSeconds),
+        name: _str(m, 'name', 60, allowEmpty: true),
+        fromUtc: _millisOrNull(m, 'from'),
+      ),
+      'changeTimer' => ChangeTimerAction(
+        timerId: _str(m, 'id', 80),
+        kind: _choice(m, 'kind', const [
+          'cancel',
+          'pause',
+          'resume',
+          'addTime',
+        ]),
+        name: _str(m, 'name', 60, allowEmpty: true),
+        seconds: _int(m, 'seconds', 0, maxTimerSeconds),
+      ),
       'addHabit' => AddHabitAction(
         name: _str(m, 'name', 120),
         kind: _choice(m, 'kind', const ['check', 'count', 'steps']),
@@ -153,6 +169,13 @@ int? _zeroToNull(int? value) => value == 0 ? null : value;
 
 int _int(Map<String, Object?> m, String k, int min, int max) =>
     _intOrNull(m, k, min, max) ?? (throw const FormatException('missing'));
+
+DateTime? _millisOrNull(Map<String, Object?> m, String k) {
+  final int? ms = _intOrNull(m, k, 0, 4102444800000);
+  return ms == null
+      ? null
+      : DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+}
 
 bool _bool(Map<String, Object?> m, String k) {
   final v = m[k];

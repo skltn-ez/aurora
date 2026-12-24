@@ -155,6 +155,14 @@ class AssistantEngine implements Assistant {
   DateTime? _pendingAt;
   String? _pendingOwnerRowId;
 
+  /// "Set a timer" waiting for its length.
+  String? _pendingTimerName;
+  DateTime? _pendingTimerAt;
+
+  /// "Which timer" waiting for the name of one.
+  ({TimerChangeKind kind, int seconds, List<TimerPick> timers})?
+  _pendingTimerPick;
+
   /// The title question each user row answered, for when that row is corrected.
   final Map<String, AskTitleStep> _titleAnswers = <String, AskTitleStep>{};
 
@@ -255,6 +263,62 @@ class AssistantEngine implements Assistant {
 
   Future<void> _runTurn(String said, int gen, {bool heard = false}) async {
     try {
+      final DateTime sentAt = ctx.now();
+      final ({String name, DateTime at})? pendingTimer = _takePendingTimer();
+      final ({TimerChangeKind kind, int seconds, List<TimerPick> timers})?
+      pendingPick = _takePendingTimerPick();
+
+      if (pendingTimer != null) {
+        if (_isCancel(said)) {
+          await _writes.run(() => _store.addUser(said, const [], heard: heard));
+          await _writes.run(() => _store.addText(cancelledAnswer, null));
+          return;
+        }
+        final Duration? length = parseTimerLength(said);
+        if (length != null && length.inSeconds >= 1) {
+          final rowId = await _writes.run(
+            () => _store.addUser(said, const [], heard: heard),
+          );
+          await _applySteps(
+            [
+              ActStep(
+                StartTimerAction(
+                  seconds: length.inSeconds,
+                  name: pendingTimer.name,
+                  fromUtc: sentAt,
+                ),
+              ),
+            ],
+            gen,
+            ownerRowId: rowId,
+          );
+          return;
+        }
+      }
+      if (pendingPick != null) {
+        final TimerPick? picked = _matchTimerPick(said, pendingPick.timers);
+        if (picked != null) {
+          final rowId = await _writes.run(
+            () => _store.addUser(said, const [], heard: heard),
+          );
+          await _applySteps(
+            [
+              ActStep(
+                ChangeTimerAction(
+                  timerId: picked.id,
+                  kind: _timerKindWord(pendingPick.kind),
+                  name: picked.name,
+                  seconds: pendingPick.seconds,
+                ),
+              ),
+            ],
+            gen,
+            ownerRowId: rowId,
+          );
+          return;
+        }
+      }
+
       final localCtx = await _localContext();
       // [said] is what the chat keeps; [text] is what is read. They differ
       // only when the day had two meanings.
@@ -343,10 +407,13 @@ class AssistantEngine implements Assistant {
         text: text,
         gen: gen,
         parsed: parsed,
-        steps: () async =>
-            _planner(localCtx.currency).plan(parsed, group: group),
+        steps: () async => _planner(
+          localCtx.currency,
+          sentAt: sentAt,
+        ).plan(parsed, group: group),
         // The first message and the question are inside [text] now.
         replaces: answered == null ? null : waiting!.rowId,
+        sentAt: sentAt,
       );
       final steps = answer.steps;
       if (steps == null) return;

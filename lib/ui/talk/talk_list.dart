@@ -89,16 +89,25 @@ class TalkChatList extends StatelessWidget {
         entry: text,
         onAction: actionFor(text.action),
       ),
-      CardEntry card => TalkCardView(
-        entry: card,
-        faded: faded.contains(card.id),
-        onEdit: onEdit == null ? null : () => onEdit!(card),
-        onUndo: card.canUndo ? () => onUndo(card) : null,
-        onConfirm: card.state == CardState.asking
-            ? () => onConfirm(card)
-            : null,
-        onReject: card.state == CardState.asking ? () => onReject(card) : null,
-      ),
+      CardEntry card =>
+        card.isTimer
+            ? TalkTimerCard(
+                entry: card,
+                faded: faded.contains(card.id),
+                onUndo: card.canUndo ? () => onUndo(card) : null,
+              )
+            : TalkCardView(
+                entry: card,
+                faded: faded.contains(card.id),
+                onEdit: onEdit == null ? null : () => onEdit!(card),
+                onUndo: card.canUndo ? () => onUndo(card) : null,
+                onConfirm: card.state == CardState.asking
+                    ? () => onConfirm(card)
+                    : null,
+                onReject: card.state == CardState.asking
+                    ? () => onReject(card)
+                    : null,
+              ),
     };
   }
 }

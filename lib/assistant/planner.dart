@@ -11,11 +11,13 @@ import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/group_words.dart';
 import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/matching.dart';
+import 'package:aurora/assistant/timer_state.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
 
 part 'planner_habits.dart';
 part 'planner_tasks.dart';
+part 'planner_timers.dart';
 
 sealed class Step {
   const Step();
@@ -55,6 +57,40 @@ final class AskTitleStep extends Step {
   final int? timeMinutes;
   final String? groupId;
   final String? groupName;
+}
+
+/// "Set a timer": asks for a length and keeps the name for the answer.
+final class AskTimerLengthStep extends Step {
+  const AskTimerLengthStep({
+    required this.name,
+    this.question = 'How long should the timer be?',
+  });
+
+  final String name;
+  final String question;
+}
+
+/// One timer a question can name.
+final class TimerPick {
+  const TimerPick(this.id, this.name);
+
+  final String id;
+  final String name;
+}
+
+/// "Which timer": asks which one and keeps the change for the answer.
+final class AskTimerPickStep extends Step {
+  const AskTimerPickStep({
+    required this.kind,
+    required this.seconds,
+    required this.question,
+    required this.timers,
+  });
+
+  final TimerChangeKind kind;
+  final int seconds;
+  final String question;
+  final List<TimerPick> timers;
 }
 
 const String suggestionText =
@@ -97,6 +133,7 @@ class Planner {
     required this.currency,
     required this.groups,
     this.hasPhotoReader,
+    this.sentAt,
   });
 
   final AuroraDatabase db;
@@ -111,6 +148,11 @@ class Planner {
 
   /// Whether a photo can be read right now. Null means no photo reader.
   final Future<bool> Function()? hasPhotoReader;
+
+  /// When the message was sent, so a timer counts from then.
+  final DateTime? sentAt;
+
+  late final TimerRepository timers = TimerRepository(db, ctx);
 
   String get _today => ctx.today();
 
@@ -152,6 +194,12 @@ class Planner {
         );
       case AddHabit():
         out.add(_addHabitStep(r, fromService));
+      case StartTimer():
+        out.add(_startTimer(r, fromService));
+      case ChangeTimer():
+        out.addAll(await _changeTimers(r, fromService));
+      case TimerQuestion():
+        out.add(await _timerQuestion(r));
       case ChangeHabit():
         out.add(await _changeHabit(r, fromService));
       case HabitQuestion():

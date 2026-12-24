@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:aurora/assistant/actions.dart';
 import 'package:aurora/assistant/action_json.dart';
 import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/assistant/timer_state.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 
 /// One card row: its state and the words shown on it.
@@ -115,6 +116,13 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
   CardState.added => switch (a) {
     AddTaskAction(:final timeMinutes) =>
       timeMinutes == null ? 'Task added' : 'Reminder set',
+    StartTimerAction() => 'Timer started',
+    ChangeTimerAction(:final kind) => switch (kind) {
+      'cancel' => 'Timer cancelled',
+      'pause' => 'Timer paused',
+      'resume' => 'Timer resumed',
+      _ => 'Timer changed',
+    },
     AddHabitAction() => 'Habit added',
     ChangeHabitAction() => 'Habit changed',
     LogHabitAction() => 'Logged',
@@ -176,6 +184,19 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
         if (timeMinutes != null && leadMinutes > 10) _leadText(leadMinutes),
       ].join(', '),
     ),
+  StartTimerAction(:final name, :final seconds) => (
+    name.isEmpty ? 'Timer' : name,
+    timerLeftWords(Duration(seconds: seconds)),
+  ),
+  ChangeTimerAction(:final name, :final kind, :final seconds) => (
+    name.isEmpty ? 'Timer' : name,
+    switch (kind) {
+      'cancel' => 'Cancelled',
+      'pause' => 'Paused',
+      'resume' => 'Resumed',
+      _ => '+${timerLeftWords(Duration(seconds: seconds))}',
+    },
+  ),
   AddHabitAction(
     :final name,
     :final kind,
@@ -533,6 +554,8 @@ ChatEntry? _entryFor(
       final p = CardPayload.fromJson(payload);
       if (p == null) return null;
       final added = p.state == CardState.added;
+      final timer =
+          p.action is StartTimerAction || p.action is ChangeTimerAction;
       return CardEntry(
         id: row.id,
         kind: p.kind,
@@ -542,7 +565,8 @@ ChatEntry? _entryFor(
         detail: p.detail,
         targetId: p.target,
         canUndo: added && canUndo(row.id),
-        canEdit: added && p.target != null,
+        canEdit: added && p.target != null && !timer,
+        isTimer: timer,
       );
   }
   return null;

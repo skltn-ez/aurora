@@ -40,7 +40,61 @@ extension _FollowUps on AssistantEngine {
     _pendingTitle = null;
     _pendingAt = null;
     _pendingOwnerRowId = null;
+    _pendingTimerName = null;
+    _pendingTimerAt = null;
+    _pendingTimerPick = null;
   }
+
+  ({String name, DateTime at})? _takePendingTimer() {
+    final String? name = _pendingTimerName;
+    final DateTime? at = _pendingTimerAt;
+    final bool pick = _pendingTimerPick != null;
+    _pendingTimerName = null;
+    if (!pick) _pendingTimerAt = null;
+    if (name == null || at == null) return null;
+    return ctx.now().difference(at) <= pendingLife
+        ? (name: name, at: at)
+        : null;
+  }
+
+  ({TimerChangeKind kind, int seconds, List<TimerPick> timers})?
+  _takePendingTimerPick() {
+    final ({TimerChangeKind kind, int seconds, List<TimerPick> timers})? pick =
+        _pendingTimerPick;
+    final DateTime? at = _pendingTimerAt;
+    final bool length = _pendingTimerName != null;
+    _pendingTimerPick = null;
+    if (!length) _pendingTimerAt = null;
+    if (pick == null || at == null) return null;
+    return ctx.now().difference(at) <= pendingLife ? pick : null;
+  }
+
+  TimerPick? _matchTimerPick(String said, List<TimerPick> timers) {
+    String clean(String value) => value
+        .toLowerCase()
+        .replaceAll(RegExp(r'\b(?:the|my|a|an|please|timer|one)\b'), ' ')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
+    final String reply = clean(said);
+    if (reply.isEmpty) return null;
+    TimerPick? found;
+    for (final TimerPick pick in timers) {
+      final String name = clean(pick.name);
+      if (name.isEmpty) continue;
+      if (reply == name || reply.contains(name)) {
+        if (found != null) return null;
+        found = pick;
+      }
+    }
+    return found;
+  }
+
+  String _timerKindWord(TimerChangeKind kind) => switch (kind) {
+    TimerChangeKind.cancel => 'cancel',
+    TimerChangeKind.pause => 'pause',
+    TimerChangeKind.resume => 'resume',
+    TimerChangeKind.addTime => 'addTime',
+  };
 
   /// True for a refused secret, also when it is one part of several.
   bool _containsSecret(LocalAgentResult r) => switch (r) {

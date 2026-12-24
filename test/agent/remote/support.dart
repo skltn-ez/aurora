@@ -250,6 +250,9 @@ Map<String, Object?> actionBody({
   List<Object?> items = const <Object?>[],
   String fact = '',
   String factTopic = 'routine',
+  int timerSeconds = 0,
+  String timerName = '',
+  String timerChange = '',
 }) => <String, Object?>{
   'action': action,
   'task': task,
@@ -273,6 +276,9 @@ Map<String, Object?> actionBody({
   'items': items,
   'fact': fact,
   'fact_topic': factTopic,
+  'timer_seconds': timerSeconds,
+  'timer_name': timerName,
+  'timer_change': timerChange,
 };
 
 /// A valid text-request answer envelope holding [actions].
