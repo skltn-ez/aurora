@@ -557,13 +557,21 @@ void main() {
     final b = await joinAccount(server, a, name: 'Phone B', timing: timing);
     addTearDown(b.close);
     await a.sync!.start();
+    // The first upload plans one more sync. Let it pass, it is not the one
+    // this test times.
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    await a.syncNow();
 
     final before = server.itemsOf(a.userId, a.epoch).length;
     await addTask(a.db, 't9', 'waits');
     await Future<void>.delayed(const Duration(milliseconds: 15));
     expect(server.itemsOf(a.userId, a.epoch).length, before);
 
-    await _waitFor(() => server.itemsOf(a.userId, a.epoch).length > before);
+    await _waitFor(
+      () =>
+          server.itemsOf(a.userId, a.epoch).length > before &&
+          a.sync!.state.waiting == 0,
+    );
     expect(a.sync!.state.waiting, 0);
 
     // Offline: the try fails and is repeated after the first delay.

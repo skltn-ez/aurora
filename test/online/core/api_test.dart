@@ -104,7 +104,7 @@ void main() {
 
     await api.hello('Phone', 'phone');
     await api.setPassword('a new password');
-    await api.resend(_email);
+    await api.resend(_email, redirectTo: _redirect);
     await api.recover(_email, redirectTo: _redirect);
     await api.signOutLocal();
     expect(store.value, isNull);
@@ -427,6 +427,80 @@ void main() {
         ),
       ),
     );
+  });
+
+  test(
+    'resend carries the redirect and a same password is not an outage',
+    () async {
+      await api.signUp(_email, _password, redirectTo: _redirect);
+      server.confirm(_email);
+      await api.signIn(_email, _password);
+
+      await api.resend(_email, redirectTo: 'https://aurora.app/again');
+      expect(server.lastResendRedirect, 'https://aurora.app/again');
+
+      server.passwordErrorCode = 'same_password';
+      await expectLater(
+        api.setPassword('same as login'),
+        throwsA(
+          isA<OnlineException>().having(
+            (e) => e.problem,
+            'problem',
+            OnlineProblem.samePassword,
+          ),
+        ),
+      );
+      server.passwordErrorCode = null;
+    },
+  );
+
+  test('a refresh 400 only signs out for a revoked token code', () async {
+    server.expiresInSeconds = 5;
+    await api.signUp(_email, _password, redirectTo: _redirect);
+    server.confirm(_email);
+    await api.signIn(_email, _password);
+    await api.hello('Phone', 'phone');
+    await api.state();
+    server.advance(const Duration(seconds: 10));
+
+    server.refreshErrorCode = 'unexpected_server_code';
+    await expectLater(
+      api.state(),
+      throwsA(
+        isA<OnlineException>().having(
+          (e) => e.problem,
+          'problem',
+          OnlineProblem.service,
+        ),
+      ),
+    );
+    expect(store.value, isNotNull);
+
+    final kept = store.value!;
+    for (final code in <String>[
+      'refresh_token_not_found',
+      'refresh_token_already_used',
+      'session_expired',
+      'session_not_found',
+      'user_not_found',
+      'user_banned',
+      'invalid_grant',
+    ]) {
+      store.value = kept;
+      server.refreshErrorCode = code;
+      await expectLater(
+        api.state(),
+        throwsA(
+          isA<OnlineException>().having(
+            (e) => e.problem,
+            'problem',
+            OnlineProblem.signedOut,
+          ),
+        ),
+      );
+      expect(store.value, isNull);
+    }
+    server.refreshErrorCode = null;
   });
 }
 

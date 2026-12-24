@@ -8,18 +8,15 @@ library;
 import 'dart:async';
 
 import 'package:aurora/data/data.dart';
-import 'package:drift/drift.dart';
 import 'package:http/http.dart' as http;
 
 import '../../web_app/session.dart';
 import '../core/api.dart';
 import '../core/crypto.dart';
-import '../core/rows.dart';
 import '../core/sync.dart';
 import '../online_ports.dart';
 import 'browser_session.dart';
 import 'browser_vault.dart';
-import 'cache_restore.dart';
 import 'online_browser_extra.dart';
 import 'online_link.dart';
 import 'tab_lock.dart';
@@ -84,9 +81,6 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
   bool _onScreen = true;
   bool _heldByAnotherTab = false;
   bool _disposed = false;
-  bool _mirroring = false;
-  bool _mirrorAgain = false;
-  String? _mirrorKey;
   int? _epoch;
 
   @override
@@ -128,17 +122,22 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
         break;
     }
 
+    if (await _ownTab()) await _openFromVault();
+  }
+
+  /// Only one tab works at a time. An email link skips [start]'s way in, so
+  /// signing in asks as well.
+  Future<bool> _ownTab() async {
     final TabLock? lock = _tabLock;
-    if (lock != null) {
-      final TabLease? lease = await lock.tryAcquire();
-      if (lease == null) {
-        _setHeldByAnotherTab(true);
-        _emit(const OnlineBrowserState(OnlineGate.signIn));
-        return;
-      }
-      _takeLease(lease);
+    if (lock == null || _lease != null) return true;
+    final TabLease? lease = await lock.tryAcquire();
+    if (lease == null) {
+      _setHeldByAnotherTab(true);
+      _emit(const OnlineBrowserState(OnlineGate.signIn));
+      return false;
     }
-    await _openFromVault();
+    _takeLease(lease);
+    return true;
   }
 
   void _takeLease(TabLease lease) {
@@ -226,9 +225,7 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
     );
     try {
       if (snapshot.epoch == epoch) {
-        await restoreFromCache(
-          sync: copy.sync,
-          db: copy.db,
+        await copy.sync.restore(
           rows: snapshot.rows,
           cursor: snapshot.cursor,
           waiting: snapshot.waiting,
@@ -252,7 +249,6 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
       ),
     );
     unawaited(copy.sync.resume());
-    unawaited(_mirrorCache());
     return true;
   }
 
@@ -295,7 +291,6 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
       return;
     }
     _emit(OnlineBrowserState(OnlineGate.open, sync: sync));
-    unawaited(_mirrorCache());
   }
 
   Future<OnlineRemoteState> _remoteState() async {
@@ -362,6 +357,7 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
 
   @override
   Future<void> signIn(String email, String password) async {
+    if (!await _ownTab()) return;
     await _api.signIn(email, password);
     try {
       await _api.hello(deviceName, 'browser');
@@ -537,9 +533,7 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
     }
     try {
       if (haveCache) {
-        await restoreFromCache(
-          sync: copy.sync,
-          db: copy.db,
+        await copy.sync.restore(
           rows: snapshot.rows,
           cursor: snapshot.cursor,
           waiting: snapshot.waiting,
@@ -552,7 +546,20 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
         _emit(const OnlineBrowserState(OnlineGate.loading, progress: 0.4));
         await _attachCopy(copy);
         _emit(const OnlineBrowserState(OnlineGate.loading, progress: 0.6));
-        await copy.sync.join(replace: false);
+        // This page has nothing of its own yet, only built-in rows that the
+        // online copy may have removed.
+        await copy.sync.join(replace: true);
+        final OnlineStage stage = copy.sync.state.stage;
+        if (stage != OnlineStage.synced) {
+          // Never open an empty page as if it were the person's data.
+          throw OnlineException(
+            stage == OnlineStage.waiting
+                ? OnlineProblem.offline
+                : stage == OnlineStage.signedOut
+                ? OnlineProblem.signedOut
+                : OnlineProblem.service,
+          );
+        }
       }
     } catch (e) {
       await _detachCopy();
@@ -561,7 +568,6 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
     }
     _isOpen = true;
     _epoch = epoch;
-    await _mirrorCache();
     _emit(OnlineBrowserState(OnlineGate.open, sync: copy.sync.state));
   }
 
@@ -572,6 +578,8 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
 
   @override
   Future<void> signOut() async {
+    // First, so the end of the session is not taken for the phone's doing.
+    _isOpen = false;
     try {
       await _api.signOutLocal();
     } catch (_) {
@@ -611,94 +619,6 @@ final class PageOnlineBrowser implements OnlineBrowser, OnlineTabsBrowser {
     final _OpenCopy? copy = _copy;
     if (copy == null || !_isOpen) return null;
     return OnlineBrowserSession(copy.db, clock, onClose: copy.close);
-  }
-
-  // -------------------------------------------------------------------
-  // Keeping the vault in step while the core's cache hook is being wired
-
-  Future<void> _mirrorCache() async {
-    if (_mirroring) {
-      _mirrorAgain = true;
-      return;
-    }
-    _mirroring = true;
-    try {
-      do {
-        _mirrorAgain = false;
-        await _mirrorOnce();
-      } while (_mirrorAgain && !_disposed);
-    } catch (_) {
-      // The cache is best-effort until the next sync.
-    } finally {
-      _mirroring = false;
-    }
-  }
-
-  Future<void> _mirrorOnce() async {
-    final _OpenCopy? copy = _copy;
-    final int? epoch = _epoch;
-    if (copy == null || epoch == null || _disposed) return;
-
-    final List<QueryRow> cursorRows = await copy.db
-        .customSelect("SELECT value FROM settings WHERE key = 'online.cursor'")
-        .get();
-    var cursor = 0;
-    if (cursorRows.isNotEmpty) {
-      final String raw = cursorRows.first.read<String>('value');
-      final List<String> parts = raw.split(':');
-      if (parts.length == 2 && int.tryParse(parts[0]) == epoch) {
-        cursor = int.tryParse(parts[1]) ?? 0;
-      }
-    }
-    final List<SyncMark> marks = await copy.db.select(copy.db.syncMarks).get();
-    final String key =
-        '$cursor:${copy.sync.state.waiting}:${marks.map((SyncMark m) => '${m.tbl}/${m.pk}/${m.stamp}/${m.dirty}').join('|')}';
-    if (key == _mirrorKey) return;
-    _mirrorKey = key;
-
-    final SyncSchema schema = await SyncSchema.load(copy.db);
-    final List<OnlinePullRow> pulled = <OnlinePullRow>[];
-    final List<OnlinePushedRow> waiting = <OnlinePushedRow>[];
-    for (final SyncMark mark in marks) {
-      if (mark.tbl == 'settings' && isDeviceOnlyMark(mark.tbl, mark.pk)) {
-        continue;
-      }
-      final SyncTable? table = schema[mark.tbl];
-      if (table == null) continue;
-      final List<Object?> pk = decodePk(mark.pk);
-      if (pk.length != table.primaryKey.length) continue;
-      final Map<String, Object?>? row = await readRow(
-        copy.db,
-        schema,
-        mark.tbl,
-        pk,
-      );
-      final SealedRow sealed = await sealRow(
-        keys: copy.sync.keys,
-        userId: copy.sync.userId,
-        epoch: copy.sync.epoch,
-        table: mark.tbl,
-        primaryKey: pk,
-        data: row,
-        stamp: mark.stamp,
-      );
-      if (mark.dirty) {
-        waiting.add(
-          OnlinePushedRow(k: sealed.k, stamp: mark.stamp, body: sealed.body),
-        );
-      } else {
-        pulled.add(
-          OnlinePullRow(
-            k: sealed.k,
-            stamp: mark.stamp,
-            seq: 0,
-            body: sealed.body,
-          ),
-        );
-      }
-    }
-    await vault.savePulled(epoch, pulled, cursor);
-    await vault.saveWaiting(epoch, waiting);
   }
 
   // -------------------------------------------------------------------

@@ -3,6 +3,7 @@
 import 'package:aurora/data/data.dart';
 import 'package:aurora/online/core/api.dart';
 import 'package:aurora/online/core/crypto.dart';
+import 'package:aurora/online/core/keeping.dart';
 import 'package:aurora/online/core/rows.dart';
 import 'package:aurora/online/core/sync.dart';
 import 'package:aurora/online/online_ports.dart';
@@ -96,6 +97,9 @@ class TestDevice {
   int epoch = 0;
   OnlineKeys? keys;
   String userId = '';
+  OnlineKeeper? keeper;
+  OnlineCache? cache;
+  PreparedCopy? prepared;
   final AppClock clock = AppClock(clock: () => DateTime.now().toUtc());
 
   Future<void> signIn() async {
@@ -115,6 +119,9 @@ class TestDevice {
     browser: browser,
     kdf: const FastKdf(),
     timing: timing,
+    keeper: keeper,
+    cache: cache,
+    prepared: prepared,
   );
 
   /// Make the first copy on this device from whatever it holds.

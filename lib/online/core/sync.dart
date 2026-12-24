@@ -85,6 +85,7 @@ final class OnlineSync {
   }) : _userId = userId,
        _epoch = epoch,
        _keys = keys,
+       _pending = prepared,
        _kdf = kdf;
 
   final AuroraDatabase db;
@@ -104,6 +105,9 @@ final class OnlineSync {
   /// A new copy that was not finished last time. [carryOn] finishes it.
   final PreparedCopy? prepared;
 
+  /// The copy being made, from the first row sent until it is live.
+  PreparedCopy? _pending;
+
   final String _userId;
   int _epoch;
   OnlineKeys _keys;
@@ -115,6 +119,8 @@ final class OnlineSync {
   static const String _clockOffsetKey = 'online.clockOffset';
   static const String _cursorKey = 'online.cursor';
   static const String _lastSyncedKey = 'online.lastSynced';
+  static const String _scannedKey = 'online.scanned';
+  static const String _joiningScan = 'joining';
 
   Future<SyncSchema>? _schemaFuture;
   Future<SyncSchema> get _schema => _schemaFuture ??= SyncSchema.load(db);
@@ -137,12 +143,16 @@ final class OnlineSync {
   Timer? _changeTimer;
   Timer? _periodicTimer;
   Timer? _retryTimer;
+  Timer? _waitingTimer;
   int _retryIndex = 0;
   bool _running = false;
   bool _again = false;
   Future<void>? _runFuture;
+  Future<void>? _starting;
   bool _onScreen = false;
   bool _disposed = false;
+  bool _sendingWaiting = false;
+  bool _sendingWaitingAgain = false;
 
   OnlineState get state => _state;
   Stream<OnlineState> watch() {
@@ -174,7 +184,9 @@ final class OnlineSync {
         Variable<String>(type),
         Variable<String>(value),
       ],
-      updates: {db.settings},
+      // Settings that describe the sync itself must not wake every screen
+      // that watches settings. lastSynced is written every 20 seconds.
+      updates: key.startsWith('online.') ? null : {db.settings},
     );
   }
 
@@ -233,14 +245,18 @@ final class OnlineSync {
     final rows = await db
         .customSelect('SELECT tbl, pk FROM sync_marks WHERE dirty = 1')
         .get();
-    var count = 0;
+    var real = 0;
+    var any = 0;
     for (final row in rows) {
       final tbl = row.read<String>('tbl');
       final pk = row.read<String>('pk');
       if (isDeviceOnlyMark(tbl, pk)) continue;
-      count++;
+      any++;
+      // The change log and chat can be long; they are not what a person
+      // counts as changes. If they are all that is waiting, say one.
+      if (tbl != 'change_logs' && tbl != 'chat_messages') real++;
     }
-    _waiting = count;
+    _waiting = real > 0 ? real : (any > 0 ? 1 : 0);
   }
 
   Future<void> _emit() async {
@@ -254,8 +270,11 @@ final class OnlineSync {
       stage = OnlineStage.off;
     } else if (_lastProblem == OnlineProblem.offline) {
       stage = OnlineStage.waiting;
-    } else if (_lastProblem == OnlineProblem.service) {
+    } else if (_lastProblem != null) {
       stage = OnlineStage.failing;
+    } else if (_epoch == 0 || _pending != null) {
+      // Nothing of the new copy is online yet.
+      stage = OnlineStage.waiting;
     } else {
       stage = OnlineStage.synced;
     }
@@ -276,29 +295,50 @@ final class OnlineSync {
 
   /// Begin reacting to local changes and start the 20 second rhythm if the
   /// screen is showing. Safe to call twice.
-  Future<void> start() async {
-    if (_changesSub != null) return;
+  Future<void> start() {
+    if (_changesSub != null) return Future<void>.value();
+    return _starting ??= _start().whenComplete(() => _starting = null);
+  }
+
+  Future<void> _start() async {
     await _reload();
+    final scanned = await _getSetting(_scannedKey);
+    if (_following && scanned != '1') {
+      await _scanFollowing(joining: scanned == _joiningScan);
+    }
+    if (_disposed) return;
     _changesSub = db.tableUpdates().listen((_) async {
       if (_disposed || _moving) return;
       await _refreshWaiting();
+      _scheduleWaitingCache();
       if (_waiting > 0) _scheduleChange();
       await _emit();
     });
     if (_onScreen) _startPeriodic();
   }
 
+  /// False when the engine was closed meanwhile. Any other fault shows in the
+  /// run that follows.
+  Future<bool> _started() async {
+    try {
+      await start();
+    } catch (_) {
+      // The run tries again and says so.
+    }
+    return !_disposed;
+  }
+
   bool get isRunning => _running;
 
   /// The app opened or came back.
   Future<void> resume() async {
-    await start();
+    if (!await _started()) return;
     await _runSync(userAsked: false);
   }
 
   /// The internet came back.
   Future<void> networkBack() async {
-    await start();
+    if (!await _started()) return;
     _retryTimer?.cancel();
     _retryIndex = 0;
     await _runSync(userAsked: false);
@@ -329,6 +369,68 @@ final class OnlineSync {
     });
   }
 
+  /// Write the waiting changes for the browser cache 250 ms after a change.
+  void _scheduleWaitingCache() {
+    if (cache == null) return;
+    _waitingTimer?.cancel();
+    _waitingTimer = Timer(const Duration(milliseconds: 250), () {
+      unawaited(_sendWaitingCache());
+    });
+  }
+
+  /// Seal every dirty mark as it is now and hand the list to the cache.
+  /// At most one call runs at a time; a change during one queues another.
+  Future<void> _sendWaitingCache() async {
+    if (cache == null || _disposed) return;
+    _waitingTimer?.cancel();
+    _waitingTimer = null;
+    if (_sendingWaiting) {
+      _sendingWaitingAgain = true;
+      return;
+    }
+    _sendingWaiting = true;
+    final epoch = _epoch;
+    final keys = _keys;
+    try {
+      final schema = await _schema;
+      final marks = await db
+          .customSelect('SELECT tbl, pk, stamp FROM sync_marks WHERE dirty = 1')
+          .get();
+      final rows = <OnlinePushedRow>[];
+      for (final mark in marks) {
+        final tbl = mark.read<String>('tbl');
+        final pk = mark.read<String>('pk');
+        if (tbl == 'settings' && isDeviceOnlyMark(tbl, pk)) continue;
+        final table = schema[tbl];
+        if (table == null) continue;
+        final key = decodePk(pk);
+        if (key.length != table.primaryKey.length) continue;
+        final stamp = mark.read<int>('stamp');
+        final data = await readRow(db, schema, tbl, key);
+        final sealed = await sealRow(
+          keys: keys,
+          userId: _userId,
+          epoch: epoch,
+          table: tbl,
+          primaryKey: key,
+          data: data,
+          stamp: stamp,
+        );
+        rows.add(OnlinePushedRow(k: sealed.k, stamp: stamp, body: sealed.body));
+        await Future<void>.delayed(Duration.zero);
+      }
+      if (epoch == _epoch) await cache!.waiting(epoch, rows);
+    } catch (_) {
+      // The next change or sync writes the list again.
+    } finally {
+      _sendingWaiting = false;
+    }
+    if (_sendingWaitingAgain) {
+      _sendingWaitingAgain = false;
+      await _sendWaitingCache();
+    }
+  }
+
   /// Try now, as the user asked.
   Future<void> syncNow() async {
     await _runSync(userAsked: true);
@@ -345,11 +447,14 @@ final class OnlineSync {
     _changeTimer?.cancel();
     _periodicTimer?.cancel();
     _retryTimer?.cancel();
+    _waitingTimer?.cancel();
     _states.close();
   }
 
   /// Never two at once.
   Future<void> _runSync({required bool userAsked}) {
+    if (_moving || _disposed) return Future<void>.value();
+    if (_pending != null && !_running) return _finishPending();
     if (_running) {
       _again = true;
       return _runFuture ?? Future<void>.value();
@@ -376,10 +481,22 @@ final class OnlineSync {
   }
 
   Future<void> _doRun() async {
-    await start();
-    if (_moving) return;
+    try {
+      await start();
+    } catch (_) {
+      // Starting can fail for a reason that is not an online problem, such
+      // as a closed database. It still has to show as a failure.
+      _lastProblem = OnlineProblem.service;
+      _scheduleRetry();
+      await _emit();
+      return;
+    }
+    if (_moving || _disposed) return;
+    // A new copy that is not online yet goes first; see [_runSync].
+    if (_epoch == 0) return;
     do {
       _again = false;
+      if (_moving || _disposed) return;
       try {
         await _withHello(() async {
           await pullApply();
@@ -402,21 +519,25 @@ final class OnlineSync {
         if (problem.problem == OnlineProblem.signedOut) {
           _signedOut = true;
           _lastProblem = null;
-        } else if (problem.problem == OnlineProblem.offline ||
-            problem.problem == OnlineProblem.service) {
-          _lastProblem = problem.problem;
-          _scheduleRetry();
-        } else if (problem.problem == OnlineProblem.clock) {
-          // A stamp made while the device clock was wrong would be refused
-          // forever, so move the pending changes to the corrected clock.
-          _lastProblem = problem.problem;
-          await _restampDirty();
         } else {
           _lastProblem = problem.problem;
+          if (problem.problem == OnlineProblem.clock) {
+            // A stamp made while the device clock was wrong would be refused
+            // forever, so move the pending changes to the corrected clock.
+            await _restampDirty();
+          }
+          _scheduleRetry();
         }
         await _emit();
         return;
+      } catch (_) {
+        // An unexpected error is never "In sync". Keep trying as a fault.
+        _lastProblem = OnlineProblem.service;
+        _scheduleRetry();
+        await _emit();
+        return;
       }
+      if (_moving) return;
     } while (_again);
   }
 
@@ -478,22 +599,24 @@ final class OnlineSync {
     return stamp;
   }
 
+  Future<int> _correctedNow() async {
+    final row = await db
+        .customSelect('SELECT ${SyncSchema.nowMsSql} AS v')
+        .getSingle();
+    return row.read<int>('v');
+  }
+
   /// Learn the difference between the server's clock and this device's, and
   /// re-stamp pending changes when the difference is a real clock error.
   Future<void> _learnClock(int serverNow) async {
     final deviceNow = await _deviceNowSql();
     final offset = serverNow - deviceNow;
-    final stored = int.tryParse(await _getSetting(_clockOffsetKey) ?? '');
-    if (stored != null && (stored - offset).abs() < 2000) return;
-    final significant = stored == null
-        ? offset.abs() > 5000
-        : (stored - offset).abs() > 5000;
+    final stored = int.tryParse(await _getSetting(_clockOffsetKey) ?? '') ?? 0;
+    if ((stored - offset).abs() < 5000) return;
     await db.transaction(() async {
       await _setApplying(true);
       await _putSetting(_clockOffsetKey, 'int', '$offset');
-      if (significant) {
-        await _restampDirtyInTransaction();
-      }
+      await _restampDirtyInTransaction();
       await _setApplying(false);
     });
   }
@@ -508,14 +631,32 @@ final class OnlineSync {
   }
 
   Future<void> _restampDirtyInTransaction() async {
-    // Start the corrected timeline from the server's clock, not from the
-    // stamps the wrong clock handed out.
-    await db.customStatement(
-      'UPDATE sync_state SET last_stamp = 0 WHERE id = 1',
-    );
+    final correctedNow = await _correctedNow();
+    const fiveMinutes = 5 * 60 * 1000;
+    final limit = correctedNow + fiveMinutes;
+    final lastStamp = await _readStateInt('last_stamp');
+    var reset = false;
+    if (lastStamp > limit) {
+      // The wrong clock put last_stamp far in the future. Start from the
+      // highest stamp the server may have seen, not from zero.
+      final clean = await db
+          .customSelect(
+            'SELECT COALESCE(MAX(stamp), 0) AS v FROM sync_marks '
+            'WHERE dirty = 0 AND stamp <= ?',
+            variables: <Variable>[Variable<int>(limit)],
+          )
+          .getSingle();
+      final base = clean.read<int>('v');
+      await db.customStatement(
+        'UPDATE sync_state SET last_stamp = ? WHERE id = 1',
+        <Object?>[base],
+      );
+      reset = true;
+    }
     final rows = await db
-        .customSelect('SELECT tbl, pk FROM sync_marks WHERE dirty = 1')
+        .customSelect('SELECT tbl, pk, stamp FROM sync_marks WHERE dirty = 1')
         .get();
+    var last = await _readStateInt('last_stamp');
     for (final row in rows) {
       final tbl = row.read<String>('tbl');
       final pk = row.read<String>('pk');
@@ -523,17 +664,19 @@ final class OnlineSync {
         await _deleteMark(tbl, pk);
         continue;
       }
-      final stamp = await _nextStamp();
-      await db.customUpdate(
+      final oldStamp = row.read<int>('stamp');
+      var stamp = correctedNow > last + 1 ? correctedNow : last + 1;
+      if (!reset && oldStamp + 1 > stamp) stamp = oldStamp + 1;
+      last = stamp;
+      await db.customStatement(
         'UPDATE sync_marks SET stamp = ? WHERE tbl = ? AND pk = ?',
-        variables: <Variable>[
-          Variable<int>(stamp),
-          Variable<String>(tbl),
-          Variable<String>(pk),
-        ],
-        updates: {db.syncMarks},
+        <Object?>[stamp, tbl, pk],
       );
     }
+    await db.customStatement(
+      'UPDATE sync_state SET last_stamp = MAX(last_stamp, ?) WHERE id = 1',
+      <Object?>[last],
+    );
   }
 
   // -------------------------------------------------------------------
@@ -565,7 +708,6 @@ final class OnlineSync {
         Variable<int>(dirty ? 1 : 0),
         Variable<Object>(sent),
       ],
-      updates: {db.syncMarks},
     );
   }
 
@@ -573,67 +715,161 @@ final class OnlineSync {
     await db.customUpdate(
       'DELETE FROM sync_marks WHERE tbl = ? AND pk = ?',
       variables: <Variable>[Variable<String>(tbl), Variable<String>(pk)],
-      updates: {db.syncMarks},
     );
   }
 
   // -------------------------------------------------------------------
   // Following
 
-  /// Turn following on: every existing row is marked once with one stamp.
-  Future<void> enableFollowing() async {
-    final schema = await _schema;
+  /// Turn following on: every existing row is marked once. Rows without a
+  /// mark get stamp now, or 1 when [joining], so the online copy of a row
+  /// wins over a fresh default.
+  Future<void> enableFollowing({bool joining = false}) async {
+    final scanned = joining ? _joiningScan : '0';
     await db.transaction(() async {
       await _setApplying(true);
-      final following = await _readStateInt('following');
-      if (following == 0) {
-        final stamp = await _nextStamp();
-        for (final table in schema.tables) {
-          if (table.isSettings) continue;
-          final pkExpr = table.primaryKey
-              .map((column) => '"$column"')
-              .join(', ');
-          final pkJson = table.primaryKey.length == 1
-              ? 'json_array($pkExpr)'
-              : 'json_array($pkExpr)';
-          await db.customUpdate(
-            'INSERT INTO sync_marks (tbl, pk, stamp, dirty, sent) '
-            'SELECT \'${table.name}\', $pkJson, ?, 1, NULL '
-            'FROM "${table.name}" WHERE true '
-            'ON CONFLICT (tbl, pk) DO UPDATE SET '
-            'stamp = excluded.stamp, dirty = 1',
-            variables: <Variable>[Variable<int>(stamp)],
-            updates: {db.syncMarks},
-          );
-        }
-        // Settings, minus the ones that belong to this device.
-        final rows = await db.customSelect('SELECT key FROM settings').get();
-        for (final row in rows) {
-          final key = row.read<String>('key');
-          if (isDeviceOnlySetting(key)) continue;
-          await _setMark(
-            'settings',
-            encodePk(<Object?>[key]),
-            stamp: stamp,
-            dirty: true,
-          );
-        }
-      }
-      // Drop marks that only ever concerned this device.
-      final marks = await db
-          .customSelect("SELECT tbl, pk FROM sync_marks WHERE tbl = 'settings'")
-          .get();
-      for (final row in marks) {
-        final pk = row.read<String>('pk');
-        if (isDeviceOnlyMark('settings', pk)) {
-          await _deleteMark('settings', pk);
-        }
-      }
       await db.customStatement(
-        'UPDATE sync_state SET following = 1, applying = 0 WHERE id = 1',
+        'UPDATE sync_state SET following = 1 WHERE id = 1',
       );
+      await _putSetting(_scannedKey, 'string', scanned);
       await _setApplying(false);
-      _following = true;
+    });
+    _following = true;
+    await _scanFollowing(joining: joining);
+  }
+
+  /// Mark what changed while following was off. Runs outside one long
+  /// transaction and yields between pages so a large database stays alive.
+  Future<void> _scanFollowing({required bool joining}) async {
+    final schema = await _schema;
+    final now = await _correctedNow();
+    var last = await _readStateInt('last_stamp');
+    if (!joining && now > last) last = now;
+    var scannedStamp = 0;
+    int nextStamp() {
+      if (scannedStamp == 0) {
+        scannedStamp = now > last + 1 ? now : last + 1;
+        last = scannedStamp;
+      }
+      return scannedStamp;
+    }
+
+    for (final table in schema.tables) {
+      final markRows = await db
+          .customSelect(
+            'SELECT pk, stamp, dirty, sent FROM sync_marks WHERE tbl = ?',
+            variables: <Variable>[Variable<String>(table.name)],
+          )
+          .get();
+      final marks = <String, ({int stamp, bool dirty, String? sent})>{
+        for (final row in markRows)
+          row.read<String>('pk'): (
+            stamp: row.read<int>('stamp'),
+            dirty: row.read<int>('dirty') != 0,
+            sent: row.readNullable<String>('sent'),
+          ),
+      };
+      final columns = table.columns.map((c) => '"$c"').join(', ');
+      final rawRows = await db
+          .customSelect('SELECT $columns FROM "${table.name}"')
+          .get();
+      final rows = <String, Map<String, Object?>>{};
+      final keysByPk = <String, List<Object?>>{};
+      for (final raw in rawRows) {
+        final data = sqlRow(table, raw.data);
+        final pk = primaryKeyOf(table, data);
+        if (table.isSettings &&
+            pk.length == 1 &&
+            pk.first is String &&
+            isDeviceOnlySetting(pk.first! as String)) {
+          continue;
+        }
+        final pkJson = encodePk(pk);
+        rows[pkJson] = data;
+        keysByPk[pkJson] = pk;
+      }
+
+      final rowKeys = rows.keys.toList();
+      for (var start = 0; start < rowKeys.length; start += 200) {
+        final end = start + 200 < rowKeys.length ? start + 200 : rowKeys.length;
+        await db.transaction(() async {
+          for (var i = start; i < end; i++) {
+            final pkJson = rowKeys[i];
+            final pk = keysByPk[pkJson]!;
+            final data = rows[pkJson]!;
+            final hash = hashText(
+              buildRowText(table: table.name, primaryKey: pk, data: data),
+            );
+            final mark = marks[pkJson];
+            if (mark == null) {
+              final stamp = joining ? 1 : now;
+              await db.customStatement(
+                'INSERT INTO sync_marks (tbl, pk, stamp, dirty, sent) '
+                'VALUES (?, ?, ?, 1, NULL) '
+                'ON CONFLICT (tbl, pk) DO NOTHING',
+                <Object?>[table.name, pkJson, stamp],
+              );
+            } else if (joining && mark.dirty) {
+              // Still waiting from an earlier try. A new stamp would let a
+              // fresh default beat what is online.
+              continue;
+            } else if (mark.sent != hash) {
+              final stamp = nextStamp();
+              await db.customStatement(
+                'UPDATE sync_marks SET stamp = ?, dirty = 1 '
+                'WHERE tbl = ? AND pk = ? AND stamp = ?',
+                <Object?>[stamp, table.name, pkJson, mark.stamp],
+              );
+            }
+          }
+          await db.customStatement(
+            'UPDATE sync_state SET last_stamp = MAX(last_stamp, ?) WHERE id = 1',
+            <Object?>[last],
+          );
+        });
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      final gone = <String>[];
+      for (final pkJson in marks.keys) {
+        if (!rows.containsKey(pkJson)) gone.add(pkJson);
+      }
+      for (var start = 0; start < gone.length; start += 200) {
+        final end = start + 200 < gone.length ? start + 200 : gone.length;
+        await db.transaction(() async {
+          for (var i = start; i < end; i++) {
+            final pkJson = gone[i];
+            final mark = marks[pkJson]!;
+            if (isDeviceOnlyMark(table.name, pkJson)) {
+              await _deleteMark(table.name, pkJson);
+              continue;
+            }
+            final pk = decodePk(pkJson);
+            final hash = hashText(
+              buildRowText(table: table.name, primaryKey: pk, data: null),
+            );
+            if (mark.sent == hash) continue;
+            if (joining && mark.dirty) continue;
+            final stamp = nextStamp();
+            await db.customStatement(
+              'UPDATE sync_marks SET stamp = ?, dirty = 1 '
+              'WHERE tbl = ? AND pk = ? AND stamp = ?',
+              <Object?>[stamp, table.name, pkJson, mark.stamp],
+            );
+          }
+          await db.customStatement(
+            'UPDATE sync_state SET last_stamp = MAX(last_stamp, ?) WHERE id = 1',
+            <Object?>[last],
+          );
+        });
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    await db.transaction(() async {
+      await _setApplying(true);
+      await _putSetting(_scannedKey, 'string', '1');
+      await _setApplying(false);
     });
     await _refreshWaiting();
     await _emit();
@@ -654,16 +890,35 @@ final class OnlineSync {
 
   Future<OnlineRemoteState> _remoteState() => _withHello(api.state);
 
-  /// Read every page after the cursor and apply them in one transaction.
+  Future<Map<String, SyncMark>> _readAllMarks() async {
+    final rows = await db.select(db.syncMarks).get();
+    return <String, SyncMark>{
+      for (final row in rows) '${row.tbl}\u0000${row.pk}': row,
+    };
+  }
+
+  /// Read every page after the cursor, open and sort the rows first, then
+  /// write them in one short transaction.
   Future<OnlinePullOutcome> pullApply() async {
     final schema = await _schema;
     final state = await _remoteState();
     await _learnClock(state.now);
     final copy = state.copy;
-    if (copy == null || copy.epoch != _epoch) {
-      throw const OnlineEpochException();
+    if (copy == null) throw const OnlineEpochException();
+    if (copy.epoch != _epoch) {
+      final kept = _pending;
+      if (kept != null && kept.epoch == copy.epoch) {
+        // Our commit answer was lost. The live epoch is the one we kept.
+        _epoch = copy.epoch;
+        _keys = await OnlineKeys.fromDataKey(kept.dataKey);
+        await keeper?.copyLive(copy.epoch, kept.dataKey);
+        _pending = null;
+      } else {
+        throw const OnlineEpochException();
+      }
     }
-    var after = await _cursorFor(_epoch);
+    final startAfter = await _cursorFor(_epoch);
+    var after = startAfter;
     final rows = <OnlinePullRow>[];
     var head = copy.head;
     while (true) {
@@ -676,9 +931,62 @@ final class OnlineSync {
       if (after >= page.head) break;
     }
 
-    var applied = 0;
     var skipped = 0;
+    final ops = <String, _Op>{};
+    final openedRows = <OnlinePullRow>[];
+    var highest = 0;
+    var index = 0;
+    for (final row in rows) {
+      index++;
+      if (index % 32 == 0) await Future<void>.delayed(Duration.zero);
+      final opened = await openRow(
+        keys: _keys,
+        userId: _userId,
+        epoch: _epoch,
+        k: row.k,
+        stamp: row.stamp,
+        body: row.body,
+      );
+      if (opened == null) {
+        skipped++;
+        continue;
+      }
+      final table = schema[opened.table];
+      if (table == null) {
+        skipped++;
+        continue;
+      }
+      if (opened.primaryKey.length != table.primaryKey.length) {
+        skipped++;
+        continue;
+      }
+      openedRows.add(row);
+      if (opened.stamp > highest) highest = opened.stamp;
+      final pk = encodePk(opened.primaryKey);
+      final key = '${opened.table}\u0000$pk';
+      final previous = ops[key];
+      if (previous != null && previous.opened.stamp >= opened.stamp) continue;
+      ops[key] = _Op(opened: opened, position: table.position);
+    }
+
+    if (ops.isEmpty && after == startAfter) {
+      return OnlinePullOutcome(
+        received: rows.length,
+        applied: 0,
+        skipped: skipped,
+        head: head,
+      );
+    }
+
+    final ordered = ops.values.toList()
+      ..sort((a, b) {
+        final byTable = a.position.compareTo(b.position);
+        if (byTable != 0) return byTable;
+        return a.opened.stamp.compareTo(b.opened.stamp);
+      });
+
     final changed = <String>{};
+    var applied = 0;
 
     await db.transaction(() async {
       await _setApplying(true);
@@ -686,40 +994,6 @@ final class OnlineSync {
       // dangling child is repaired below, so foreign keys are checked at the
       // commit instead of on each statement.
       await db.customStatement('PRAGMA defer_foreign_keys = ON');
-      final ops = <String, _Op>{};
-      var index = 0;
-      var highest = 0;
-      for (final row in rows) {
-        index++;
-        if (index % 32 == 0) await Future<void>.delayed(Duration.zero);
-        final opened = await openRow(
-          keys: _keys,
-          userId: _userId,
-          epoch: _epoch,
-          k: row.k,
-          stamp: row.stamp,
-          body: row.body,
-        );
-        if (opened == null) {
-          skipped++;
-          continue;
-        }
-        final table = schema[opened.table];
-        if (table == null) {
-          skipped++;
-          continue;
-        }
-        if (opened.primaryKey.length != table.primaryKey.length) {
-          skipped++;
-          continue;
-        }
-        if (opened.stamp > highest) highest = opened.stamp;
-        final pk = encodePk(opened.primaryKey);
-        final key = '${opened.table}\u0000$pk';
-        final previous = ops[key];
-        if (previous != null && previous.opened.stamp >= opened.stamp) continue;
-        ops[key] = _Op(opened: opened, position: table.position);
-      }
       if (highest > 0) {
         await db.customStatement(
           'UPDATE sync_state SET last_stamp = MAX(last_stamp, ?) WHERE id = 1',
@@ -727,12 +1001,25 @@ final class OnlineSync {
         );
       }
 
-      final ordered = ops.values.toList()
-        ..sort((a, b) {
-          final byTable = a.position.compareTo(b.position);
-          if (byTable != 0) return byTable;
-          return a.opened.stamp.compareTo(b.opened.stamp);
-        });
+      final marks = await _readAllMarks();
+      final pendingRows = <String, List<List<Object?>>>{};
+      for (final op in ordered) {
+        if (op.opened.deleted) continue;
+        final pk = encodePk(op.opened.primaryKey);
+        final mark = marks['${op.opened.table}\u0000$pk'];
+        if (_keepsLocal(mark, op.opened.stamp)) continue;
+        (pendingRows[op.opened.table] ??= <List<Object?>>[]).add(
+          op.opened.primaryKey,
+        );
+      }
+      final localRows = <String, Map<String, Object?>>{};
+      for (final entry in pendingRows.entries) {
+        final found = await readRows(db, schema, entry.key, entry.value);
+        for (final row in found.entries) {
+          localRows['${entry.key}\u0000${row.key}'] = row.value;
+        }
+        await Future<void>.delayed(Duration.zero);
+      }
 
       // Writes first, parents before children.
       for (final op in ordered) {
@@ -740,14 +1027,10 @@ final class OnlineSync {
         final opened = op.opened;
         final table = schema[opened.table]!;
         final pk = encodePk(opened.primaryKey);
-        final mark = await _readMark(opened.table, pk);
-        if (mark != null && mark.stamp >= opened.stamp) continue;
-        final local = await readRow(
-          db,
-          schema,
-          opened.table,
-          opened.primaryKey,
-        );
+        final key = '${opened.table}\u0000$pk';
+        final mark = marks[key];
+        if (_keepsLocal(mark, opened.stamp)) continue;
+        final local = localRows[key];
         if (local != null &&
             hashText(
                   buildRowText(
@@ -793,7 +1076,7 @@ final class OnlineSync {
         final table = schema[opened.table]!;
         final pk = encodePk(opened.primaryKey);
         final mark = await _readMark(opened.table, pk);
-        if (mark != null && mark.stamp >= opened.stamp) continue;
+        if (_keepsLocal(mark, opened.stamp)) continue;
         final removed = await _deleteWithDependents(
           schema,
           table,
@@ -823,6 +1106,9 @@ final class OnlineSync {
       db.markTablesUpdated([for (final name in changed) schema[name]!.info]);
     }
     await _refreshWaiting();
+    if (cache != null && (openedRows.isNotEmpty || after != startAfter)) {
+      await cache!.pulled(_epoch, openedRows, after);
+    }
     await _emit();
     return OnlinePullOutcome(
       received: rows.length,
@@ -830,6 +1116,15 @@ final class OnlineSync {
       skipped: skipped,
       head: head,
     );
+  }
+
+  /// A change waiting here wins when it is newer. Without one, the server's
+  /// version is the truth, even when its stamp is older: a change made here
+  /// and taken back leaves a high stamp that never went out.
+  bool _keepsLocal(SyncMark? mark, int incoming) {
+    if (mark == null) return false;
+    if (mark.dirty) return mark.stamp >= incoming;
+    return mark.stamp == incoming;
   }
 
   /// Delete a parent and everything that only exists because of it. Returns
@@ -1014,6 +1309,10 @@ final class OnlineSync {
         if (cleaned > 0) continue;
         break;
       }
+      // The server may accept this even if we never hear the answer.
+      for (final item in batch) {
+        await _clearSent(item.$1.tbl, item.$1.pk);
+      }
       final result = await _withHello(
         () => api.push(_epoch, <OnlinePushedRow>[
           for (final item in batch)
@@ -1026,7 +1325,7 @@ final class OnlineSync {
       );
       await _learnClock(result.now);
       for (final item in batch) {
-        await _cleanMark(
+        await _recordSent(
           item.$1.tbl,
           item.$1.pk,
           item.$1.stamp,
@@ -1037,7 +1336,37 @@ final class OnlineSync {
       await Future<void>.delayed(Duration.zero);
     }
     if (sentTotal > 0) await _refreshWaiting();
+    await _sendWaitingCache();
     return sentTotal;
+  }
+
+  /// Forget what was sent before a push: it may have reached the server.
+  Future<void> _clearSent(String tbl, String pk) async {
+    await db.customUpdate(
+      'UPDATE sync_marks SET sent = NULL WHERE tbl = ? AND pk = ?',
+      variables: <Variable>[Variable<String>(tbl), Variable<String>(pk)],
+    );
+  }
+
+  /// The answer arrived, so this text is online. Only dirty depends on the
+  /// stamp still being the one sent.
+  Future<void> _recordSent(
+    String tbl,
+    String pk,
+    int stamp,
+    String hash,
+  ) async {
+    await db.customUpdate(
+      'UPDATE sync_marks SET sent = ?, '
+      'dirty = CASE WHEN stamp = ? THEN 0 ELSE dirty END '
+      'WHERE tbl = ? AND pk = ?',
+      variables: <Variable>[
+        Variable<String>(hash),
+        Variable<int>(stamp),
+        Variable<String>(tbl),
+        Variable<String>(pk),
+      ],
+    );
   }
 
   Future<bool> _cleanMark(String tbl, String pk, int stamp, String hash) async {
@@ -1050,7 +1379,6 @@ final class OnlineSync {
         Variable<String>(pk),
         Variable<int>(stamp),
       ],
-      updates: {db.syncMarks},
     );
     return changed > 0;
   }
@@ -1058,79 +1386,244 @@ final class OnlineSync {
   // -------------------------------------------------------------------
   // First upload and a new passphrase
 
+  /// Run a move without overlapping a sync. A second move at the same time
+  /// is a service error.
+  Future<void> _withMove({
+    required OnlineMove move,
+    required void Function(double) onProgress,
+    required Future<void> Function() body,
+  }) async {
+    if (_moving) throw const OnlineException(OnlineProblem.service);
+    _moving = true;
+    _move = move;
+    _progress = 0;
+    onProgress(0);
+    await _emit();
+    final running = _runFuture;
+    if (running != null) await running;
+    try {
+      await body();
+    } finally {
+      _moving = false;
+      _move = null;
+      if (!_disposed) {
+        await _refreshWaiting();
+        await _emit();
+        _scheduleChange();
+      }
+    }
+  }
+
+  Future<PreparedCopy> _newPreparedCopy(
+    OnlineMove move,
+    String passphrase,
+  ) async {
+    final salt = secureBytes(kOnlineSaltLength);
+    final info = KdfInfo(rounds: kOnlineKdfDefaultRounds, salt: salt);
+    final kek = await deriveKek(
+      passphrase: passphrase,
+      salt: salt,
+      rounds: info.rounds,
+      kdf: _kdf,
+    );
+    final dataKey = secureBytes(kOnlineKeyLength);
+    final wrapped = await wrapDataKey(
+      kek: kek,
+      dataKey: dataKey,
+      userId: _userId,
+    );
+    return PreparedCopy(
+      move: move,
+      kdf: info,
+      wrapped: wrapped,
+      dataKey: dataKey,
+    );
+  }
+
+  /// Commit [epoch] at [seen]. When the answer is lost, or the epoch is
+  /// already live on a repeated commit, ask the server what is live and
+  /// treat it as committed when it is ours.
+  Future<void> _commitEpoch(int epoch, int seen) async {
+    try {
+      await _withHello(() => api.commitEpoch(epoch, seen));
+    } on OnlineBehindException {
+      rethrow;
+    } on OnlineEpochException {
+      final state = await _remoteState();
+      if (state.copy?.epoch == epoch) return;
+      rethrow;
+    } on OnlineException catch (error) {
+      if (error.problem != OnlineProblem.offline &&
+          error.problem != OnlineProblem.service) {
+        rethrow;
+      }
+      try {
+        final state = await _remoteState();
+        if (state.copy?.epoch == epoch) return;
+      } catch (_) {
+        // Fall through to the original error.
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _keepPending(PreparedCopy copy) async {
+    _checkOpen();
+    await keeper?.copyPrepared(copy);
+    _pending = copy;
+  }
+
+  /// A closed engine must not go on with a move, least of all commit it.
+  void _checkOpen() {
+    if (_disposed) throw const OnlineException(OnlineProblem.service);
+  }
+
+  /// Finish a move that failed half way, with the same waiting times as a
+  /// sync that failed.
+  Future<void> _finishPending() async {
+    try {
+      await carryOn(onProgress: (_) {});
+      _lastProblem = null;
+      _retryIndex = 0;
+      _retryTimer?.cancel();
+      _retryTimer = null;
+    } on OnlineEpochException {
+      if (_pending?.move == OnlineMove.newPassphrase) {
+        // Another device made a newer copy. This one has to be unlocked.
+        _signedOut = true;
+        _lastProblem = null;
+      } else {
+        _lastProblem = OnlineProblem.service;
+        _scheduleRetry();
+      }
+    } on OnlineException catch (problem) {
+      if (problem.problem == OnlineProblem.signedOut) {
+        _signedOut = true;
+        _lastProblem = null;
+      } else {
+        _lastProblem = problem.problem;
+        _scheduleRetry();
+      }
+    } catch (_) {
+      _lastProblem = OnlineProblem.service;
+      _scheduleRetry();
+    }
+    await _emit();
+  }
+
+  Future<int> _headOrZero() async {
+    final latest = await _remoteState();
+    return latest.copy?.head ?? 0;
+  }
+
+  Future<void> _takeOver({
+    required int epoch,
+    required OnlineKeys keys,
+    required List<int> dataKey,
+    required Map<String, ({int stamp, String hash})> uploaded,
+  }) async {
+    _epoch = epoch;
+    _keys = keys;
+    await _cleanUploaded(uploaded);
+    await db.transaction(() async {
+      await _setApplying(true);
+      // From the start: another device may have written since, and a browser
+      // keeps the rows it reads.
+      await _setCursor(epoch, 0);
+      await _setApplying(false);
+    });
+    await keeper?.copyLive(epoch, dataKey);
+    _pending = null;
+    _lastProblem = null;
+    _lastSynced = clock.now().toUtc();
+    await _saveLastSynced();
+    await _refreshWaiting();
+    await _sendWaitingCache();
+  }
+
+  /// Upload everything to a new epoch and commit it. Both kinds of move
+  /// share this, with a catch-up round for a changed passphrase.
+  Future<void> _uploadAndCommit({
+    required SyncSchema schema,
+    required PreparedCopy base,
+    required bool catchUp,
+    required void Function(double) onProgress,
+  }) async {
+    final dataKey = base.dataKey;
+    final newKeys = await OnlineKeys.fromDataKey(dataKey);
+    if (catchUp) {
+      await _withHello(() async {
+        await pullApply();
+        await push();
+      });
+    }
+    // Kept before the first row goes out, without an epoch yet.
+    await _keepPending(base);
+    final newEpoch = await api.beginEpoch(base.kdf, base.wrapped);
+    final copy = base.withEpoch(newEpoch);
+    final uploaded = await _uploadAll(
+      schema,
+      newEpoch,
+      newKeys,
+      onProgress: onProgress,
+    );
+    var head = catchUp ? await _readHead(schema) : await _headOrZero();
+    final attempts = catchUp ? 20 : 5;
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      if (catchUp) {
+        await _withHello(() async {
+          await pullApply();
+          final pushed = await push();
+          if (pushed > 0) head = await _readHead(schema);
+        });
+        await _uploadChanged(schema, newEpoch, newKeys, uploaded);
+      }
+      // The epoch is known now; keep it before asking to commit.
+      await _keepPending(copy);
+      try {
+        await _commitEpoch(newEpoch, head);
+        await _takeOver(
+          epoch: newEpoch,
+          keys: newKeys,
+          dataKey: dataKey,
+          uploaded: uploaded,
+        );
+        _progress = 1;
+        onProgress(1);
+        return;
+      } on OnlineBehindException {
+        final latest = await _remoteState();
+        head = latest.copy?.head ?? head;
+      }
+    }
+    throw const OnlineException(OnlineProblem.service);
+  }
+
   /// Make a new copy: lock everything with [passphrase] and replace whatever
   /// is online. Progress goes from 0 to 1.
   Future<void> uploadFirstCopy(
     String passphrase, {
     required void Function(double) onProgress,
   }) async {
-    final schema = await _schema;
-    _moving = true;
-    _move = OnlineMove.firstUpload;
-    _progress = 0;
-    onProgress(0);
-    await _emit();
-    try {
-      await enableFollowing();
-      final state = await _remoteState();
-      await _learnClock(state.now);
-      final oldHead = state.copy?.head ?? 0;
-
-      final salt = secureBytes(kOnlineSaltLength);
-      final info = KdfInfo(rounds: kOnlineKdfDefaultRounds, salt: salt);
-      final kek = await deriveKek(
-        passphrase: passphrase,
-        salt: salt,
-        rounds: info.rounds,
-        kdf: _kdf,
-      );
-      final dataKey = secureBytes(kOnlineKeyLength);
-      final wrapped = await wrapDataKey(
-        kek: kek,
-        dataKey: dataKey,
-        userId: _userId,
-      );
-      final newKeys = await OnlineKeys.fromDataKey(dataKey);
-      final newEpoch = await api.beginEpoch(info, wrapped);
-
-      final uploaded = await _uploadAll(
-        schema,
-        newEpoch,
-        newKeys,
-        onProgress: onProgress,
-      );
-
-      var seen = oldHead;
-      for (var attempt = 0; attempt < 5; attempt++) {
-        try {
-          final committed = await _withHello(
-            () => api.commitEpoch(newEpoch, seen),
-          );
-          _epoch = newEpoch;
-          _keys = newKeys;
-          await _cleanUploaded(uploaded);
-          await db.transaction(() async {
-            await _setApplying(true);
-            await _setCursor(newEpoch, committed.copy?.head ?? 0);
-            await _setApplying(false);
-          });
-          onProgress(1);
-          _progress = 1;
-          break;
-        } on OnlineBehindException {
-          final latest = await _remoteState();
-          seen = latest.copy?.head ?? seen;
-        }
-      }
-      _lastProblem = null;
-      _lastSynced = DateTime.now().toUtc();
-      await _saveLastSynced();
-    } finally {
-      _moving = false;
-      _move = null;
-      await _refreshWaiting();
-      await _emit();
-    }
+    await _withMove(
+      move: OnlineMove.firstUpload,
+      onProgress: onProgress,
+      body: () async {
+        final schema = await _schema;
+        await enableFollowing();
+        final base = await _newPreparedCopy(OnlineMove.firstUpload, passphrase);
+        // Kept first: without internet the upload goes on later by itself.
+        await _keepPending(base);
+        final state = await _remoteState();
+        await _learnClock(state.now);
+        await _uploadAndCommit(
+          schema: schema,
+          base: base,
+          catchUp: false,
+          onProgress: onProgress,
+        );
+      },
+    );
   }
 
   /// Lock everything under a new passphrase. The old copy stays untouched
@@ -1140,81 +1633,23 @@ final class OnlineSync {
     String passphrase, {
     required void Function(double) onProgress,
   }) async {
-    final schema = await _schema;
-    _moving = true;
-    _move = OnlineMove.newPassphrase;
-    _progress = 0;
-    onProgress(0);
-    await _emit();
-    try {
-      // Everything that is here and online now goes into the new copy.
-      await _withHello(() async {
-        await pullApply();
-        await push();
-      });
-
-      final salt = secureBytes(kOnlineSaltLength);
-      final info = KdfInfo(rounds: kOnlineKdfDefaultRounds, salt: salt);
-      final kek = await deriveKek(
-        passphrase: passphrase,
-        salt: salt,
-        rounds: info.rounds,
-        kdf: _kdf,
-      );
-      final dataKey = secureBytes(kOnlineKeyLength);
-      final wrapped = await wrapDataKey(
-        kek: kek,
-        dataKey: dataKey,
-        userId: _userId,
-      );
-      final newKeys = await OnlineKeys.fromDataKey(dataKey);
-      final newEpoch = await api.beginEpoch(info, wrapped);
-
-      final uploaded = await _uploadAll(
-        schema,
-        newEpoch,
-        newKeys,
-        onProgress: onProgress,
-      );
-
-      var lastHead = await _readHead(schema);
-      for (var attempt = 0; attempt < 20; attempt++) {
-        await _withHello(() async {
-          await pullApply();
-          final pushed = await push();
-          if (pushed > 0) lastHead = await _readHead(schema);
-        });
-        await _uploadChanged(schema, newEpoch, newKeys, uploaded);
-        try {
-          final committed = await _withHello(
-            () => api.commitEpoch(newEpoch, lastHead),
-          );
-          _epoch = newEpoch;
-          _keys = newKeys;
-          await _cleanUploaded(uploaded);
-          await db.transaction(() async {
-            await _setApplying(true);
-            await _setCursor(newEpoch, committed.copy?.head ?? 0);
-            await _setApplying(false);
-          });
-          _lastProblem = null;
-          _lastSynced = DateTime.now().toUtc();
-          await _saveLastSynced();
-          onProgress(1);
-          _progress = 1;
-          return;
-        } on OnlineBehindException {
-          final latest = await _remoteState();
-          lastHead = latest.copy?.head ?? lastHead;
-        }
-      }
-      throw const OnlineException(OnlineProblem.service);
-    } finally {
-      _moving = false;
-      _move = null;
-      await _refreshWaiting();
-      await _emit();
-    }
+    await _withMove(
+      move: OnlineMove.newPassphrase,
+      onProgress: onProgress,
+      body: () async {
+        final schema = await _schema;
+        final base = await _newPreparedCopy(
+          OnlineMove.newPassphrase,
+          passphrase,
+        );
+        await _uploadAndCommit(
+          schema: schema,
+          base: base,
+          catchUp: true,
+          onProgress: onProgress,
+        );
+      },
+    );
   }
 
   Future<int> _readHead(SyncSchema schema) async {
@@ -1224,6 +1659,9 @@ final class OnlineSync {
     }
     return latest.copy!.head;
   }
+
+  // Rows sent to a copy that is not live yet leave the marks alone: the marks
+  // speak about the live copy until the commit, see [_cleanUploaded].
 
   /// Upload every followed row to [epoch] with the stamp it already has,
   /// remembering the text sent for each so later changes can be caught up.
@@ -1236,46 +1674,95 @@ final class OnlineSync {
     final uploaded = <String, ({int stamp, String hash})>{};
     final work = <_UploadRow>[];
 
+    final markRows = await db.select(db.syncMarks).get();
+    final marks = <String, SyncMark>{
+      for (final mark in markRows) '${mark.tbl}\u0000${mark.pk}': mark,
+    };
+    final now = await _correctedNow();
+    var last = await _readStateInt('last_stamp');
+    int nextStamp() {
+      final stamp = now > last + 1 ? now : last + 1;
+      last = stamp;
+      return stamp;
+    }
+
+    var addedMarks = false;
     for (final table in schema.tables) {
-      final pkColumns = table.primaryKey
-          .map((column) => '"$column"')
-          .join(', ');
+      final columns = table.columns.map((c) => '"$c"').join(', ');
       final rows = await db
-          .customSelect('SELECT $pkColumns FROM "${table.name}"')
+          .customSelect('SELECT $columns FROM "${table.name}"')
           .get();
-      for (final row in rows) {
-        final pk = <Object?>[
-          for (final column in table.primaryKey) row.data[column],
-        ];
-        final pkJson = encodePk(pk);
+      for (final raw in rows) {
+        final data = sqlRow(table, raw.data);
+        final pk = primaryKeyOf(table, data);
         if (table.isSettings &&
-            isDeviceOnlySetting((pk.first as String?) ?? '')) {
+            pk.length == 1 &&
+            pk.first is String &&
+            isDeviceOnlySetting(pk.first! as String)) {
           continue;
         }
-        var mark = await _readMark(table.name, pkJson);
+        final pkJson = encodePk(pk);
+        final key = '${table.name}\u0000$pkJson';
+        final mark = marks[key];
+        int stamp;
         if (mark == null) {
-          final stamp = await _nextStamp();
-          await _setMark(table.name, pkJson, stamp: stamp, dirty: true);
-          mark = await _readMark(table.name, pkJson);
+          stamp = nextStamp();
+          addedMarks = true;
+          await db.customStatement(
+            'INSERT INTO sync_marks (tbl, pk, stamp, dirty, sent) '
+            'VALUES (?, ?, ?, 1, NULL) '
+            'ON CONFLICT (tbl, pk) DO NOTHING',
+            <Object?>[table.name, pkJson, stamp],
+          );
+        } else {
+          stamp = mark.stamp;
         }
-        work.add(_UploadRow(table.name, pk, pkJson, mark!.stamp));
+        work.add(_UploadRow(table.name, pk, pkJson, stamp));
       }
       await Future<void>.delayed(Duration.zero);
+    }
+    if (addedMarks) {
+      // A trigger may have made a mark between the read and the insert.
+      final fresh = await db.select(db.syncMarks).get();
+      final byKey = <String, SyncMark>{
+        for (final mark in fresh) '${mark.tbl}\u0000${mark.pk}': mark,
+      };
+      for (final item in work) {
+        final mark = byKey['${item.table}\u0000${item.pkJson}'];
+        if (mark != null) item.stamp = mark.stamp;
+      }
+      await db.customStatement(
+        'UPDATE sync_state SET last_stamp = MAX(last_stamp, ?) WHERE id = 1',
+        <Object?>[last],
+      );
     }
 
     final total = work.length;
     var done = 0;
     var index = 0;
     while (index < work.length) {
+      _checkOpen();
+      final pageEnd = index + 200 > work.length ? work.length : index + 200;
+      final slice = work.sublist(index, pageEnd);
+      final byTable = <String, List<List<Object?>>>{};
+      for (final item in slice) {
+        (byTable[item.table] ??= <List<Object?>>[]).add(item.pk);
+      }
+      final dataByKey = <String, Map<String, Object?>>{};
+      for (final entry in byTable.entries) {
+        final found = await readRows(db, schema, entry.key, entry.value);
+        for (final row in found.entries) {
+          dataByKey['${entry.key}\u0000${row.key}'] = row.value;
+        }
+      }
       final page = <_UploadRow>[];
       var size = 0;
-      while (index < work.length && page.length < 200) {
-        final item = work[index];
-        final row = await readRow(db, schema, item.table, item.pk);
+      for (final item in slice) {
+        final data = dataByKey['${item.table}\u0000${item.pkJson}'];
         final text = buildRowText(
           table: item.table,
           primaryKey: item.pk,
-          data: row,
+          data: data,
         );
         final hash = hashText(text);
         final sealed = await sealRow(
@@ -1284,16 +1771,17 @@ final class OnlineSync {
           epoch: epoch,
           table: item.table,
           primaryKey: item.pk,
-          data: row,
+          data: data,
           stamp: item.stamp,
         );
         if (page.isNotEmpty && size + sealed.body.length > 1024 * 1024) {
           break;
         }
+        item
+          ..sealed = sealed
+          ..hash = hash;
         page.add(item);
         size += sealed.body.length;
-        item.sealed = sealed;
-        item.hash = hash;
         index++;
       }
       await _withHello(
@@ -1335,6 +1823,20 @@ final class OnlineSync {
     final known = <String>{
       for (final mark in marks) '${mark.tbl}\u0000${mark.pk}',
     };
+    final rowsByKey = <String, Map<String, Object?>>{};
+    for (final table in schema.tables) {
+      final columns = table.columns.map((c) => '"$c"').join(', ');
+      final rawRows = await db
+          .customSelect('SELECT $columns FROM "${table.name}"')
+          .get();
+      for (final raw in rawRows) {
+        final data = sqlRow(table, raw.data);
+        rowsByKey['${table.name}\u0000${encodePk(primaryKeyOf(table, data))}'] =
+            data;
+      }
+      await Future<void>.delayed(Duration.zero);
+    }
+
     final work = <_UploadRow>[];
     for (final mark in marks) {
       if (mark.tbl == 'settings' && isDeviceOnlyMark(mark.tbl, mark.pk)) {
@@ -1345,17 +1847,20 @@ final class OnlineSync {
       final pk = decodePk(mark.pk);
       if (pk.length != table.primaryKey.length) continue;
       final key = '${mark.tbl}\u0000${mark.pk}';
-      final row = await readRow(db, schema, mark.tbl, pk);
-      final text = buildRowText(table: mark.tbl, primaryKey: pk, data: row);
+      final data = rowsByKey[key];
+      final text = buildRowText(table: mark.tbl, primaryKey: pk, data: data);
       final hash = hashText(text);
-      if (uploaded[key]?.hash == hash) continue;
+      if (uploaded[key]?.hash == hash) {
+        uploaded[key] = (stamp: mark.stamp, hash: hash);
+        continue;
+      }
       final sealed = await sealRow(
         keys: keys,
         userId: _userId,
         epoch: epoch,
         table: mark.tbl,
         primaryKey: pk,
-        data: row,
+        data: data,
         stamp: mark.stamp,
       );
       work.add(
@@ -1363,43 +1868,39 @@ final class OnlineSync {
           ..sealed = sealed
           ..hash = hash,
       );
+      await Future<void>.delayed(Duration.zero);
     }
     // Rows that exist but never had a mark.
-    for (final table in schema.tables) {
-      if (table.isSettings) continue;
-      final pkColumns = table.primaryKey
-          .map((column) => '"$column"')
-          .join(', ');
-      final rows = await db
-          .customSelect('SELECT $pkColumns FROM "${table.name}"')
-          .get();
-      for (final row in rows) {
-        final pk = <Object?>[
-          for (final column in table.primaryKey) row.data[column],
-        ];
-        final pkJson = encodePk(pk);
-        if (known.contains('${table.name}\u0000$pkJson')) continue;
-        final full = await readRow(db, schema, table.name, pk);
-        final hash = hashText(
-          buildRowText(table: table.name, primaryKey: pk, data: full),
-        );
-        final stamp = await _nextStamp();
-        final sealed = await sealRow(
-          keys: keys,
-          userId: _userId,
-          epoch: epoch,
-          table: table.name,
-          primaryKey: pk,
-          data: full,
-          stamp: stamp,
-        );
-        work.add(
-          _UploadRow(table.name, pk, pkJson, stamp)
-            ..sealed = sealed
-            ..hash = hash,
-        );
-        await _setMark(table.name, pkJson, stamp: stamp, dirty: true);
-      }
+    for (final entry in rowsByKey.entries) {
+      if (known.contains(entry.key)) continue;
+      final parts = entry.key.split('\u0000');
+      if (parts.length != 2) continue;
+      final tableName = parts[0];
+      final pkJson = parts[1];
+      final table = schema[tableName];
+      if (table == null) continue;
+      if (table.isSettings && isDeviceOnlyMark(tableName, pkJson)) continue;
+      final data = entry.value;
+      final pk = decodePk(pkJson);
+      final hash = hashText(
+        buildRowText(table: tableName, primaryKey: pk, data: data),
+      );
+      final stamp = await _nextStamp();
+      final sealed = await sealRow(
+        keys: keys,
+        userId: _userId,
+        epoch: epoch,
+        table: tableName,
+        primaryKey: pk,
+        data: data,
+        stamp: stamp,
+      );
+      work.add(
+        _UploadRow(tableName, pk, pkJson, stamp)
+          ..sealed = sealed
+          ..hash = hash,
+      );
+      await _setMark(tableName, pkJson, stamp: stamp, dirty: true);
     }
 
     var index = 0;
@@ -1436,34 +1937,74 @@ final class OnlineSync {
   }
 
   /// After the new epoch is live, its uploads replace what the marks
-  /// remembered: clean all rows whose stamp still matches what went in.
+  /// remembered: sent gets the hash that went out, and dirty clears only
+  /// when the stamp is still the one sent.
   Future<void> _cleanUploaded(
     Map<String, ({int stamp, String hash})> uploaded,
   ) async {
-    for (final entry in uploaded.entries) {
-      final parts = entry.key.split('\u0000');
-      if (parts.length != 2) continue;
-      final tbl = parts[0];
-      final pk = parts[1];
-      final seen = entry.value;
-      await db.customUpdate(
-        "UPDATE sync_marks SET dirty = 0, sent = ? "
-        'WHERE tbl = ? AND pk = ? AND stamp = ?',
-        variables: <Variable>[
-          Variable<String>(seen.hash),
-          Variable<String>(tbl),
-          Variable<String>(pk),
-          Variable<int>(seen.stamp),
-        ],
-        updates: {db.syncMarks},
-      );
+    final entries = uploaded.entries.toList();
+    for (var start = 0; start < entries.length; start += 500) {
+      final end = start + 500 < entries.length ? start + 500 : entries.length;
+      await db.transaction(() async {
+        for (var i = start; i < end; i++) {
+          final parts = entries[i].key.split('\u0000');
+          if (parts.length != 2) continue;
+          final seen = entries[i].value;
+          await _recordSent(parts[0], parts[1], seen.stamp, seen.hash);
+        }
+      });
+      await Future<void>.delayed(Duration.zero);
     }
     await _refreshWaiting();
   }
 
   /// Finish the upload of [prepared] that an earlier run began.
-  Future<void> carryOn({required void Function(double) onProgress}) =>
-      throw UnimplementedError();
+  Future<void> carryOn({required void Function(double) onProgress}) async {
+    final kept = _pending;
+    if (kept == null) return;
+    await _withMove(
+      move: kept.move,
+      onProgress: onProgress,
+      body: () async {
+        final schema = await _schema;
+        final state = await _remoteState();
+        final live = state.copy;
+        if (kept.epoch != null && live != null && live.epoch == kept.epoch) {
+          // The commit happened, even if its answer did not arrive.
+          final dataKey = kept.dataKey;
+          _epoch = kept.epoch!;
+          _keys = await OnlineKeys.fromDataKey(dataKey);
+          await db.transaction(() async {
+            await _setApplying(true);
+            await _setCursor(_epoch, 0);
+            await _setApplying(false);
+          });
+          await keeper?.copyLive(_epoch, dataKey);
+          _pending = null;
+          _lastProblem = null;
+          _lastSynced = clock.now().toUtc();
+          await _saveLastSynced();
+          _progress = 1;
+          onProgress(1);
+          await _refreshWaiting();
+          await _sendWaitingCache();
+          return;
+        }
+        final base = PreparedCopy(
+          move: kept.move,
+          kdf: kept.kdf,
+          wrapped: kept.wrapped,
+          dataKey: kept.dataKey,
+        );
+        await _uploadAndCommit(
+          schema: schema,
+          base: base,
+          catchUp: kept.move == OnlineMove.newPassphrase,
+          onProgress: onProgress,
+        );
+      },
+    );
+  }
 
   /// Fill an empty database from what [cache] kept: the server's rows up to
   /// [cursor], and this browser's own [waiting] changes. No network.
@@ -1471,7 +2012,207 @@ final class OnlineSync {
     required List<OnlinePullRow> rows,
     required int cursor,
     required List<OnlinePushedRow> waiting,
-  }) => throw UnimplementedError();
+    void Function(double)? onProgress,
+  }) async {
+    final schema = await _schema;
+    onProgress?.call(0);
+    final total = rows.length + waiting.length;
+    var processed = 0;
+
+    final kept = <String, OpenedRow>{};
+    for (final row in rows) {
+      final opened = await openRow(
+        keys: _keys,
+        userId: _userId,
+        epoch: _epoch,
+        k: row.k,
+        stamp: row.stamp,
+        body: row.body,
+      );
+      processed++;
+      if (opened != null) {
+        final table = schema[opened.table];
+        if (table != null &&
+            opened.primaryKey.length == table.primaryKey.length) {
+          final key = '${opened.table}\u0000${encodePk(opened.primaryKey)}';
+          final previous = kept[key];
+          if (previous == null || previous.stamp < opened.stamp) {
+            kept[key] = opened;
+          }
+        }
+      }
+      if (processed % 32 == 0) {
+        await Future<void>.delayed(Duration.zero);
+        if (total > 0) onProgress?.call(processed / total);
+      }
+    }
+
+    final waitingRows = <String, OpenedRow>{};
+    for (final row in waiting) {
+      final opened = await openRow(
+        keys: _keys,
+        userId: _userId,
+        epoch: _epoch,
+        k: row.k,
+        stamp: row.stamp,
+        body: row.body,
+      );
+      processed++;
+      if (opened != null) {
+        final table = schema[opened.table];
+        if (table != null &&
+            opened.primaryKey.length == table.primaryKey.length) {
+          final key = '${opened.table}\u0000${encodePk(opened.primaryKey)}';
+          final previous = waitingRows[key];
+          if (previous == null || previous.stamp < opened.stamp) {
+            waitingRows[key] = opened;
+          }
+        }
+      }
+      if (processed % 32 == 0) {
+        await Future<void>.delayed(Duration.zero);
+        if (total > 0) onProgress?.call(processed / total);
+      }
+    }
+
+    final keptOrdered = kept.values.toList()
+      ..sort((a, b) {
+        final byTable = schema[a.table]!.position.compareTo(
+          schema[b.table]!.position,
+        );
+        if (byTable != 0) return byTable;
+        return a.stamp.compareTo(b.stamp);
+      });
+    final writes = keptOrdered.where((row) => !row.deleted).toList();
+    final deletes = keptOrdered
+        .where((row) => row.deleted)
+        .toList()
+        .reversed
+        .toList();
+
+    var highest = 0;
+    final seenStamps = <String, int>{};
+    // A new database starts with built-in rows. They are not what was kept.
+    await db.transaction(() async {
+      await _setApplying(true);
+      await _wipe(schema);
+    });
+    // A child can arrive in an earlier page than its parent, or without one.
+    // Checked once at the end instead.
+    await db.customStatement('PRAGMA foreign_keys = OFF');
+
+    Future<void> writeRestored(List<OpenedRow> list) async {
+      for (var start = 0; start < list.length; start += 200) {
+        final end = start + 200 < list.length ? start + 200 : list.length;
+        await db.transaction(() async {
+          await db.customStatement('PRAGMA defer_foreign_keys = ON');
+          for (var i = start; i < end; i++) {
+            final opened = list[i];
+            final table = schema[opened.table]!;
+            final pk = encodePk(opened.primaryKey);
+            final row = <String, Object?>{
+              for (var j = 0; j < table.primaryKey.length; j++)
+                table.primaryKey[j]: opened.primaryKey[j],
+              ...?opened.data,
+            };
+            await writeRow(db, schema, opened.table, row);
+            await _setMark(
+              opened.table,
+              pk,
+              stamp: opened.stamp,
+              dirty: false,
+              sent: opened.textHash,
+            );
+            seenStamps['${opened.table}\u0000$pk'] = opened.stamp;
+            if (opened.stamp > highest) highest = opened.stamp;
+          }
+        });
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    await writeRestored(writes);
+
+    for (var start = 0; start < deletes.length; start += 200) {
+      final end = start + 200 < deletes.length ? start + 200 : deletes.length;
+      await db.transaction(() async {
+        await db.customStatement('PRAGMA defer_foreign_keys = ON');
+        for (var i = start; i < end; i++) {
+          final opened = deletes[i];
+          final pk = encodePk(opened.primaryKey);
+          await deleteRow(db, schema, opened.table, opened.primaryKey);
+          await _setMark(
+            opened.table,
+            pk,
+            stamp: opened.stamp,
+            dirty: false,
+            sent: opened.textHash,
+          );
+          seenStamps['${opened.table}\u0000$pk'] = opened.stamp;
+          if (opened.stamp > highest) highest = opened.stamp;
+        }
+      });
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    final waitingOrdered = waitingRows.values.toList()
+      ..sort((a, b) {
+        final byTable = schema[a.table]!.position.compareTo(
+          schema[b.table]!.position,
+        );
+        if (byTable != 0) return byTable;
+        return a.stamp.compareTo(b.stamp);
+      });
+    for (var start = 0; start < waitingOrdered.length; start += 200) {
+      final end = start + 200 < waitingOrdered.length
+          ? start + 200
+          : waitingOrdered.length;
+      await db.transaction(() async {
+        await db.customStatement('PRAGMA defer_foreign_keys = ON');
+        for (var i = start; i < end; i++) {
+          final opened = waitingOrdered[i];
+          final table = schema[opened.table]!;
+          final pk = encodePk(opened.primaryKey);
+          final key = '${opened.table}\u0000$pk';
+          final knownStamp = seenStamps[key];
+          if (knownStamp != null && knownStamp > opened.stamp) continue;
+          if (opened.deleted) {
+            await deleteRow(db, schema, opened.table, opened.primaryKey);
+          } else {
+            final row = <String, Object?>{
+              for (var j = 0; j < table.primaryKey.length; j++)
+                table.primaryKey[j]: opened.primaryKey[j],
+              ...?opened.data,
+            };
+            await writeRow(db, schema, opened.table, row);
+          }
+          await _setMark(opened.table, pk, stamp: opened.stamp, dirty: true);
+          seenStamps[key] = opened.stamp;
+          if (opened.stamp > highest) highest = opened.stamp;
+        }
+      });
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    await db.transaction(() async {
+      await _setApplying(true);
+      await _setCursor(_epoch, cursor);
+      await db.customStatement(
+        'UPDATE sync_state SET following = 1, '
+        'last_stamp = MAX(last_stamp, ?) WHERE id = 1',
+        <Object?>[highest],
+      );
+      await _repairOrphans(schema);
+      await _putSetting(_scannedKey, 'string', '1');
+      await _setApplying(false);
+    });
+    await db.customStatement('PRAGMA foreign_keys = ON');
+    _following = true;
+    db.markTablesUpdated([for (final table in schema.tables) table.info]);
+    await _refreshWaiting();
+    onProgress?.call(1);
+    await _emit();
+  }
 
   /// Look at the online copy as this device sees it, and work out its epoch
   /// and keys from a passphrase. Returns null when the passphrase does not
@@ -1500,34 +2241,52 @@ final class OnlineSync {
     return (epoch: copy.epoch, keys: await OnlineKeys.fromDataKey(dataKey));
   }
 
+  /// Remove everything that travels. Settings of this device stay.
+  Future<void> _wipe(SyncSchema schema) async {
+    final deviceOnly = deviceOnlySettingKeys.toList();
+    await db.customStatement('PRAGMA defer_foreign_keys = ON');
+    await db.customStatement(
+      'DELETE FROM settings WHERE key NOT LIKE ? AND key NOT IN '
+      '(${List.filled(deviceOnly.length, '?').join(', ')})',
+      <Object?>['online%', ...deviceOnly],
+    );
+    for (final table in schema.tables.reversed) {
+      if (table.isSettings) continue;
+      await db.customStatement('DELETE FROM "${table.name}"');
+    }
+    await db.customStatement('DELETE FROM sync_marks');
+  }
+
   /// Take part in the copy that is online: mark what is here, then pull and
   /// push. With [replace], what is here is removed first, so the online copy
   /// wins; settings that belong to this device stay.
   Future<void> join({required bool replace}) async {
     if (replace) {
       final schema = await _schema;
-      final deviceOnly = deviceOnlySettingKeys.toList();
       await db.transaction(() async {
         await _setApplying(true);
-        await db.customStatement(
-          'DELETE FROM settings WHERE key NOT LIKE ? AND key NOT IN '
-          '(${List.filled(deviceOnly.length, '?').join(', ')})',
-          <Object?>['online%', ...deviceOnly],
-        );
-        for (final table in schema.tables.reversed) {
-          if (table.isSettings) continue;
-          await db.customStatement('DELETE FROM "${table.name}"');
-        }
-        await db.customStatement('DELETE FROM sync_marks');
+        await _wipe(schema);
+        // Everything has to come again, also when this was tried before.
+        await _setCursor(_epoch, 0);
         await db.customStatement(
           'UPDATE sync_state SET following = 1, last_stamp = 0 WHERE id = 1',
         );
+        await _putSetting(_scannedKey, 'string', '1');
         await _setApplying(false);
       });
       _following = true;
+      db.markTablesUpdated([for (final table in schema.tables) table.info]);
       await _refreshWaiting();
     } else {
-      await enableFollowing();
+      await enableFollowing(joining: true);
+      final seen = (await _getSetting(_cursorKey))?.split(':').first;
+      if (seen != '$_epoch') {
+        // What the marks remember is about another copy. Offer every row
+        // with the stamp it has; the server keeps the newer ones.
+        await db.customStatement(
+          'UPDATE sync_marks SET dirty = 1, sent = NULL',
+        );
+      }
     }
     await syncNow();
   }
@@ -1569,7 +2328,7 @@ final class _UploadRow {
   final String table;
   final List<Object?> pk;
   final String pkJson;
-  final int stamp;
+  int stamp;
   SealedRow? sealed;
   String? hash;
 }

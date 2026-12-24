@@ -203,10 +203,11 @@ final class OnlineApi {
     await _saveSessionIfAny(response);
   }
 
-  /// POST /auth/v1/resend
-  Future<void> resend(String email) async {
+  /// POST /auth/v1/resend?redirect_to=...
+  Future<void> resend(String email, {required String redirectTo}) async {
     final response = await _sendAuth(
       'resend',
+      query: <String, String>{'redirect_to': redirectTo},
       body: <String, Object?>{'type': 'signup', 'email': email},
     );
     _checkAuth(response, wrongLoginIs: false);
@@ -457,7 +458,26 @@ final class OnlineApi {
         error == 'too_many_requests') {
       throw const OnlineException(OnlineProblem.tooManyTries);
     }
-    if (response.statusCode == 400 || response.statusCode == 401) {
+    if (response.statusCode == 400) {
+      // A refresh token the server no longer accepts signs this device out.
+      // Any other 400 is a server answer we do not understand, so the
+      // tokens stay and the next try is not treated as signed out.
+      const revoked = <String>{
+        'refresh_token_not_found',
+        'refresh_token_already_used',
+        'session_expired',
+        'session_not_found',
+        'user_not_found',
+        'user_banned',
+        'invalid_grant',
+      };
+      if (error != null && revoked.contains(error)) {
+        await tokens.clear();
+        throw const OnlineException(OnlineProblem.signedOut);
+      }
+      throw const OnlineException(OnlineProblem.service);
+    }
+    if (response.statusCode == 401) {
       await tokens.clear();
       throw const OnlineException(OnlineProblem.signedOut);
     }
@@ -530,6 +550,8 @@ final class OnlineApi {
         throw const OnlineException(OnlineProblem.service);
       case 'email_not_confirmed':
         throw const OnlineException(OnlineProblem.notConfirmed);
+      case 'same_password':
+        throw const OnlineException(OnlineProblem.samePassword);
       case 'signup_disabled':
       case 'user_banned':
         throw const OnlineException(OnlineProblem.closed);

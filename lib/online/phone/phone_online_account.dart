@@ -674,7 +674,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
     await _ensureLoaded();
     final String? email = _loginEmail;
     if (email == null) throw const OnlineException(OnlineProblem.service);
-    await _api.resend(email);
+    await _api.resend(email, redirectTo: _redirect);
   }
 
   @override

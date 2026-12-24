@@ -347,3 +347,68 @@ bool isDeviceOnlyMark(String tableName, String pkJson) {
       key.first is String &&
       isDeviceOnlySetting(key.first! as String);
 }
+
+/// A raw SQL row, normalized to the shape [readRow] returns.
+Map<String, Object?> sqlRow(SyncTable table, Map<String, Object?> data) => {
+  for (final column in table.columns)
+    column: _fromSql(table, column, data[column]),
+};
+
+/// Read several rows of one table by primary key, in as few queries as
+/// possible. The result is keyed by [encodePk]; missing rows are absent.
+Future<Map<String, Map<String, Object?>>> readRows(
+  AuroraDatabase db,
+  SyncSchema schema,
+  String tableName,
+  List<List<Object?>> primaryKeys,
+) async {
+  final table = schema[tableName];
+  if (table == null) throw StateError('unknown table $tableName');
+  final out = <String, Map<String, Object?>>{};
+  if (primaryKeys.isEmpty) return out;
+  final columns = table.columns.map((c) => '"$c"').join(', ');
+  const page = 100;
+  for (var start = 0; start < primaryKeys.length; start += page) {
+    final end = start + page > primaryKeys.length
+        ? primaryKeys.length
+        : start + page;
+    final chunk = primaryKeys.sublist(start, end);
+    final where = StringBuffer();
+    final variables = <Variable>[];
+    if (table.primaryKey.length == 1) {
+      final column = '"${table.primaryKey.first}"';
+      where.write(
+        '$column IN (${List<String>.filled(chunk.length, '?').join(', ')})',
+      );
+      for (final pk in chunk) {
+        variables.add(
+          Variable<Object>(_toSql(table, table.primaryKey.first, pk.first)),
+        );
+      }
+    } else {
+      for (var i = 0; i < chunk.length; i++) {
+        if (i > 0) where.write(' OR ');
+        where.write('(');
+        for (var j = 0; j < table.primaryKey.length; j++) {
+          if (j > 0) where.write(' AND ');
+          where.write('"${table.primaryKey[j]}" = ?');
+          variables.add(
+            Variable<Object>(_toSql(table, table.primaryKey[j], chunk[i][j])),
+          );
+        }
+        where.write(')');
+      }
+    }
+    final rows = await db
+        .customSelect(
+          'SELECT $columns FROM "$tableName" WHERE $where',
+          variables: variables,
+        )
+        .get();
+    for (final row in rows) {
+      final data = sqlRow(table, row.data);
+      out[encodePk(primaryKeyOf(table, data))] = data;
+    }
+  }
+  return out;
+}

@@ -96,6 +96,24 @@ class FakeServer extends http.BaseClient {
   int pushCalls = 0;
   int pullCalls = 0;
 
+  /// When set, a refresh answers 400 with this error code.
+  String? refreshErrorCode;
+
+  /// When set, setting a password answers 422 with this error code.
+  String? passwordErrorCode;
+
+  /// The redirect_to the last resend asked for.
+  String? lastResendRedirect;
+
+  /// When true, every commit answers "behind".
+  bool commitBehind = false;
+
+  /// The next commit succeeds, but its answer is lost.
+  bool loseCommitAnswer = false;
+
+  /// The next commit succeeds, then answers "epoch".
+  bool failCommitEpochOnce = false;
+
   final Map<String, FakeUser> usersByEmail = <String, FakeUser>{};
   final Map<String, FakeUser> usersById = <String, FakeUser>{};
   final Map<String, FakeSession> sessions = <String, FakeSession>{};
@@ -269,6 +287,7 @@ class FakeServer extends http.BaseClient {
         });
 
       case '/auth/v1/resend':
+        lastResendRedirect = query['redirect_to'];
         return _json(200, <String, Object?>{});
 
       case '/auth/v1/recover':
@@ -303,6 +322,11 @@ class FakeServer extends http.BaseClient {
         }
         if (grant == 'refresh_token') {
           refreshCalls++;
+          if (refreshErrorCode != null) {
+            return _json(400, <String, Object?>{
+              'error_code': refreshErrorCode,
+            });
+          }
           final refresh = body['refresh_token'];
           final id = refresh is String ? refreshTokens[refresh] : null;
           final session = id == null ? null : sessions[id];
@@ -324,6 +348,11 @@ class FakeServer extends http.BaseClient {
         }
         final password = body['password'];
         if (password is String) {
+          if (passwordErrorCode != null) {
+            return _json(422, <String, Object?>{
+              'error_code': passwordErrorCode,
+            });
+          }
           usersById[session.userId]?.password = password;
         }
         final user = usersById[session.userId]!;
@@ -466,6 +495,12 @@ class FakeServer extends http.BaseClient {
         return _json(200, n);
 
       case 'commit_epoch':
+        if (commitBehind) {
+          return _json(409, <String, Object?>{
+            'message': 'behind',
+            'code': 'PT409',
+          });
+        }
         final pEpoch = body['p_epoch'];
         final seen = body['p_seen'];
         if (pEpoch is! int || seen is! int) {
@@ -490,6 +525,17 @@ class FakeServer extends http.BaseClient {
         epoch
           ..live = true
           ..synced = _now();
+        if (failCommitEpochOnce) {
+          failCommitEpochOnce = false;
+          return _json(409, <String, Object?>{
+            'message': 'epoch',
+            'code': 'PT409',
+          });
+        }
+        if (loseCommitAnswer) {
+          loseCommitAnswer = false;
+          loseAnswers = 1;
+        }
         return _json(200, _stateOf(userId));
 
       case 'push':
