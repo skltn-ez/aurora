@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../ui/shared/shared.dart';
+import '../online/browser/online_browser_extra.dart';
+import '../online/browser/online_gate_extras.dart';
 import 'browser_app.dart';
 import 'browser_env.dart';
 import 'browser_history.dart';
@@ -80,14 +82,10 @@ class _OnlineBody extends StatefulWidget {
 }
 
 class _OnlineBodyState extends State<_OnlineBody> {
-  static const OnlineBrowserState _noInternet = OnlineBrowserState(
-    OnlineGate.signIn,
-    noInternet: true,
-  );
-
   late OnlineBrowserState _state;
   late BrowserHistory _history;
   StreamSubscription<OnlineBrowserState>? _sub;
+  StreamSubscription<void>? _tabSub;
   BrowserSession? _session;
   BrowserEnv? _env;
   ProviderContainer? _container;
@@ -98,7 +96,9 @@ class _OnlineBodyState extends State<_OnlineBody> {
   void initState() {
     super.initState();
     _history = widget.history ?? createBrowserHistory();
-    _state = widget.browser?.state ?? _noInternet;
+    _state =
+        widget.browser?.state ??
+        const OnlineBrowserState(OnlineGate.signIn, noInternet: true);
     _listen();
     _syncSession();
   }
@@ -108,8 +108,12 @@ class _OnlineBodyState extends State<_OnlineBody> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.browser != widget.browser) {
       unawaited(_sub?.cancel());
+      unawaited(_tabSub?.cancel());
       _sub = null;
-      _state = widget.browser?.state ?? _noInternet;
+      _tabSub = null;
+      _state =
+          widget.browser?.state ??
+          const OnlineBrowserState(OnlineGate.signIn, noInternet: true);
       _listen();
       _syncSession();
     }
@@ -119,6 +123,14 @@ class _OnlineBodyState extends State<_OnlineBody> {
     final OnlineBrowser? browser = widget.browser;
     if (browser == null) return;
     _sub = browser.watch().listen(_onState, onError: (_) {});
+    final OnlineTabsBrowser? tabs = browser is OnlineTabsBrowser
+        ? browser as OnlineTabsBrowser
+        : null;
+    if (tabs != null) {
+      _tabSub = tabs.tabChanges.listen((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   void _onState(OnlineBrowserState next) {
@@ -130,6 +142,7 @@ class _OnlineBodyState extends State<_OnlineBody> {
   @override
   void dispose() {
     unawaited(_sub?.cancel());
+    unawaited(_tabSub?.cancel());
     final BrowserSession? session = _session;
     if (session != null) unawaited(session.close());
     _container?.dispose();
@@ -205,19 +218,25 @@ class _OnlineBodyState extends State<_OnlineBody> {
   @override
   Widget build(BuildContext context) {
     final OnlineBrowser? browser = widget.browser;
+    final OnlineTabsBrowser? tabs = browser is OnlineTabsBrowser
+        ? browser as OnlineTabsBrowser
+        : null;
+    if (tabs != null && tabs.heldByAnotherTab) {
+      return _gatePage(context, OnlineAnotherTabPage(browser: tabs));
+    }
     final bool open = browser != null && _state.gate == OnlineGate.open;
     setUnloadWarning(open && _state.sync.waiting > 0);
 
     if (!open) {
-      if (browser != null && _state.gate == OnlineGate.opening) {
+      if (browser == null) {
+        return _gatePage(context, const OnlineServiceUnavailablePage());
+      }
+      if (_state.gate == OnlineGate.opening) {
         return _openingPage(context);
       }
       return _gatePage(
         context,
-        OnlineGatePage(
-          browser: browser,
-          state: browser == null ? _noInternet : _state,
-        ),
+        OnlineGatePage(browser: browser, state: _state),
       );
     }
 
