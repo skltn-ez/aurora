@@ -19,8 +19,8 @@ DateTime _at(int hour, [int minute = 0]) =>
     DateTime(2025, 12, 22, hour, minute);
 
 void main() {
-  test('the design has 36 lines, copied exactly', () {
-    expect(_allPools.fold<int>(0, (int n, List<String> p) => n + p.length), 36);
+  test('the design has 74 lines, copied exactly', () {
+    expect(_allPools.fold<int>(0, (int n, List<String> p) => n + p.length), 74);
     expect(greetMorning, <String>[
       'Morning, {n}',
       "Look who's up",
@@ -28,6 +28,14 @@ void main() {
       'Coffee first, {n}?',
       'New day, same us',
       'Up before your alarm?',
+      "Oh, it's you. Yay!",
+      "Let's do this, {n}",
+      'Plot twist: morning',
+      'Stretch first, {n}',
+      'Blink twice if awake',
+      'Hi, sleepyhead',
+      "Sun's up, so are we",
+      'Fresh day, {n}',
     ]);
     expect(greetAfternoon, <String>[
       'Hey, {n}',
@@ -36,6 +44,14 @@ void main() {
       'Post-lunch slump?',
       "How's it going, {n}?",
       'Still winning?',
+      'What did I miss?',
+      'There you are, {n}',
+      'Psst. Hi, {n}',
+      'Fancy seeing you here',
+      'I was just tidying',
+      'The plot thickens, {n}',
+      'Miss me?',
+      "Ta-da, it's me",
     ]);
     expect(greetEvening, <String>[
       'Evening, {n}',
@@ -44,6 +60,14 @@ void main() {
       'You made it, {n}',
       'Look at you go',
       'Dinner sorted?',
+      'Shoes off, {n}',
+      'Slow mode: on',
+      'What a day, {n}',
+      'Roll the credits',
+      "Blanket o'clock",
+      'Soft landing, {n}',
+      'Feet up, {n}?',
+      'The sofa misses you',
     ]);
     expect(greetNight, <String>[
       'Still up, {n}?',
@@ -52,21 +76,43 @@ void main() {
       'Tomorrow can wait',
       'Just us, then',
       'Night shift, {n}?',
+      "Shh, I'm whispering",
+      'Moon says hi, {n}',
+      'Hello, night owl',
+      'One more scroll?',
     ]);
     expect(greetDone, <String>[
       'All done. Show-off.',
       'Nothing left. Suspicious.',
       'Gold star, {n}',
       'List: defeated',
+      'Mic drop, {n}',
+      'Now we dance',
+      'Tick, tick, boom',
     ]);
     expect(greetEmpty, <String>[
       'Blissfully empty',
       'Plans? What plans?',
       'All yours, {n}',
+      'So much nothing',
+      'A blank page, {n}',
     ]);
-    expect(greetMonday, <String>['Monday. We meet again.']);
-    expect(greetFriday, <String>['Friday! Finally.', 'Almost weekend, {n}']);
-    expect(greetWeekend, <String>['No alarms, right?', 'Weekend mode, {n}']);
+    expect(greetMonday, <String>[
+      'Monday. We meet again.',
+      'Monday, but make it fun',
+      'Be nice, Monday',
+    ]);
+    expect(greetFriday, <String>[
+      'Friday! Finally.',
+      'Almost weekend, {n}',
+      'Friday feeling, {n}?',
+    ]);
+    expect(greetWeekend, <String>[
+      'No alarms, right?',
+      'Weekend mode, {n}',
+      'Pyjamas count, {n}',
+      "Today's plan: vibes",
+    ]);
   });
 
   group('greetWith', () {
@@ -145,12 +191,12 @@ void main() {
         greetingLines(GreetingPool.morning, monday),
         containsAll(greetMonday),
       );
-      expect(greetingLines(GreetingPool.morning, monday).length, 7);
+      expect(greetingLines(GreetingPool.morning, monday).length, 17);
       expect(
         greetingLines(GreetingPool.afternoon, friday),
         containsAll(greetFriday),
       );
-      expect(greetingLines(GreetingPool.afternoon, friday).length, 8);
+      expect(greetingLines(GreetingPool.afternoon, friday).length, 17);
       expect(
         greetingLines(GreetingPool.morning, saturday),
         containsAll(greetWeekend),

@@ -95,6 +95,14 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 24 Dec | 75a backup size, export message, silent reminder failures | OpenCode, Freepi deepseek-v4.1-flash | logic | half | the code it wrote was right, but it stopped to ask twice and did not compile | 8 min |
 | 24 Dec | 75b finishing 75a, with tests | Agentastic, Particle-1, high | logic | yes, with a small fix | all parts and tests right; one internal note would have shown in History. Guest use ended during its last test run: the service now asks for an account | 10 min |
 | 24 Dec | 76 food ideas, protein on the card, no full highlight | OpenCode, coarena gpt-6-luna | logic | yes, with fixes | quick and tidy; read "have" as a food word and guessed one test number | 11 min |
+| 24 Dec | 77a countdown notifications | Agentastic, Particle-1, high | logic | yes, with fixes | solid, 2,889 tests run by itself; a first countdown vanished before the notification permission was given | |
+| 24 Dec | 77b countdowns in Talk | Agentastic, Particle-1, high | logic | half | the engine was right, but the sentence reader was rewritten: "the timer broke 20 minutes ago" started a timer | |
+| 24 Dec | 78 update check without the GitHub API | Agentastic, Particle-1, high | logic | yes, with a small fix | careful with errors and waiting times | |
+| 24 Dec | 79 Settings in four groups | Agentastic, Particle-1, high | screens | yes | matches the design | |
+| 24 Dec | 80a the assistant faces | Agentastic, Particle-1, high | screens | yes, one colour changed | exact shapes, still while nothing moves, good tests | |
+| 24 Dec | 80b Talk opens in the box | Agentastic, Particle-1, high | screens | yes | late voice events can not touch the box; many tests | |
+| 24 Dec | 80c live Deepgram words | Agentastic, Particle-1, high | logic | yes, with a small fix | a connection that opened late stayed open | |
+| 24 Dec | 81 playful greetings | Agentastic, Particle-1, high | screens | yes | 38 more lines added afterwards | |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

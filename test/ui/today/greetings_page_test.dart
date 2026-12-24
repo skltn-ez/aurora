@@ -72,6 +72,16 @@ Future<Env> _pump(
 
 void _noop() {}
 
+/// Taps through the pool, at most once around, to a line with [name] in it.
+Future<void> _tapToName(WidgetTester tester, String name) async {
+  for (int i = 0; i < 2 * greetEmpty.length; i++) {
+    if (_greeting(tester).contains(name)) return;
+    await tester.tap(find.byType(GreetingTitle));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }
+}
+
 String _greeting(WidgetTester tester) =>
     tester.widget<GreetingTitle>(find.byType(GreetingTitle)).text;
 
@@ -300,6 +310,7 @@ void main() {
     final Env env = await _pump(tester, seed: 4);
     await env.settings.setString(SettingKeys.userName, 'Devin');
     await tester.pumpAndSettle();
+    await _tapToName(tester, 'Devin');
     expect(_greeting(tester), contains('Devin'));
   });
 
@@ -402,6 +413,7 @@ void main() {
         'Bartholomew Longname',
       );
       await tester.pumpAndSettle();
+      await _tapToName(tester, 'Bartholomew');
       expect(_greeting(tester), contains('Bartholomew'));
       expect(tester.takeException(), isNull);
     });
