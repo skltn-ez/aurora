@@ -112,6 +112,9 @@ jobs:
       - name: Fetch packages
         run: flutter pub get
 
+      - name: Build the browser version
+        run: dart run tool/build_web_bundle.dart
+
       - name: Build the arm64 release APK
         env:
           AURORA_KEYSTORE_PASSWORD: ${{ secrets.AURORA_KEYSTORE_PASSWORD }}
@@ -158,6 +161,7 @@ jobs:
             echo "$BADGING" | grep -q "name='com.skltn.aurora'" || { echo "::error::The $KIND APK has the wrong package name."; exit 1; }
             echo "$BADGING" | grep -q "versionCode='$CODE'" || { echo "::error::The $KIND APK has the wrong version code."; exit 1; }
             echo "$BADGING" | grep -q "versionName='$NAME'" || { echo "::error::The $KIND APK has the wrong version name."; exit 1; }
+            unzip -l "$APK" assets/flutter_assets/assets/web/aurora_web.bin > /dev/null || { echo "::error::The $KIND APK has no browser version, so Use on your computer would be missing."; exit 1; }
             # The shrinker removed this icon until 0.1.6, and then no reminder can be set.
             "$AAPT2" dump resources "$APK" | grep -q "drawable/ic_notification" || { echo "::error::The $KIND APK has no notification icon, so no reminder can ring."; exit 1; }
             echo "$KIND APK: signed, package and version checked."

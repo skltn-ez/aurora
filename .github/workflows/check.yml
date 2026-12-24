@@ -47,5 +47,8 @@ jobs:
       - name: Run all tests
         run: flutter test
 
+      - name: Build the browser version
+        run: dart run tool/build_web_bundle.dart
+
       - name: Build the debug APK
         run: flutter build apk --debug
