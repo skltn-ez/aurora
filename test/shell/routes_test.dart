@@ -6,6 +6,7 @@ import 'package:aurora/shell/shell_keys.dart';
 import 'package:aurora/shell/shell_screen.dart';
 import 'package:aurora/shell/shell_tab.dart';
 import 'package:aurora/ui/insights/analytics_pane.dart';
+import 'package:aurora/ui/money/wishlist_page.dart';
 import 'package:aurora/ui/habits/habits_page.dart';
 import 'package:aurora/ui/photo/photo_page.dart';
 import 'package:aurora/ui/settings/settings_page.dart';
@@ -91,6 +92,30 @@ void main() {
       tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
       isTrue,
     );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Money opens the Wishlist page and back returns to Money', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+
+    ProviderScope.containerOf(tester.element(find.byType(ShellScreen)))
+        .read(shellTabProvider.notifier)
+        .select(ShellTabIndex.money);
+    await settle(tester);
+    await tester.tap(find.bySemanticsLabel('Wishlist'));
+    await settle(tester);
+    expect(find.byType(WishlistPage), findsOneWidget);
+    expect(find.byType(AuroraDock), findsNothing);
+
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(WishlistPage), findsNothing);
+    expect(find.byType(AuroraDock), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

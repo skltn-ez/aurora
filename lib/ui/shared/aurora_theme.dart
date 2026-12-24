@@ -49,6 +49,7 @@ class AuroraColors {
     required this.actionBlue,
     required this.orange,
     required this.lime,
+    required this.saved,
     required this.green,
     required this.switchOff,
     required this.boxEdge,
@@ -110,6 +111,9 @@ class AuroraColors {
   final Color actionBlue;
   final Color orange;
   final Color lime;
+
+  /// The darker lime for money set aside for wishes, readable in both modes.
+  final Color saved;
   final Color green;
   final Color switchOff;
   final Color boxEdge;
@@ -161,6 +165,7 @@ class AuroraColors {
     actionBlue: Color(0xFF1F6BFF),
     orange: Color(0xFFF08A24),
     lime: Color(0xFF93D90A),
+    saved: Color(0xFF5B8A00),
     green: Color(0xFF14774F),
     switchOff: Color(0xFF8A919B),
     boxEdge: Color(0xFF8A919B),
@@ -213,6 +218,7 @@ class AuroraColors {
     actionBlue: Color(0xFF1F6BFF),
     orange: Color(0xFFF08A24),
     lime: Color(0xFF93D90A),
+    saved: Color(0xFFA6D64A),
     green: Color(0xFF14774F),
     switchOff: Color(0xFF8A919B),
     boxEdge: Color(0xFF8A919B),
@@ -266,6 +272,7 @@ class AuroraColors {
       actionBlue: c(a.actionBlue, b.actionBlue),
       orange: c(a.orange, b.orange),
       lime: c(a.lime, b.lime),
+      saved: c(a.saved, b.saved),
       green: c(a.green, b.green),
       switchOff: c(a.switchOff, b.switchOff),
       boxEdge: c(a.boxEdge, b.boxEdge),
@@ -320,6 +327,7 @@ class AuroraColors {
     Color? actionBlue,
     Color? orange,
     Color? lime,
+    Color? saved,
     Color? green,
     Color? switchOff,
     Color? boxEdge,
@@ -370,6 +378,7 @@ class AuroraColors {
       actionBlue: actionBlue ?? this.actionBlue,
       orange: orange ?? this.orange,
       lime: lime ?? this.lime,
+      saved: saved ?? this.saved,
       green: green ?? this.green,
       switchOff: switchOff ?? this.switchOff,
       boxEdge: boxEdge ?? this.boxEdge,

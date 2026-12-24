@@ -57,6 +57,8 @@ class ShellActions {
 
   void openAnalytics() => context.push('/analytics');
 
+  void openWishlist() => context.push('/money/wishlist');
+
   void openSettings({String? pane}) =>
       context.push(pane == null ? '/settings' : '/settings?pane=$pane');
 

@@ -19,6 +19,10 @@ GoRouter buildAuroraRouter() => GoRouter(
       builder: (context, state) => const BarcodeRoute(),
     ),
     GoRoute(path: '/agenda', builder: (context, state) => const AgendaRoute()),
+    GoRoute(
+      path: '/money/wishlist',
+      builder: (context, state) => const WishlistRoute(),
+    ),
     GoRoute(path: '/habits', builder: (context, state) => const HabitsRoute()),
     GoRoute(
       path: '/settings',

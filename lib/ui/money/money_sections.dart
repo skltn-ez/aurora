@@ -19,6 +19,7 @@ class MoneySummaryCard extends StatelessWidget {
     required this.today,
     required this.onAddExpense,
     required this.onScanReceipt,
+    required this.onOpenWishlist,
   });
 
   final MonthBudget budget;
@@ -27,6 +28,7 @@ class MoneySummaryCard extends StatelessWidget {
   final String today;
   final VoidCallback onAddExpense;
   final VoidCallback? onScanReceipt;
+  final VoidCallback onOpenWishlist;
 
   String _fmt(int minor) => formatMinor(minor, currency: currency);
 
@@ -44,124 +46,193 @@ class MoneySummaryCard extends StatelessWidget {
         : left > 0
         ? 'About ${formatWhole(budget.perDayMinor, currency: currency)} a day until ${endOfMonthLabel(today)}'
         : 'Your budget is ${_fmt(budget.budgetMinor)} a month';
-    final double fraction = budget.budgetMinor <= 0
+    final int aside = budget.asideMinor;
+    final bool hasAside = aside != 0;
+    final bool savedPositive = aside > 0;
+    final int budgetMinor = budget.budgetMinor;
+    final double spentFraction = budgetMinor <= 0
         ? 0
-        : budget.spentMinor / budget.budgetMinor;
+        : (budget.spentMinor / budgetMinor).clamp(0.0, 1.0).toDouble();
+    final double savedFraction = budgetMinor <= 0 || aside <= 0
+        ? 0
+        : (aside / budgetMinor).clamp(0.0, 1.0 - spentFraction).toDouble();
+    final TextStyle labelStyle = theme.text.body15.copyWith(color: c.mute);
+    final TextStyle amountStyle = labelStyle.copyWith(
+      color: c.ink,
+      fontWeight: FontWeight.w600,
+    );
+
+    Widget legendRow({
+      required String label,
+      required String amount,
+      Color? dot,
+      VoidCallback? onTap,
+    }) {
+      final Widget content = Text.rich(
+        TextSpan(
+          style: labelStyle,
+          children: <InlineSpan>[
+            TextSpan(text: '$label '),
+            TextSpan(text: amount, style: amountStyle),
+          ],
+        ),
+        maxLines: 1,
+        softWrap: false,
+      );
+      final Widget row = Row(
+        children: <Widget>[
+          Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: dot ?? const Color(0x00000000),
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 10),
+          if (onTap == null)
+            Expanded(child: content)
+          else ...<Widget>[
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: labelStyle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(amount, maxLines: 1, style: amountStyle),
+          ],
+        ],
+      );
+      if (onTap == null) {
+        return Semantics(
+          container: true,
+          label: '$label $amount',
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 30),
+              child: Align(alignment: Alignment.centerLeft, child: row),
+            ),
+          ),
+        );
+      }
+      return AuroraPressable(
+        onTap: onTap,
+        semanticLabel: '$label $amount. Open wishlist',
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Align(alignment: Alignment.centerLeft, child: row),
+        ),
+      );
+    }
 
     return AuroraCard(
       radius: theme.radii.r28,
       padding: const EdgeInsets.all(20),
-      child: Semantics(
-        container: true,
-        label: '$headline. $sub',
-        child: ExcludeSemantics(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                headline,
-                style: theme.text.stat26.copyWith(color: over ? c.red : c.ink),
-              ),
-              const SizedBox(height: 4),
-              Text(sub, style: theme.text.body16.copyWith(color: c.mute)),
-              const SizedBox(height: 18),
-              AuroraProgressBar(
-                value: fraction,
-                height: 36,
-                color: over ? c.red : c.lime,
-                trackColor: c.track,
-              ),
-              const SizedBox(height: 14),
-              // The two totals sit side by side with at least 12 px between
-              // them. Each amount is measured so it never breaks between
-              // "Rs" and its number; when both do not fit on one line,
-              // Income moves under Expense, left aligned.
-              LayoutBuilder(
-                builder: (BuildContext context, BoxConstraints constraints) {
-                  final TextStyle labelStyle = theme.text.body15.copyWith(
-                    color: c.mute,
-                  );
-                  final TextStyle amountStyle = labelStyle.copyWith(
-                    color: c.ink,
-                    fontWeight: FontWeight.w600,
-                  );
-                  final TextScaler scaler = MediaQuery.textScalerOf(context);
-                  final TextStyle base = DefaultTextStyle.of(context).style
-                      .merge(labelStyle);
-                  double widthOf(String text, TextStyle style) => (TextPainter(
-                    text: TextSpan(text: text, style: base.merge(style)),
-                    textDirection: TextDirection.ltr,
-                    textScaler: scaler,
-                    maxLines: 1,
-                  )..layout()).width;
-                  Widget amount(String label, String value) => Text.rich(
-                    TextSpan(
-                      style: labelStyle,
-                      children: <InlineSpan>[
-                        TextSpan(text: '$label '),
-                        TextSpan(text: value, style: amountStyle),
-                      ],
-                    ),
-                    maxLines: 1,
-                    softWrap: false,
-                  );
-                  final String expense = _fmt(budget.spentMinor);
-                  final String income = _fmt(incomeMinor);
-                  final double expenseWidth =
-                      widthOf('Expense ', labelStyle) +
-                      widthOf(expense, amountStyle);
-                  final double incomeWidth =
-                      widthOf('Income ', labelStyle) +
-                      widthOf(income, amountStyle);
-                  final bool oneLine =
-                      expenseWidth + 12 + incomeWidth <= constraints.maxWidth;
-                  if (oneLine) {
-                    // Income keeps its place at the right edge; the spacer
-                    // leaves at least the 12 px the fit check asked for.
-                    return Row(
-                      children: <Widget>[
-                        amount('Expense', expense),
-                        const Spacer(),
-                        amount('Income', income),
-                      ],
-                    );
-                  }
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      amount('Expense', expense),
-                      const SizedBox(height: 2),
-                      amount('Income', income),
-                    ],
-                  );
-                },
-              ),
-              const SizedBox(height: 18),
-              Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Semantics(
+            container: true,
+            label: '$headline. $sub',
+            child: ExcludeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Expanded(
-                    child: AuroraPillButton(
-                      label: 'Add expense',
-                      minHeight: 52,
-                      expanded: true,
-                      onPressed: onAddExpense,
+                  Text(
+                    headline,
+                    style: theme.text.stat26.copyWith(
+                      color: over ? c.red : c.ink,
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: AuroraPillButton(
-                      label: 'Scan a receipt',
-                      kind: AuroraPillButtonKind.soft,
-                      minHeight: 52,
-                      expanded: true,
-                      onPressed: onScanReceipt,
-                    ),
-                  ),
+                  const SizedBox(height: 4),
+                  Text(sub, style: theme.text.body16.copyWith(color: c.mute)),
                 ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Semantics(
+            label:
+                'Budget bar. Spent ${_fmt(budget.spentMinor)}'
+                '${hasAside ? ', ${savedPositive ? 'saved for wishes' : 'taken back from wishes'} ${_fmt(aside.abs())}' : ''}.',
+            child: ExcludeSemantics(
+              child: SizedBox(
+                height: 36,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: LayoutBuilder(
+                    builder: (BuildContext context, BoxConstraints box) {
+                      final double width = box.maxWidth.isFinite
+                          ? box.maxWidth
+                          : 0;
+                      return Row(
+                        children: <Widget>[
+                          if (spentFraction > 0)
+                            SizedBox(
+                              width: width * spentFraction,
+                              child: ColoredBox(color: over ? c.red : c.lime),
+                            ),
+                          if (savedFraction > 0) ...<Widget>[
+                            if (spentFraction > 0) const SizedBox(width: 2),
+                            SizedBox(
+                              width: (width * savedFraction - 2)
+                                  .clamp(0.0, double.infinity)
+                                  .toDouble(),
+                              child: ColoredBox(color: c.saved),
+                            ),
+                          ],
+                          Expanded(child: ColoredBox(color: c.track)),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          legendRow(
+            label: 'Expense',
+            amount: _fmt(budget.spentMinor),
+            dot: over ? c.red : c.lime,
+          ),
+          if (hasAside)
+            legendRow(
+              label: savedPositive
+                  ? 'Saved for wishes'
+                  : 'Taken back from wishes',
+              amount: _fmt(aside.abs()),
+              dot: c.saved,
+              onTap: onOpenWishlist,
+            ),
+          legendRow(label: 'Income', amount: _fmt(incomeMinor)),
+          const SizedBox(height: 18),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: AuroraPillButton(
+                  label: 'Add expense',
+                  minHeight: 52,
+                  expanded: true,
+                  onPressed: onAddExpense,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: AuroraPillButton(
+                  label: 'Scan a receipt',
+                  kind: AuroraPillButtonKind.soft,
+                  minHeight: 52,
+                  expanded: true,
+                  onPressed: onScanReceipt,
+                ),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -176,12 +247,16 @@ class CategoriesCard extends StatelessWidget {
     required this.currency,
     required this.onOpenCategory,
     required this.onAddCategory,
+    this.asideMinor = 0,
+    this.onOpenWishlist,
   });
 
   final List<CategorySpend> categories;
   final String currency;
   final ValueChanged<String> onOpenCategory;
   final VoidCallback onAddCategory;
+  final int asideMinor;
+  final VoidCallback? onOpenWishlist;
 
   String _fmt(int minor) => formatMinor(minor, currency: currency);
 
@@ -222,6 +297,26 @@ class CategoriesCard extends StatelessWidget {
               ),
             ],
           ),
+          if (asideMinor > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 4),
+              child: AuroraPressable(
+                onTap: onOpenWishlist,
+                semanticLabel:
+                    'You saved ${_fmt(asideMinor)} for wishes, so there is '
+                    'that much less to spend across these. Open wishlist',
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'You saved ${_fmt(asideMinor)} for wishes, so there is that much less to spend across these.',
+                      style: theme.text.body15.copyWith(color: c.mute),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           if (categories.isEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 6),

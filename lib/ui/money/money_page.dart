@@ -3,6 +3,7 @@
 library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app_providers.dart';
@@ -19,10 +20,22 @@ import 'transaction_sheet.dart';
 
 /// Money tab. Leaves room at the bottom for the dock, which the shell draws.
 class MoneyPage extends ConsumerWidget {
-  const MoneyPage({super.key, this.onScanReceipt});
+  const MoneyPage({super.key, this.onScanReceipt, this.onOpenWishlist});
 
   /// Opens the receipt scanner. The page does not change tabs itself.
   final VoidCallback? onScanReceipt;
+
+  /// Opens the Wishlist page. When null the page pushes its route itself.
+  final VoidCallback? onOpenWishlist;
+
+  void _openWishlist(BuildContext context) {
+    final VoidCallback? open = onOpenWishlist;
+    if (open != null) {
+      open();
+      return;
+    }
+    GoRouter.maybeOf(context)?.push('/money/wishlist');
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,13 +71,33 @@ class MoneyPage extends ConsumerWidget {
 
     final List<Widget> children = <Widget>[
       Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 6, 2),
-        child: Column(
+        padding: const EdgeInsets.fromLTRB(6, 0, 0, 2),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            AuroraScriptTitle('Money', style: theme.text.script38),
-            const SizedBox(height: 4),
-            Text(monthName, style: theme.text.body16.copyWith(color: c.mute)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  AuroraScriptTitle('Money', style: theme.text.script38),
+                  const SizedBox(height: 4),
+                  Text(
+                    monthName,
+                    style: theme.text.body16.copyWith(color: c.mute),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            AuroraIconButton(
+              icon: Icon(Icons.favorite_border, size: 24, color: c.ink),
+              semanticLabel: 'Wishlist',
+              onPressed: () => _openWishlist(context),
+              backgroundColor: c.card,
+              foregroundColor: c.ink,
+              iconSize: 24,
+              visualSize: 48,
+            ),
           ],
         ),
       ),
@@ -109,6 +142,7 @@ class MoneyPage extends ConsumerWidget {
           today: today,
           onAddExpense: () => showAddMoneySheet(context),
           onScanReceipt: onScanReceipt,
+          onOpenWishlist: () => _openWishlist(context),
         ),
       );
       if (tipsOn && openTips.isNotEmpty) {
@@ -135,6 +169,8 @@ class MoneyPage extends ConsumerWidget {
           onOpenCategory: (String id) =>
               showCategorySheet(context, categoryId: id),
           onAddCategory: () => showCategorySheet(context),
+          asideMinor: b.asideMinor,
+          onOpenWishlist: () => _openWishlist(context),
         ),
       );
       children.add(

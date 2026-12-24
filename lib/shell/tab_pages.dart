@@ -55,8 +55,10 @@ class MoneyTab extends ConsumerWidget {
   final ShellActions actions;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) =>
-      MoneyPage(onScanReceipt: actions.scanReceipt);
+  Widget build(BuildContext context, WidgetRef ref) => MoneyPage(
+    onScanReceipt: actions.scanReceipt,
+    onOpenWishlist: actions.openWishlist,
+  );
 }
 
 /// Insights.

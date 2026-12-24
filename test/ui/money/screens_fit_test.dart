@@ -15,6 +15,10 @@ import 'package:aurora/ui/insights/insights_page.dart';
 import 'package:aurora/ui/money/add_money_sheet.dart';
 import 'package:aurora/ui/money/category_sheet.dart';
 import 'package:aurora/ui/money/money_page.dart';
+import 'package:aurora/ui/money/wish_form_sheet.dart';
+import 'package:aurora/ui/money/wish_providers.dart';
+import 'package:aurora/ui/money/wish_sheet.dart';
+import 'package:aurora/ui/money/wishlist_page.dart';
 import 'package:aurora/ui/photo/no_photo_reader_sheet.dart';
 import 'package:aurora/ui/photo/photo_page.dart';
 import 'package:aurora/ui/photo/photo_ports.dart';
@@ -163,6 +167,34 @@ Future<String> _ownCategoryId(Env env) async {
     if (!cat.builtin && cat.kind == 'expense') return cat.id;
   }
   throw StateError('no own category was seeded');
+}
+
+/// Wishes with names that cannot fit: one active, one ready, one bought.
+Future<({String active, String ready})> _seedWishes(Env env) async {
+  final Wish active = await env.wishes.addWish(
+    name: _oneWord,
+    priceMinor: 4000000,
+    plan: 'time',
+    targetMonth: '2026-06',
+    savedAlreadyMinor: 1200000,
+    note: _fiveWords,
+  );
+  final Wish ready = await env.wishes.addWish(
+    name: _fiveWords,
+    priceMinor: 500000,
+    plan: 'amount',
+    monthlyMinor: 500000,
+    savedAlreadyMinor: 500000,
+  );
+  final Wish bought = await env.wishes.addWish(
+    name: _fiveWords,
+    priceMinor: 650000,
+    plan: 'time',
+    targetMonth: '2026-02',
+    savedAlreadyMinor: 650000,
+  );
+  await env.wishes.buyWish(bought.id, 620000);
+  return (active: active.id, ready: ready.id);
 }
 
 /// A bill, two spending rows and a meal, all with names that cannot fit.
@@ -435,6 +467,96 @@ void main() {
       if (photo.evaluate().isNotEmpty) {
         _expectOnScreen(tester, 'Photograph lunch', fit.size);
       }
+    });
+  }
+
+  const List<_Case> wishCases = <_Case>[
+    _Case(Size(320, 640), 2.0, Brightness.light),
+    _Case(Size(320, 640), 2.0, Brightness.dark),
+  ];
+
+  for (final _Case fit in wishCases) {
+    testWidgets('Money page with wish savings fits, ${fit.tag}', (
+      WidgetTester tester,
+    ) async {
+      final Env env = await _seeded();
+      addTearDown(env.close);
+      await _seedWishes(env);
+      await _pump(tester, env, const MoneyPage(), fit: fit);
+      await _scrollThrough(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Wishlist page fits, ${fit.tag}', (WidgetTester tester) async {
+      final Env env = await _seeded();
+      addTearDown(env.close);
+      await _seedWishes(env);
+      await _pump(tester, env, WishlistPage(onBack: _noop), fit: fit);
+      await _scrollThrough(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Wish form sheet fits, ${fit.tag}', (
+      WidgetTester tester,
+    ) async {
+      final Env env = await _seeded();
+      addTearDown(env.close);
+      await _seedWishes(env);
+      await _pump(tester, env, WishlistPage(onBack: _noop), fit: fit);
+      unawaited(showWishFormSheet(tester.element(find.byType(WishlistPage))));
+      await tester.pumpAndSettle();
+      await _scrollThrough(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Wish sheet fits, ${fit.tag}', (WidgetTester tester) async {
+      final Env env = await _seeded();
+      addTearDown(env.close);
+      final ({String active, String ready}) ids = await _seedWishes(env);
+      await _pump(tester, env, WishlistPage(onBack: _noop), fit: fit);
+      unawaited(
+        showWishSheet(tester.element(find.byType(WishlistPage)), ids.active),
+      );
+      await tester.pumpAndSettle();
+      await _scrollThrough(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Buy wish sheet fits, ${fit.tag}', (WidgetTester tester) async {
+      final Env env = await _seeded();
+      addTearDown(env.close);
+      final ({String active, String ready}) ids = await _seedWishes(env);
+      await _pump(tester, env, WishlistPage(onBack: _noop), fit: fit);
+      final ProviderContainer container = ProviderScope.containerOf(
+        tester.element(find.byType(WishlistPage)),
+      );
+      final WishlistData data = (await tester.runAsync(
+        () => container.read(wishlistProvider.future),
+      ))!;
+      final WishView view = wishViewOf(data, ids.ready)!;
+      unawaited(
+        showWishBuySheet(tester.element(find.byType(WishlistPage)), view),
+      );
+      await tester.pumpAndSettle();
+      await _scrollThrough(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Bought wish sheet fits, ${fit.tag}', (
+      WidgetTester tester,
+    ) async {
+      final Env env = await _seeded();
+      addTearDown(env.close);
+      await _seedWishes(env);
+      final List<Wish> wishes = await env.wishes.wishes();
+      final Wish bought = wishes.firstWhere((Wish w) => w.doneDay != null);
+      await _pump(tester, env, WishlistPage(onBack: _noop), fit: fit);
+      unawaited(
+        showWishSheet(tester.element(find.byType(WishlistPage)), bought.id),
+      );
+      await tester.pumpAndSettle();
+      await _scrollThrough(tester);
+      expect(tester.takeException(), isNull);
     });
   }
 }

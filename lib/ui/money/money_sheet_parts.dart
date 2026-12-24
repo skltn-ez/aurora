@@ -32,7 +32,12 @@ class MoneySheetHeader extends StatelessWidget {
     return Row(
       children: <Widget>[
         Expanded(
-          child: Text(title, style: theme.text.title24.copyWith(color: c.ink)),
+          child: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: theme.text.title24.copyWith(color: c.ink),
+          ),
         ),
         AuroraIconButton(
           icon: Icon(Icons.close, size: 18, color: c.ink),
