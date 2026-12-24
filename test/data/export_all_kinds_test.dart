@@ -50,13 +50,22 @@ void main() {
     final allSchemaTables = source.db.allTables
         .map((table) => table.actualTableName)
         .toSet();
+    // The two sync tables describe this device's place online, not the
+    // user's data, and never travel in an export.
+    const syncTables = {'sync_marks', 'sync_state'};
     expect(
       allSchemaTables.difference({
         ...copiedTables.values.map((table) => table.actualTableName),
+        ...syncTables,
       }),
       isEmpty,
       reason:
           'every current table must be copied or have a code-comment reason',
+    );
+    expect(
+      allSchemaTables.intersection(syncTables),
+      syncTables,
+      reason: 'the sync tables are still expected by this test',
     );
     expect(data.keys.toSet(), copiedTables.keys.toSet());
 

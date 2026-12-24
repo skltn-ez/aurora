@@ -1,4 +1,4 @@
-/// Drift table definitions for Aurora's database (schema version 1).
+/// Drift table definitions for Aurora's database (schema version 6).
 ///
 /// Conventions:
 /// - ids are UUID-like text created in Dart.
@@ -524,6 +524,34 @@ class ChangeLogs extends Table {
 
   /// The change this row undid, if it is an undo row.
   TextColumn get undoOf => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// One per row that is or was online: the local copy of what the server has.
+/// [pk] is the JSON list of primary key values, [sent] a hash of the last
+/// text sent or received. Added in schema version 6.
+@DataClassName('SyncMark')
+class SyncMarks extends Table {
+  TextColumn get tbl => text()();
+  TextColumn get pk => text()();
+  IntColumn get stamp => integer()();
+  BoolColumn get dirty => boolean().withDefault(const Constant(false))();
+  TextColumn get sent => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {tbl, pk};
+}
+
+/// Whether changes are being followed for Aurora online, and the last stamp
+/// handed out. One row, id = 1. Added in schema version 6.
+@DataClassName('SyncStateRow')
+class SyncState extends Table {
+  IntColumn get id => integer()();
+  BoolColumn get following => boolean().withDefault(const Constant(false))();
+  BoolColumn get applying => boolean().withDefault(const Constant(false))();
+  IntColumn get lastStamp => integer().withDefault(const Constant(0))();
 
   @override
   Set<Column> get primaryKey => {id};

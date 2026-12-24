@@ -12,7 +12,7 @@ final class _OtherSchema extends GeneratedDatabase {
   _OtherSchema(super.connection);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 999;
 
   @override
   Iterable<TableInfo<Table, dynamic>> get allTables =>

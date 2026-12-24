@@ -10770,6 +10770,651 @@ class ChangeTargetsCompanion extends UpdateCompanion<ChangeTarget> {
   }
 }
 
+class $SyncMarksTable extends SyncMarks
+    with TableInfo<$SyncMarksTable, SyncMark> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncMarksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _tblMeta = const VerificationMeta('tbl');
+  @override
+  late final GeneratedColumn<String> tbl = GeneratedColumn<String>(
+    'tbl',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pkMeta = const VerificationMeta('pk');
+  @override
+  late final GeneratedColumn<String> pk = GeneratedColumn<String>(
+    'pk',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _stampMeta = const VerificationMeta('stamp');
+  @override
+  late final GeneratedColumn<int> stamp = GeneratedColumn<int>(
+    'stamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dirtyMeta = const VerificationMeta('dirty');
+  @override
+  late final GeneratedColumn<bool> dirty = GeneratedColumn<bool>(
+    'dirty',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("dirty" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sentMeta = const VerificationMeta('sent');
+  @override
+  late final GeneratedColumn<String> sent = GeneratedColumn<String>(
+    'sent',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [tbl, pk, stamp, dirty, sent];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_marks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncMark> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('tbl')) {
+      context.handle(
+        _tblMeta,
+        tbl.isAcceptableOrUnknown(data['tbl']!, _tblMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tblMeta);
+    }
+    if (data.containsKey('pk')) {
+      context.handle(_pkMeta, pk.isAcceptableOrUnknown(data['pk']!, _pkMeta));
+    } else if (isInserting) {
+      context.missing(_pkMeta);
+    }
+    if (data.containsKey('stamp')) {
+      context.handle(
+        _stampMeta,
+        stamp.isAcceptableOrUnknown(data['stamp']!, _stampMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stampMeta);
+    }
+    if (data.containsKey('dirty')) {
+      context.handle(
+        _dirtyMeta,
+        dirty.isAcceptableOrUnknown(data['dirty']!, _dirtyMeta),
+      );
+    }
+    if (data.containsKey('sent')) {
+      context.handle(
+        _sentMeta,
+        sent.isAcceptableOrUnknown(data['sent']!, _sentMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {tbl, pk};
+  @override
+  SyncMark map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncMark(
+      tbl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tbl'],
+      )!,
+      pk: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pk'],
+      )!,
+      stamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}stamp'],
+      )!,
+      dirty: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}dirty'],
+      )!,
+      sent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sent'],
+      ),
+    );
+  }
+
+  @override
+  $SyncMarksTable createAlias(String alias) {
+    return $SyncMarksTable(attachedDatabase, alias);
+  }
+}
+
+class SyncMark extends DataClass implements Insertable<SyncMark> {
+  final String tbl;
+  final String pk;
+  final int stamp;
+  final bool dirty;
+  final String? sent;
+  const SyncMark({
+    required this.tbl,
+    required this.pk,
+    required this.stamp,
+    required this.dirty,
+    this.sent,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['tbl'] = Variable<String>(tbl);
+    map['pk'] = Variable<String>(pk);
+    map['stamp'] = Variable<int>(stamp);
+    map['dirty'] = Variable<bool>(dirty);
+    if (!nullToAbsent || sent != null) {
+      map['sent'] = Variable<String>(sent);
+    }
+    return map;
+  }
+
+  SyncMarksCompanion toCompanion(bool nullToAbsent) {
+    return SyncMarksCompanion(
+      tbl: Value(tbl),
+      pk: Value(pk),
+      stamp: Value(stamp),
+      dirty: Value(dirty),
+      sent: sent == null && nullToAbsent ? const Value.absent() : Value(sent),
+    );
+  }
+
+  factory SyncMark.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncMark(
+      tbl: serializer.fromJson<String>(json['tbl']),
+      pk: serializer.fromJson<String>(json['pk']),
+      stamp: serializer.fromJson<int>(json['stamp']),
+      dirty: serializer.fromJson<bool>(json['dirty']),
+      sent: serializer.fromJson<String?>(json['sent']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'tbl': serializer.toJson<String>(tbl),
+      'pk': serializer.toJson<String>(pk),
+      'stamp': serializer.toJson<int>(stamp),
+      'dirty': serializer.toJson<bool>(dirty),
+      'sent': serializer.toJson<String?>(sent),
+    };
+  }
+
+  SyncMark copyWith({
+    String? tbl,
+    String? pk,
+    int? stamp,
+    bool? dirty,
+    Value<String?> sent = const Value.absent(),
+  }) => SyncMark(
+    tbl: tbl ?? this.tbl,
+    pk: pk ?? this.pk,
+    stamp: stamp ?? this.stamp,
+    dirty: dirty ?? this.dirty,
+    sent: sent.present ? sent.value : this.sent,
+  );
+  SyncMark copyWithCompanion(SyncMarksCompanion data) {
+    return SyncMark(
+      tbl: data.tbl.present ? data.tbl.value : this.tbl,
+      pk: data.pk.present ? data.pk.value : this.pk,
+      stamp: data.stamp.present ? data.stamp.value : this.stamp,
+      dirty: data.dirty.present ? data.dirty.value : this.dirty,
+      sent: data.sent.present ? data.sent.value : this.sent,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMark(')
+          ..write('tbl: $tbl, ')
+          ..write('pk: $pk, ')
+          ..write('stamp: $stamp, ')
+          ..write('dirty: $dirty, ')
+          ..write('sent: $sent')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(tbl, pk, stamp, dirty, sent);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncMark &&
+          other.tbl == this.tbl &&
+          other.pk == this.pk &&
+          other.stamp == this.stamp &&
+          other.dirty == this.dirty &&
+          other.sent == this.sent);
+}
+
+class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
+  final Value<String> tbl;
+  final Value<String> pk;
+  final Value<int> stamp;
+  final Value<bool> dirty;
+  final Value<String?> sent;
+  final Value<int> rowid;
+  const SyncMarksCompanion({
+    this.tbl = const Value.absent(),
+    this.pk = const Value.absent(),
+    this.stamp = const Value.absent(),
+    this.dirty = const Value.absent(),
+    this.sent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncMarksCompanion.insert({
+    required String tbl,
+    required String pk,
+    required int stamp,
+    this.dirty = const Value.absent(),
+    this.sent = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : tbl = Value(tbl),
+       pk = Value(pk),
+       stamp = Value(stamp);
+  static Insertable<SyncMark> custom({
+    Expression<String>? tbl,
+    Expression<String>? pk,
+    Expression<int>? stamp,
+    Expression<bool>? dirty,
+    Expression<String>? sent,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (tbl != null) 'tbl': tbl,
+      if (pk != null) 'pk': pk,
+      if (stamp != null) 'stamp': stamp,
+      if (dirty != null) 'dirty': dirty,
+      if (sent != null) 'sent': sent,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncMarksCompanion copyWith({
+    Value<String>? tbl,
+    Value<String>? pk,
+    Value<int>? stamp,
+    Value<bool>? dirty,
+    Value<String?>? sent,
+    Value<int>? rowid,
+  }) {
+    return SyncMarksCompanion(
+      tbl: tbl ?? this.tbl,
+      pk: pk ?? this.pk,
+      stamp: stamp ?? this.stamp,
+      dirty: dirty ?? this.dirty,
+      sent: sent ?? this.sent,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (tbl.present) {
+      map['tbl'] = Variable<String>(tbl.value);
+    }
+    if (pk.present) {
+      map['pk'] = Variable<String>(pk.value);
+    }
+    if (stamp.present) {
+      map['stamp'] = Variable<int>(stamp.value);
+    }
+    if (dirty.present) {
+      map['dirty'] = Variable<bool>(dirty.value);
+    }
+    if (sent.present) {
+      map['sent'] = Variable<String>(sent.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMarksCompanion(')
+          ..write('tbl: $tbl, ')
+          ..write('pk: $pk, ')
+          ..write('stamp: $stamp, ')
+          ..write('dirty: $dirty, ')
+          ..write('sent: $sent, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncStateTable extends SyncState
+    with TableInfo<$SyncStateTable, SyncStateRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncStateTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _followingMeta = const VerificationMeta(
+    'following',
+  );
+  @override
+  late final GeneratedColumn<bool> following = GeneratedColumn<bool>(
+    'following',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("following" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _applyingMeta = const VerificationMeta(
+    'applying',
+  );
+  @override
+  late final GeneratedColumn<bool> applying = GeneratedColumn<bool>(
+    'applying',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("applying" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _lastStampMeta = const VerificationMeta(
+    'lastStamp',
+  );
+  @override
+  late final GeneratedColumn<int> lastStamp = GeneratedColumn<int>(
+    'last_stamp',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, following, applying, lastStamp];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_state';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncStateRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('following')) {
+      context.handle(
+        _followingMeta,
+        following.isAcceptableOrUnknown(data['following']!, _followingMeta),
+      );
+    }
+    if (data.containsKey('applying')) {
+      context.handle(
+        _applyingMeta,
+        applying.isAcceptableOrUnknown(data['applying']!, _applyingMeta),
+      );
+    }
+    if (data.containsKey('last_stamp')) {
+      context.handle(
+        _lastStampMeta,
+        lastStamp.isAcceptableOrUnknown(data['last_stamp']!, _lastStampMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SyncStateRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncStateRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      following: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}following'],
+      )!,
+      applying: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}applying'],
+      )!,
+      lastStamp: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_stamp'],
+      )!,
+    );
+  }
+
+  @override
+  $SyncStateTable createAlias(String alias) {
+    return $SyncStateTable(attachedDatabase, alias);
+  }
+}
+
+class SyncStateRow extends DataClass implements Insertable<SyncStateRow> {
+  final int id;
+  final bool following;
+  final bool applying;
+  final int lastStamp;
+  const SyncStateRow({
+    required this.id,
+    required this.following,
+    required this.applying,
+    required this.lastStamp,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['following'] = Variable<bool>(following);
+    map['applying'] = Variable<bool>(applying);
+    map['last_stamp'] = Variable<int>(lastStamp);
+    return map;
+  }
+
+  SyncStateCompanion toCompanion(bool nullToAbsent) {
+    return SyncStateCompanion(
+      id: Value(id),
+      following: Value(following),
+      applying: Value(applying),
+      lastStamp: Value(lastStamp),
+    );
+  }
+
+  factory SyncStateRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncStateRow(
+      id: serializer.fromJson<int>(json['id']),
+      following: serializer.fromJson<bool>(json['following']),
+      applying: serializer.fromJson<bool>(json['applying']),
+      lastStamp: serializer.fromJson<int>(json['lastStamp']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'following': serializer.toJson<bool>(following),
+      'applying': serializer.toJson<bool>(applying),
+      'lastStamp': serializer.toJson<int>(lastStamp),
+    };
+  }
+
+  SyncStateRow copyWith({
+    int? id,
+    bool? following,
+    bool? applying,
+    int? lastStamp,
+  }) => SyncStateRow(
+    id: id ?? this.id,
+    following: following ?? this.following,
+    applying: applying ?? this.applying,
+    lastStamp: lastStamp ?? this.lastStamp,
+  );
+  SyncStateRow copyWithCompanion(SyncStateCompanion data) {
+    return SyncStateRow(
+      id: data.id.present ? data.id.value : this.id,
+      following: data.following.present ? data.following.value : this.following,
+      applying: data.applying.present ? data.applying.value : this.applying,
+      lastStamp: data.lastStamp.present ? data.lastStamp.value : this.lastStamp,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateRow(')
+          ..write('id: $id, ')
+          ..write('following: $following, ')
+          ..write('applying: $applying, ')
+          ..write('lastStamp: $lastStamp')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, following, applying, lastStamp);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncStateRow &&
+          other.id == this.id &&
+          other.following == this.following &&
+          other.applying == this.applying &&
+          other.lastStamp == this.lastStamp);
+}
+
+class SyncStateCompanion extends UpdateCompanion<SyncStateRow> {
+  final Value<int> id;
+  final Value<bool> following;
+  final Value<bool> applying;
+  final Value<int> lastStamp;
+  const SyncStateCompanion({
+    this.id = const Value.absent(),
+    this.following = const Value.absent(),
+    this.applying = const Value.absent(),
+    this.lastStamp = const Value.absent(),
+  });
+  SyncStateCompanion.insert({
+    this.id = const Value.absent(),
+    this.following = const Value.absent(),
+    this.applying = const Value.absent(),
+    this.lastStamp = const Value.absent(),
+  });
+  static Insertable<SyncStateRow> custom({
+    Expression<int>? id,
+    Expression<bool>? following,
+    Expression<bool>? applying,
+    Expression<int>? lastStamp,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (following != null) 'following': following,
+      if (applying != null) 'applying': applying,
+      if (lastStamp != null) 'last_stamp': lastStamp,
+    });
+  }
+
+  SyncStateCompanion copyWith({
+    Value<int>? id,
+    Value<bool>? following,
+    Value<bool>? applying,
+    Value<int>? lastStamp,
+  }) {
+    return SyncStateCompanion(
+      id: id ?? this.id,
+      following: following ?? this.following,
+      applying: applying ?? this.applying,
+      lastStamp: lastStamp ?? this.lastStamp,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (following.present) {
+      map['following'] = Variable<bool>(following.value);
+    }
+    if (applying.present) {
+      map['applying'] = Variable<bool>(applying.value);
+    }
+    if (lastStamp.present) {
+      map['last_stamp'] = Variable<int>(lastStamp.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncStateCompanion(')
+          ..write('id: $id, ')
+          ..write('following: $following, ')
+          ..write('applying: $applying, ')
+          ..write('lastStamp: $lastStamp')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AuroraDatabase extends GeneratedDatabase {
   _$AuroraDatabase(QueryExecutor e) : super(e);
   $AuroraDatabaseManager get managers => $AuroraDatabaseManager(this);
@@ -10798,6 +11443,8 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
   late final $SettingsTable settings = $SettingsTable(this);
   late final $ChangeLogsTable changeLogs = $ChangeLogsTable(this);
   late final $ChangeTargetsTable changeTargets = $ChangeTargetsTable(this);
+  late final $SyncMarksTable syncMarks = $SyncMarksTable(this);
+  late final $SyncStateTable syncState = $SyncStateTable(this);
   late final Index tasksDayIdx = Index(
     'tasks_day_idx',
     'CREATE INDEX tasks_day_idx ON tasks (day)',
@@ -10908,6 +11555,8 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
     settings,
     changeLogs,
     changeTargets,
+    syncMarks,
+    syncState,
     tasksDayIdx,
     tasksDoneIdx,
     habitEntriesDayIdx,
@@ -18190,6 +18839,392 @@ typedef $$ChangeTargetsTableProcessedTableManager =
       ChangeTarget,
       PrefetchHooks Function({bool changeId})
     >;
+typedef $$SyncMarksTableCreateCompanionBuilder = SyncMarksCompanion Function({
+  required String tbl,
+  required String pk,
+  required int stamp,
+  Value<bool> dirty,
+  Value<String?> sent,
+  Value<int> rowid,
+});
+typedef $$SyncMarksTableUpdateCompanionBuilder = SyncMarksCompanion Function({
+  Value<String> tbl,
+  Value<String> pk,
+  Value<int> stamp,
+  Value<bool> dirty,
+  Value<String?> sent,
+  Value<int> rowid,
+});
+
+class $$SyncMarksTableFilterComposer
+    extends Composer<_$AuroraDatabase, $SyncMarksTable> {
+  $$SyncMarksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get tbl => $composableBuilder(
+    column: $table.tbl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pk => $composableBuilder(
+    column: $table.pk,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get stamp => $composableBuilder(
+    column: $table.stamp,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sent => $composableBuilder(
+    column: $table.sent,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncMarksTableOrderingComposer
+    extends Composer<_$AuroraDatabase, $SyncMarksTable> {
+  $$SyncMarksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get tbl => $composableBuilder(
+    column: $table.tbl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pk => $composableBuilder(
+    column: $table.pk,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get stamp => $composableBuilder(
+    column: $table.stamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dirty => $composableBuilder(
+    column: $table.dirty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sent => $composableBuilder(
+    column: $table.sent,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncMarksTableAnnotationComposer
+    extends Composer<_$AuroraDatabase, $SyncMarksTable> {
+  $$SyncMarksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get tbl =>
+      $composableBuilder(column: $table.tbl, builder: (column) => column);
+
+  GeneratedColumn<String> get pk =>
+      $composableBuilder(column: $table.pk, builder: (column) => column);
+
+  GeneratedColumn<int> get stamp =>
+      $composableBuilder(column: $table.stamp, builder: (column) => column);
+
+  GeneratedColumn<bool> get dirty =>
+      $composableBuilder(column: $table.dirty, builder: (column) => column);
+
+  GeneratedColumn<String> get sent =>
+      $composableBuilder(column: $table.sent, builder: (column) => column);
+}
+
+class $$SyncMarksTableTableManager
+    extends
+        RootTableManager<
+          _$AuroraDatabase,
+          $SyncMarksTable,
+          SyncMark,
+          $$SyncMarksTableFilterComposer,
+          $$SyncMarksTableOrderingComposer,
+          $$SyncMarksTableAnnotationComposer,
+          $$SyncMarksTableCreateCompanionBuilder,
+          $$SyncMarksTableUpdateCompanionBuilder,
+          (
+            SyncMark,
+            BaseReferences<_$AuroraDatabase, $SyncMarksTable, SyncMark>,
+          ),
+          SyncMark,
+          PrefetchHooks Function()
+        > {
+  $$SyncMarksTableTableManager(_$AuroraDatabase db, $SyncMarksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncMarksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncMarksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncMarksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> tbl = const Value.absent(),
+                Value<String> pk = const Value.absent(),
+                Value<int> stamp = const Value.absent(),
+                Value<bool> dirty = const Value.absent(),
+                Value<String?> sent = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncMarksCompanion(
+                tbl: tbl,
+                pk: pk,
+                stamp: stamp,
+                dirty: dirty,
+                sent: sent,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String tbl,
+                required String pk,
+                required int stamp,
+                Value<bool> dirty = const Value.absent(),
+                Value<String?> sent = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncMarksCompanion.insert(
+                tbl: tbl,
+                pk: pk,
+                stamp: stamp,
+                dirty: dirty,
+                sent: sent,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncMarksTable, SyncMark>(table),
+                  BaseReferences<_$AuroraDatabase, $SyncMarksTable, SyncMark>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncMarksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AuroraDatabase,
+      $SyncMarksTable,
+      SyncMark,
+      $$SyncMarksTableFilterComposer,
+      $$SyncMarksTableOrderingComposer,
+      $$SyncMarksTableAnnotationComposer,
+      $$SyncMarksTableCreateCompanionBuilder,
+      $$SyncMarksTableUpdateCompanionBuilder,
+      (SyncMark, BaseReferences<_$AuroraDatabase, $SyncMarksTable, SyncMark>),
+      SyncMark,
+      PrefetchHooks Function()
+    >;
+typedef $$SyncStateTableCreateCompanionBuilder = SyncStateCompanion Function({
+  Value<int> id,
+  Value<bool> following,
+  Value<bool> applying,
+  Value<int> lastStamp,
+});
+typedef $$SyncStateTableUpdateCompanionBuilder = SyncStateCompanion Function({
+  Value<int> id,
+  Value<bool> following,
+  Value<bool> applying,
+  Value<int> lastStamp,
+});
+
+class $$SyncStateTableFilterComposer
+    extends Composer<_$AuroraDatabase, $SyncStateTable> {
+  $$SyncStateTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get following => $composableBuilder(
+    column: $table.following,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get applying => $composableBuilder(
+    column: $table.applying,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastStamp => $composableBuilder(
+    column: $table.lastStamp,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncStateTableOrderingComposer
+    extends Composer<_$AuroraDatabase, $SyncStateTable> {
+  $$SyncStateTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get following => $composableBuilder(
+    column: $table.following,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get applying => $composableBuilder(
+    column: $table.applying,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastStamp => $composableBuilder(
+    column: $table.lastStamp,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncStateTableAnnotationComposer
+    extends Composer<_$AuroraDatabase, $SyncStateTable> {
+  $$SyncStateTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get following =>
+      $composableBuilder(column: $table.following, builder: (column) => column);
+
+  GeneratedColumn<bool> get applying =>
+      $composableBuilder(column: $table.applying, builder: (column) => column);
+
+  GeneratedColumn<int> get lastStamp =>
+      $composableBuilder(column: $table.lastStamp, builder: (column) => column);
+}
+
+class $$SyncStateTableTableManager
+    extends
+        RootTableManager<
+          _$AuroraDatabase,
+          $SyncStateTable,
+          SyncStateRow,
+          $$SyncStateTableFilterComposer,
+          $$SyncStateTableOrderingComposer,
+          $$SyncStateTableAnnotationComposer,
+          $$SyncStateTableCreateCompanionBuilder,
+          $$SyncStateTableUpdateCompanionBuilder,
+          (
+            SyncStateRow,
+            BaseReferences<_$AuroraDatabase, $SyncStateTable, SyncStateRow>,
+          ),
+          SyncStateRow,
+          PrefetchHooks Function()
+        > {
+  $$SyncStateTableTableManager(_$AuroraDatabase db, $SyncStateTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncStateTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncStateTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncStateTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<bool> following = const Value.absent(),
+                Value<bool> applying = const Value.absent(),
+                Value<int> lastStamp = const Value.absent(),
+              }) => SyncStateCompanion(
+                id: id,
+                following: following,
+                applying: applying,
+                lastStamp: lastStamp,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<bool> following = const Value.absent(),
+                Value<bool> applying = const Value.absent(),
+                Value<int> lastStamp = const Value.absent(),
+              }) => SyncStateCompanion.insert(
+                id: id,
+                following: following,
+                applying: applying,
+                lastStamp: lastStamp,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SyncStateTable, SyncStateRow>(table),
+                  BaseReferences<
+                    _$AuroraDatabase,
+                    $SyncStateTable,
+                    SyncStateRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncStateTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AuroraDatabase,
+      $SyncStateTable,
+      SyncStateRow,
+      $$SyncStateTableFilterComposer,
+      $$SyncStateTableOrderingComposer,
+      $$SyncStateTableAnnotationComposer,
+      $$SyncStateTableCreateCompanionBuilder,
+      $$SyncStateTableUpdateCompanionBuilder,
+      (
+        SyncStateRow,
+        BaseReferences<_$AuroraDatabase, $SyncStateTable, SyncStateRow>,
+      ),
+      SyncStateRow,
+      PrefetchHooks Function()
+    >;
 
 class $AuroraDatabaseManager {
   final _$AuroraDatabase _db;
@@ -18236,4 +19271,8 @@ class $AuroraDatabaseManager {
       $$ChangeLogsTableTableManager(_db, _db.changeLogs);
   $$ChangeTargetsTableTableManager get changeTargets =>
       $$ChangeTargetsTableTableManager(_db, _db.changeTargets);
+  $$SyncMarksTableTableManager get syncMarks =>
+      $$SyncMarksTableTableManager(_db, _db.syncMarks);
+  $$SyncStateTableTableManager get syncState =>
+      $$SyncStateTableTableManager(_db, _db.syncState);
 }

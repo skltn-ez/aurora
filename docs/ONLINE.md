@@ -26,7 +26,7 @@ Every table except change_targets (rebuilt from the change log's before and afte
 - `sync_state(id = 1, following, applying, last_stamp)`.
 - Triggers after insert, update and delete on every followed table write the mark: stamp = max(now, last_stamp + 1), dirty = 1. They do nothing while `following` is 0 (Aurora online is off) or `applying` is 1. So people who never use this pay nothing.
 - "now" is the device's clock plus the offset learned from the server's `now`.
-- Turning it on marks every existing row once, with one stamp.
+- Turning it on marks what is not online in this form: rows without a mark, rows whose text is not the last one sent, and rows that are gone. When joining a copy, rows without a mark get stamp 1, so the online version of the same row wins and fresh defaults never replace real settings.
 
 ## Syncing
 1. `aurora_state` (or `aurora_hello` right after signing in). Another epoch than ours: signed out here, the passphrase was changed.
@@ -44,4 +44,7 @@ Every table except change_targets (rebuilt from the change log's before and afte
 Sync, `begin_epoch`, push every row to it with its own stamp, sync the old copy again, push what changed, `commit_epoch(epoch, head read)`. "behind" means repeat the last part. The old epoch and all other devices' keys end there. If the app closes in between, it begins again next time: until the commit the old copy is untouched, and the new passphrase is not in use yet.
 
 ## The browser
-The page has its own database in memory (sqlite in WebAssembly). IndexedDB keeps the locked rows exactly as they are online, plus our own waiting changes, locked too. So a second visit only fetches what is new, and nothing readable is stored. Without "Stay unlocked here" the key is only in memory. With it, a key the page can use but not read out (non-extractable CryptoKey) is kept in IndexedDB.
+The page has its own database in memory (sqlite in WebAssembly). IndexedDB keeps the locked rows exactly as they are online, plus our own waiting changes, locked too. So a second visit only fetches what is new, and nothing readable is stored. Without "Stay unlocked here" the key is only in memory. With it, the data key is kept in IndexedDB locked by a second key that the page can use but not read out (a non-extractable CryptoKey).
+
+## Keeping
+`lib/online/core/keeping.dart`: the engine hands keys to an `OnlineKeeper` and locked rows to an `OnlineCache`. A new copy is kept as a `PreparedCopy` from before its first row until its commit, so it carries on after the app was closed, and so that a commit whose answer got lost is recognised: when the live epoch is the prepared one, it is ours.

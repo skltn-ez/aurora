@@ -1,4 +1,4 @@
-/// Aurora's drift database: schema version 2, foreign keys on, repositories
+/// Aurora's drift database: schema version 6, foreign keys on, repositories
 /// in `lib/data/repositories/` on top.
 library;
 
@@ -34,6 +34,8 @@ part 'aurora_database.g.dart';
     Settings,
     ChangeLogs,
     ChangeTargets,
+    SyncMarks,
+    SyncState,
   ],
 )
 class AuroraDatabase extends _$AuroraDatabase {
@@ -51,12 +53,14 @@ class AuroraDatabase extends _$AuroraDatabase {
   factory AuroraDatabase.open() => AuroraDatabase(openOnDevice());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) async {
       await m.createAll();
+      await ensureSyncState();
+      await ensureSyncTriggers();
       // First creation only: seed everything. Deleted built-in categories
       // must stay deleted, so later opens only top up settings.
       await ensureDefaults();
@@ -83,28 +87,151 @@ class AuroraDatabase extends _$AuroraDatabase {
         await m.createIndex(wishEntriesWishIdx);
         await m.createIndex(wishEntriesMonthIdx);
       }
+      if (from < 6) {
+        if (!await _hasTable('sync_marks')) {
+          await m.createTable(syncMarks);
+        }
+        if (!await _hasTable('sync_state')) {
+          await m.createTable(syncState);
+        }
+        await ensureSyncState();
+        await ensureSyncTriggers();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       // Deleted rows (e.g. cleared memory) are zeroed over, not just
       // unlinked, so their text cannot be recovered from the file.
       await customStatement('PRAGMA secure_delete = ON');
+      // Keep the trigger set in step with the drift table list.
+      await ensureSyncTriggers();
       // Fill in any missing settings on every open; insertOrIgnore makes
       // this a no-op for rows the user already has.
       await ensureDefaults();
     },
   );
 
+  /// The two online tables and the followed tables that are not online.
+  static const Set<String> _notFollowedTables = <String>{
+    'sync_marks',
+    'sync_state',
+    'change_targets',
+  };
+
+  /// Milliseconds of the device clock plus the offset learned from the
+  /// server's `now`.
+  static const String _nowMsSql =
+      "(CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER) + "
+      "COALESCE((SELECT CAST(value AS INTEGER) FROM settings "
+      "WHERE key = 'online.clockOffset'), 0))";
+
+  /// The stamp the next change gets: max(now, last_stamp + 1).
+  static String get _nextStampSql =>
+      'MAX($_nowMsSql, COALESCE((SELECT last_stamp FROM sync_state '
+      'WHERE id = 1), 0) + 1)';
+
+  /// Make sure the single sync_state row exists.
+  Future<void> ensureSyncState() async {
+    await customStatement(
+      'INSERT OR IGNORE INTO sync_state (id, following, applying, last_stamp) '
+      'VALUES (1, 0, 0, 0)',
+    );
+  }
+
+  Future<bool> _hasTable(String name) async {
+    final rows = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: <Variable>[Variable<String>(name)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  /// Rebuild the after-insert, after-update and after-delete triggers from
+  /// the drift table list. Every followed table gets one of each, so a new
+  /// table or column needs no hand-written SQL. Nothing is marked while
+  /// following is off or while a sync is applying rows.
+  Future<void> ensureSyncTriggers() async {
+    final expected = <String, String>{};
+    for (final TableInfo<Table, dynamic> table in allTables) {
+      final String tbl = table.actualTableName;
+      if (_notFollowedTables.contains(tbl)) continue;
+      final List<GeneratedColumn> keys = table.$primaryKey.toList();
+      if (keys.isEmpty) continue;
+      final String newPk =
+          'json_array(${keys.map((c) => 'NEW."${c.$name}"').join(', ')})';
+      final String oldPk =
+          'json_array(${keys.map((c) => 'OLD."${c.$name}"').join(', ')})';
+      const String when =
+          '(SELECT following FROM sync_state WHERE id = 1) = 1 AND '
+          '(SELECT applying FROM sync_state WHERE id = 1) = 0';
+      for (final (suffix, event, pk) in [
+        ('ins', 'INSERT', newPk),
+        ('upd', 'UPDATE', newPk),
+        ('del', 'DELETE', oldPk),
+      ]) {
+        final String name = 'sync_${tbl}_$suffix';
+        expected[name] =
+            'CREATE TRIGGER $name AFTER $event ON "$tbl" WHEN $when '
+            'BEGIN '
+            'INSERT INTO sync_marks (tbl, pk, stamp, dirty, sent) '
+            "VALUES ('$tbl', $pk, $_nextStampSql, 1, NULL) "
+            'ON CONFLICT (tbl, pk) DO UPDATE SET '
+            'stamp = excluded.stamp, dirty = 1; '
+            'UPDATE sync_state SET last_stamp = MAX(last_stamp, '
+            '(SELECT stamp FROM sync_marks WHERE tbl = \'$tbl\' '
+            'AND pk = $pk)) WHERE id = 1; '
+            'END';
+      }
+    }
+
+    final rows = await customSelect(
+      "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' "
+      "AND name LIKE 'sync\\_%' ESCAPE '\\'",
+    ).get();
+    final have = <String, String>{
+      for (final row in rows)
+        row.read<String>('name'): row.readNullable<String>('sql') ?? '',
+    };
+    var upToDate = have.length == expected.length;
+    if (upToDate) {
+      for (final entry in expected.entries) {
+        if (have[entry.key] != entry.value) {
+          upToDate = false;
+          break;
+        }
+      }
+    }
+    if (upToDate) return;
+
+    // One transaction for all of them: one schema write, also on a slow
+    // disk. The triggers are replaced as a set so none can be left behind.
+    // Each statement is separate, so the same code runs on the web.
+    await customStatement('BEGIN IMMEDIATE');
+    try {
+      for (final entry in expected.entries) {
+        await customStatement('DROP TRIGGER IF EXISTS ${entry.key}');
+        await customStatement(entry.value);
+      }
+      await customStatement('COMMIT');
+    } catch (_) {
+      await customStatement('ROLLBACK');
+      rethrow;
+    }
+  }
+
   /// Insert the default settings without touching anything else. Idempotent:
   /// existing rows win. Safe to run on every open.
   Future<void> ensureDefaults() async {
     await _carryReadAloudSetting();
-    for (final entry in defaultSettings.entries) {
-      await into(settings).insert(
-        Setting(key: entry.key, type: entry.value.$1, value: entry.value.$2),
-        mode: InsertMode.insertOrIgnore,
-      );
-    }
+    await batch((b) {
+      for (final entry in defaultSettings.entries) {
+        b.insert(
+          settings,
+          Setting(key: entry.key, type: entry.value.$1, value: entry.value.$2),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
   }
 
   /// Before the new default is seeded, turn an old "Read answers aloud" on
@@ -131,19 +258,23 @@ class AuroraDatabase extends _$AuroraDatabase {
   /// Insert the built-in categories. Only for first creation and
   /// [deleteEverything]: a category the user deleted must stay deleted.
   Future<void> seedCategories() async {
-    for (final c in defaultCategories) {
-      await into(categories).insert(
-        Category(
-          id: c.$1,
-          name: c.$2,
-          kind: c.$3,
-          monthlyLimitMinor: c.$4,
-          builtin: true,
-          position: defaultCategories.indexOf(c),
-        ),
-        mode: InsertMode.insertOrIgnore,
-      );
-    }
+    await batch((b) {
+      for (var i = 0; i < defaultCategories.length; i++) {
+        final c = defaultCategories[i];
+        b.insert(
+          categories,
+          Category(
+            id: c.$1,
+            name: c.$2,
+            kind: c.$3,
+            monthlyLimitMinor: c.$4,
+            builtin: true,
+            position: i,
+          ),
+          mode: InsertMode.insertOrIgnore,
+        );
+      }
+    });
   }
 
   /// Delete every row in every table, then reseed the defaults. Used by

@@ -6,13 +6,30 @@ import 'package:aurora/data/data.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Strip the schema 6 online parts from a database to make it look like an
+/// older one. The triggers must go before any column they mention.
+Future<void> stripSync(AuroraDatabase db) async {
+  final triggers = await db
+      .customSelect(
+        "SELECT name FROM sqlite_master WHERE type = 'trigger' "
+        "AND name LIKE 'sync_%'",
+      )
+      .get();
+  for (final row in triggers) {
+    await db.customStatement('DROP TRIGGER "${row.read<String>('name')}"');
+  }
+  await db.customStatement('DROP TABLE IF EXISTS sync_marks');
+  await db.customStatement('DROP TABLE IF EXISTS sync_state');
+}
+
 void main() {
-  test('version 1 data survives the step to version 5', () async {
+  test('version 1 data survives the step to version 6', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
 
     final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await stripSync(old);
     await old.customStatement('ALTER TABLE tasks DROP COLUMN group_id');
     await old.customStatement('DROP TABLE task_groups');
     await old.customStatement(
@@ -60,7 +77,7 @@ void main() {
     expect((await db.select(db.settings).get()).length, settingsBefore);
     expect(await db.select(db.taskGroups).get(), isEmpty);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 5);
+    expect(row.data.values.single, 6);
     final Habit habit = (await db.select(db.habits).get()).single;
     expect(habit.reminderMinutes, 1080);
     expect(habit.reminderEveryMinutes, isNull);
@@ -71,11 +88,12 @@ void main() {
     expect(await db.select(db.wishEntries).get(), isEmpty);
   });
 
-  test('version 2 data survives the step to version 5', () async {
+  test('version 2 data survives the step to version 6', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig2');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
     final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await stripSync(old);
     await old.customStatement(
       'ALTER TABLE habits DROP COLUMN reminder_every_minutes',
     );
@@ -107,11 +125,12 @@ void main() {
     expect(habit.gapNudge, isTrue);
   });
 
-  test('version 3 data survives the step to version 5', () async {
+  test('version 3 data survives the step to version 6', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig3');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
     final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await stripSync(old);
     await old.customStatement('ALTER TABLE habits DROP COLUMN note');
     await old.customStatement('ALTER TABLE habits DROP COLUMN at_most');
     await old.customStatement('ALTER TABLE habits DROP COLUMN gap_nudge');
@@ -143,14 +162,15 @@ void main() {
     final HabitEntry entry = (await db.select(db.habitEntries).get()).single;
     expect(entry.value, 3);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 5);
+    expect(row.data.values.single, 6);
   });
 
-  test('version 4 data survives the step to version 5', () async {
+  test('version 4 data survives the step to version 6', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig4');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
     final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await stripSync(old);
     await old.customStatement(
       "INSERT INTO habits (id, name, kind, goal, unit, weekdays, "
       "reminder_minutes, reminder_every_minutes, reminder_until_minutes, "
@@ -182,6 +202,58 @@ void main() {
     expect(await db.select(db.wishes).get(), isEmpty);
     expect(await db.select(db.wishEntries).get(), isEmpty);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 5);
+    expect(row.data.values.single, 6);
+  });
+
+  test('version 5 data survives the step to version 6', () async {
+    final Directory dir = Directory.systemTemp.createTempSync('aurora_mig5');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final File file = File('${dir.path}/aurora.sqlite');
+    final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+    await stripSync(old);
+    await old.customStatement(
+      "INSERT INTO tasks (id, title, day, time_minutes, reminder_lead_minutes, "
+      "repeat, done, source, created_at_utc, updated_at_utc) VALUES ('t1', "
+      "'Wash scooter', '2026-12-23', 780, 10, '', 0, 'user', "
+      "'2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement(
+      "INSERT INTO wishes (id, name, price_minor, plan, note, created_at_utc) "
+      "VALUES ('w1', 'Bike', 100, 'time', '', '2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement(
+      "INSERT INTO wish_entries (id, wish_id, amount_minor, month, day, "
+      "made_at_utc) VALUES ('e1', 'w1', 50, '2026-12', '2026-12-22', "
+      "'2026-12-22T00:00:00Z')",
+    );
+    await old.customStatement('PRAGMA user_version = 5');
+    await old.close();
+
+    final AuroraDatabase db = AuroraDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final Task task = (await db.select(db.tasks).get()).single;
+    expect(task.title, 'Wash scooter');
+    final Wish wish = (await db.select(db.wishes).get()).single;
+    expect(wish.name, 'Bike');
+    final WishEntry entry = (await db.select(db.wishEntries).get()).single;
+    expect(entry.amountMinor, 50);
+    expect(await db.select(db.syncMarks).get(), isEmpty);
+    final state = await db.select(db.syncState).getSingle();
+    expect(state.following, isFalse);
+    expect(state.applying, isFalse);
+    expect(state.lastStamp, 0);
+    final row = await db.customSelect('PRAGMA user_version').getSingle();
+    expect(row.data.values.single, 6);
+    // The triggers exist and mark new changes once following is on.
+    await db.customStatement(
+      'UPDATE sync_state SET following = 1 WHERE id = 1',
+    );
+    await db.customStatement(
+      "INSERT INTO tasks (id, title, day, time_minutes, reminder_lead_minutes, "
+      "repeat, done, source, created_at_utc, updated_at_utc) VALUES ('t2', "
+      "'New', '2026-12-24', 780, 0, '', 0, 'user', "
+      "'2026-12-24T00:00:00Z', '2026-12-24T00:00:00Z')",
+    );
+    expect(await db.select(db.syncMarks).get(), hasLength(1));
   });
 }
