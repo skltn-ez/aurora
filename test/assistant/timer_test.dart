@@ -289,7 +289,9 @@ void main() {
     expect(timer.name, 'Pasta');
     expect(timer.total, const Duration(minutes: 5));
 
-    await rig.engine.send('could you hold on with the pasta countdown for a bit');
+    await rig.engine.send(
+      'could you hold on with the pasta countdown for a bit',
+    );
     expect(
       (await timers.byId(timer.id))!.phaseAt(env.clock.now),
       TimerPhase.paused,

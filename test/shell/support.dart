@@ -12,6 +12,7 @@ import 'package:aurora/data/data.dart';
 import 'package:aurora/platform/calendar/calendar.dart';
 import 'package:aurora/platform/reminders/reminders.dart';
 import 'package:aurora/platform/steps/steps.dart';
+import 'package:aurora/platform/timers/timers.dart';
 import 'package:aurora/platform/voice/voice.dart';
 import 'package:aurora/shell/ports/calendars_port.dart';
 import 'package:aurora/shell/ports/data_port.dart';
@@ -63,6 +64,82 @@ class FakeGateway implements AlarmGateway {
   }) async {
     if (failShow) throw StateError('notifications are unavailable');
     shown.add(title);
+  }
+}
+
+/// Timer notifications kept in memory.
+class FakeTimerGateway implements TimerGateway {
+  final List<PhoneNotification> pending = <PhoneNotification>[];
+  final List<PhoneNotification> active = <PhoneNotification>[];
+  final List<TimerNotificationRequest> shown = <TimerNotificationRequest>[];
+  final List<TimerAlarmRequest> scheduled = <TimerAlarmRequest>[];
+  final List<int> cancelled = <int>[];
+  final List<String> failures = <String>[];
+  bool exact = true;
+  bool failAll = false;
+
+  @override
+  Future<List<PhoneNotification>> pendingNotifications() async =>
+      List.of(pending);
+
+  @override
+  Future<List<PhoneNotification>> activeNotifications() async =>
+      List.of(active);
+
+  @override
+  Future<void> showNotification(TimerNotificationRequest request) async {
+    if (failAll) throw StateError('notifications are unavailable');
+    shown.add(request);
+    active.removeWhere((n) => n.id == request.id);
+    active.add(
+      PhoneNotification(
+        id: request.id,
+        title: request.title,
+        body: request.body,
+        payload: request.payload,
+      ),
+    );
+  }
+
+  @override
+  Future<void> scheduleAlarm(TimerAlarmRequest request) async {
+    if (failAll) throw StateError('notifications are unavailable');
+    scheduled.add(request);
+    pending.removeWhere((n) => n.id == request.id);
+    pending.add(
+      PhoneNotification(
+        id: request.id,
+        title: request.title,
+        body: request.body,
+        payload: request.payload,
+      ),
+    );
+  }
+
+  @override
+  Future<void> cancelNotification(int id) async {
+    cancelled.add(id);
+    pending.removeWhere((n) => n.id == id);
+    active.removeWhere((n) => n.id == id);
+  }
+
+  bool notify = true;
+
+  @override
+  Future<bool> canNotify() async => notify;
+
+  @override
+  Future<bool> canScheduleExact() async => exact;
+
+  @override
+  Future<void> showFailure({
+    required int id,
+    required String title,
+    required String body,
+    required String payload,
+  }) async {
+    if (failAll) throw StateError('notifications are unavailable');
+    failures.add(title);
   }
 }
 
@@ -228,6 +305,7 @@ Env shellEnvData({DateTime? now}) =>
 ShellEnv buildShellEnv(
   Env data, {
   FakeGateway? gateway,
+  FakeTimerGateway? timerGateway,
   MemoryKeys? keys,
   QuietAssistant? assistant,
   AuroraUpdatesPort? updates,
@@ -247,6 +325,12 @@ ShellEnv buildShellEnv(
     ctx: clock,
     gateway: alarms,
   );
+  final FakeTimerGateway timerAlarms = timerGateway ?? FakeTimerGateway();
+  final TimerSync timerSync = TimerSync(
+    db: data.db,
+    ctx: clock,
+    gateway: timerAlarms,
+  );
   final CalendarSync calendarSync = CalendarSync(
     db: data.db,
     ctx: clock,
@@ -258,6 +342,7 @@ ShellEnv buildShellEnv(
     updates: port,
     onError: onError,
     reminders: reminderSync,
+    timers: timerSync,
     calendar: calendarSync,
     steps: StepsSync(
       db: data.db,
@@ -292,6 +377,9 @@ ShellEnv buildShellEnv(
       afterRestore: () async {
         try {
           await services.syncReminders();
+        } catch (_) {}
+        try {
+          await services.syncTimers(force: true);
         } catch (_) {}
         try {
           await services.syncCalendar(force: true);

@@ -127,12 +127,17 @@ class FlutterAlarmGateway implements AlarmGateway {
 /// [onResponse] fires for taps on the notification body (actions go to the
 /// background isolate instead). Never requests permissions here — the UI asks
 /// for them when the user opts in.
+/// True once [initializeReminderPlugin] has installed the plugin's single
+/// response callback in this process. Timers share that callback.
+bool reminderPluginInitialized = false;
+
 Future<bool?> initializeReminderPlugin({
   required FlutterLocalNotificationsPlugin plugin,
   required void Function(NotificationResponse response) onResponse,
   required DidReceiveBackgroundNotificationResponseCallback
   onBackgroundResponse,
 }) {
+  reminderPluginInitialized = true;
   return plugin.initialize(
     settings: const InitializationSettings(
       android: AndroidInitializationSettings(kAndroidNotificationIcon),

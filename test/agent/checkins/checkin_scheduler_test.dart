@@ -1,6 +1,7 @@
 import 'package:aurora/agent/checkins/checkin_notify.dart';
 import 'package:aurora/agent/checkins/checkin_scheduler.dart';
 import 'package:aurora/platform/reminders/reminders.dart';
+import 'package:aurora/platform/timers/timers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -146,6 +147,41 @@ void main() {
     // A failed sync never costs the check-in.
     expect(await run(fails: true), isTrue);
     expect(synced, 2);
+  });
+
+  test(
+    'a background pass sets the timers again beside the reminders',
+    () async {
+      final env = envAt();
+      addTearDown(env.close);
+      var timersSynced = 0;
+      final ok = await runCheckInInBackground(
+        db: env.db,
+        ctx: env.clock.ctx,
+        notify: (text) async {},
+        syncReminders: (db, ctx) async => _okReport,
+        syncTimers: (db, ctx) async {
+          timersSynced++;
+          expect(db, same(env.db));
+          return TimerSyncReport.empty;
+        },
+      );
+      expect(ok, isTrue);
+      expect(timersSynced, 1);
+    },
+  );
+
+  test('a timer sync failure never costs the check-in', () async {
+    final env = envAt();
+    addTearDown(env.close);
+    final ok = await runCheckInInBackground(
+      db: env.db,
+      ctx: env.clock.ctx,
+      notify: (text) async {},
+      syncReminders: (db, ctx) async => _okReport,
+      syncTimers: (db, ctx) async => throw StateError('no plugin'),
+    );
+    expect(ok, isTrue);
   });
 
   test('a failed reminder sync warns once a day', () async {

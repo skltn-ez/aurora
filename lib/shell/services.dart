@@ -12,6 +12,7 @@ import 'package:aurora/data/data.dart';
 import 'package:aurora/platform/calendar/calendar.dart';
 import 'package:aurora/platform/reminders/reminders.dart';
 import 'package:aurora/platform/steps/steps.dart';
+import 'package:aurora/platform/timers/timers.dart';
 import 'package:aurora/platform/updates/updates.dart';
 import 'package:aurora/shell/ports/updates_port.dart';
 import 'package:aurora/shell/shell_keys.dart';
@@ -40,6 +41,7 @@ final class AuroraServices {
     required this.updates,
     this.onError,
     ReminderSync? reminders,
+    TimerSync? timers,
     CalendarSync? calendar,
     StepsSync? steps,
     CheckInScheduler? scheduler,
@@ -49,6 +51,7 @@ final class AuroraServices {
     this.onZoneChanged,
     this.calendarEvery = const Duration(minutes: 5),
   }) : reminders = reminders ?? ReminderSync(db: db, ctx: ctx),
+       timers = timers ?? TimerSync(db: db, ctx: ctx),
        calendar =
            calendar ??
            CalendarSync(
@@ -62,12 +65,17 @@ final class AuroraServices {
            StepsSync(db: db, ctx: ctx, native: MethodChannelStepsNative()),
        _scheduler = scheduler ?? CheckInScheduler(),
 
-       _deviceZone = deviceZone ?? _platformZone;
+       _deviceZone = deviceZone ?? _platformZone {
+    // The plugin has one response callback, installed by ReminderSync.
+    // Timer body taps arrive there and are forwarded to TimerSync.
+    this.reminders.onOtherResponse = this.timers.handleNotificationResponse;
+  }
 
   final AuroraDatabase db;
   final AppClock ctx;
   final AuroraUpdatesPort updates;
   final ReminderSync reminders;
+  final TimerSync timers;
   final CalendarSync calendar;
   final StepsSync steps;
 
@@ -88,6 +96,7 @@ final class AuroraServices {
   final DeviceZone _deviceZone;
 
   TableWatch? _reminderWatch;
+  TableWatch? _timerWatch;
   TableWatch? _calendarWatch;
   UpdateController? _controller;
   DateTime? _lastCalendarRun;
@@ -116,6 +125,16 @@ final class AuroraServices {
       ],
       onChange: () => unawaited(_guard('reminders', syncReminders)),
     )..start();
+    await _guard('timers', () async {
+      await timers.initialize();
+      await syncTimers();
+    });
+    _timerWatch ??= TableWatch(
+      db: db,
+      tables: <TableInfo<Table, dynamic>>[db.settings],
+      delay: const Duration(milliseconds: 50),
+      onChange: () => unawaited(_guard('timers', syncTimers)),
+    )..start();
     _calendarWatch ??= TableWatch(
       db: db,
       tables: <TableInfo<Table, dynamic>>[db.calendarEvents],
@@ -135,6 +154,7 @@ final class AuroraServices {
   Future<void> resume() async {
     await _guard('time zone', checkTimeZone);
     await _guard('reminders', syncReminders);
+    await _guard('timers', syncTimers);
     await _guard('calendar', () => syncCalendar());
     await _guard('steps', syncStepsIfHabit);
     await _guard('updates', _dailyUpdateCheck);
@@ -147,6 +167,7 @@ final class AuroraServices {
   /// Stops the watchers and the update controller.
   Future<void> dispose() async {
     await _reminderWatch?.stop();
+    await _timerWatch?.stop();
     await _calendarWatch?.stop();
     updates.detach();
     _controller?.dispose();
@@ -162,6 +183,22 @@ final class AuroraServices {
     if (await _settings.getBool(ShellKeys.notificationsAsked)) return;
     await _settings.setBool(ShellKeys.notificationsAsked, true);
     await permissions.requestNotifications();
+  }
+
+  /// Plans timer notifications again. Asks for notification permission the
+  /// first time a timer is actually running or paused. [force] posts the
+  /// running timers again even after their notifications were cancelled by a
+  /// restore.
+  Future<void> syncTimers({bool force = false}) async {
+    if (force) timers.resetShown();
+    final TimerSyncReport report = await timers.sync();
+    final bool planned = report.shown + report.scheduled > 0;
+    if (!planned) return;
+    if (await _settings.getBool(ShellKeys.notificationsAsked)) return;
+    await _settings.setBool(ShellKeys.notificationsAsked, true);
+    await permissions.requestNotifications();
+    // The countdown could not be shown before the answer.
+    await timers.sync();
   }
 
   /// Syncs the phone calendar when the user has connected one. Returns false
@@ -226,6 +263,7 @@ final class AuroraServices {
       changed();
     } else {
       await syncReminders();
+      await syncTimers();
     }
   }
 

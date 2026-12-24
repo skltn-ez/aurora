@@ -3,6 +3,7 @@ import 'package:aurora/agent/checkins/checkin_scheduler.dart';
 import 'package:aurora/platform/calendar/calendar.dart';
 import 'package:aurora/platform/reminders/reminders.dart';
 import 'package:aurora/platform/steps/steps.dart';
+import 'package:aurora/platform/timers/timers.dart';
 import 'package:aurora/shell/ports/updates_port.dart';
 import 'package:aurora/shell/services.dart';
 import 'package:aurora/shell/shell_keys.dart';
@@ -46,6 +47,7 @@ AuroraServices _services(
     ctx: data.ctx,
     updates: AuroraUpdatesPort(),
     reminders: ReminderSync(db: data.db, ctx: data.ctx, gateway: FakeGateway()),
+    timers: TimerSync(db: data.db, ctx: data.ctx, gateway: FakeTimerGateway()),
     calendar: CalendarSync(
       db: data.db,
       ctx: data.ctx,

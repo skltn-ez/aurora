@@ -12,6 +12,9 @@ import 'dart:async';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../../../data/data.dart';
+import '../../timers/src/actions.dart' show handleTimerAction;
+import '../../timers/src/gateway.dart' show TimerGateway;
+import '../../timers/src/payload.dart' show decodeTimerPayload;
 import 'alarms.dart';
 import 'local_notifications.dart';
 import 'payload.dart';
@@ -34,9 +37,23 @@ Future<void> handleReminderAction(
   AppClock? ctx,
   FlutterLocalNotificationsPlugin? plugin,
   AlarmGateway? gateway,
+  TimerGateway? timerGateway,
 }) async {
   final payload = decodeReminderPayload(response.payload);
-  if (payload == null) return;
+  if (payload == null) {
+    // The plugin allows one background entry point; timer actions arrive
+    // here too and are handed to the timer handler.
+    if (decodeTimerPayload(response.payload) != null) {
+      await handleTimerAction(
+        response,
+        db: db,
+        ctx: ctx,
+        plugin: plugin,
+        gateway: timerGateway,
+      );
+    }
+    return;
+  }
   final bool done = response.actionId == ReminderActions.done;
   final bool snooze = response.actionId == ReminderActions.snooze;
   if (!done && !snooze) return;

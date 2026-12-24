@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Reminders: show them (Android 13+ asks once, on the first reminder). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Timers: Android 16 shows the running countdown in the status bar. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS"/>
     <!-- Talk: the microphone for speech, asked for only when Talk listens. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <!-- Reminders: reschedule after reboot and app update, exact alarms. -->

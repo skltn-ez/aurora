@@ -1,4 +1,5 @@
 import 'package:aurora/platform/reminders/reminders.dart';
+import 'package:aurora/platform/timers/timers.dart' show timersFailed;
 import 'package:aurora/shell/ports/reminders_port.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:aurora/ui/shared/shared.dart';
@@ -85,6 +86,17 @@ void main() {
     remindersFailed.value = false;
     await tester.pump();
     expect(find.text("Reminders can't ring"), findsNothing);
+  });
+
+  testWidgets('warns when timers could not be set', (tester) async {
+    addTearDown(() => timersFailed.value = false);
+    await pump(tester, _Port(NotificationAccess.granted));
+    timersFailed.value = true;
+    await tester.pump();
+    expect(find.text("Timers can't ring"), findsOneWidget);
+    timersFailed.value = false;
+    await tester.pump();
+    expect(find.text("Timers can't ring"), findsNothing);
   });
 
   testWidgets('Allow asks, and the card goes once they are on', (tester) async {

@@ -66,6 +66,9 @@ abstract final class SettingKeys {
 
   /// Packaged foods the user typed in, as JSON (see `KnownFoodProducts`).
   static const knownFoodProducts = 'knownFoodProducts';
+
+  /// What the timer countdown notifications last showed on this phone.
+  static const timerLastShown = 'timerLastShown';
 }
 
 /// Settings that describe this phone and not the user, so a copy put back
@@ -76,4 +79,5 @@ const Set<String> phoneOnlySettings = <String>{
   'reminderExactAlarms',
   'remindersWarnedDay',
   SettingKeys.countdownTimers,
+  SettingKeys.timerLastShown,
 };

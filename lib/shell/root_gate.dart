@@ -8,7 +8,9 @@ import 'dart:async';
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/data/data.dart';
 import 'package:aurora/platform/reminders/reminders.dart';
+import 'package:aurora/platform/timers/timers.dart';
 import 'package:aurora/shell/reminder_taps.dart';
+import 'package:aurora/shell/shell_actions.dart';
 import 'package:aurora/shell/services.dart';
 import 'package:aurora/shell/shell_env.dart';
 import 'package:aurora/shell/shell_keys.dart';
@@ -36,6 +38,7 @@ class RootGate extends ConsumerStatefulWidget {
 class _RootGateState extends ConsumerState<RootGate> {
   AppLifecycleListener? _lifecycle;
   StreamSubscription<ReminderPayload>? _taps;
+  StreamSubscription<TimerPayload>? _timerTaps;
   AuroraServices? _services;
   bool _started = false;
 
@@ -57,6 +60,7 @@ class _RootGateState extends ConsumerState<RootGate> {
       onPause: () => unawaited(services.pause()),
     );
     _taps = services.reminders.taps.listen(_onReminderTap);
+    _timerTaps = services.timers.taps.listen((_) => _onTimerTap());
     unawaited(services.start());
   }
 
@@ -78,12 +82,29 @@ class _RootGateState extends ConsumerState<RootGate> {
     await openReminder(context, ref, payload);
   }
 
+  /// A timer notification body tap opens Talk, after the same wait for
+  /// settings and the first frame as a reminder tap.
+  void _onTimerTap() {
+    unawaited(_openTalkWhenReady());
+  }
+
+  Future<void> _openTalkWhenReady() async {
+    final Map<String, Setting> all = await ref.read(settingsProvider.future);
+    if (!mounted) return;
+    if (SettingsRepository.boolOf(all, ShellKeys.welcomeDone) != true) return;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (GoRouterState.of(context).uri.path == '/talk') return;
+    ShellActions(context, ref).openTalk();
+  }
+
   Future<void> _finishWelcome() =>
       ref.read(settingsRepositoryProvider).setBool(ShellKeys.welcomeDone, true);
 
   @override
   void dispose() {
     _taps?.cancel();
+    _timerTaps?.cancel();
     unawaited(_services?.dispose());
     _lifecycle?.dispose();
     super.dispose();

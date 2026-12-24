@@ -10,6 +10,7 @@ import 'package:workmanager/workmanager.dart';
 
 import '../../data/data.dart';
 import '../../platform/reminders/reminders.dart' hide inQuietHours;
+import '../../platform/timers/timers.dart';
 import 'checkin_notify.dart';
 import 'checkins.dart';
 
@@ -18,6 +19,12 @@ typedef CheckInNotify = Future<void> Function(String text);
 
 /// Runs the reminder sync again and returns what it did.
 typedef CheckInSyncReminders = Future<SyncReport> Function(
+  AuroraDatabase db,
+  AppClock ctx,
+);
+
+/// Runs the timer sync again and returns what it did.
+typedef CheckInSyncTimers = Future<TimerSyncReport> Function(
   AuroraDatabase db,
   AppClock ctx,
 );
@@ -110,6 +117,17 @@ Future<SyncReport> _syncReminders(AuroraDatabase db, AppClock ctx) async {
   }
 }
 
+/// Re-set the timer notifications beside the reminders, so a phone that has
+/// not opened Aurora for a while still has its rings and countdowns.
+Future<TimerSyncReport> _syncTimers(AuroraDatabase db, AppClock ctx) async {
+  final timers = TimerSync(db: db, ctx: ctx);
+  try {
+    return await timers.sync();
+  } finally {
+    await timers.dispose();
+  }
+}
+
 /// Warn that reminders could not be set, at most once a day and never during
 /// quiet hours. A failure here never fails the background run.
 Future<void> _warnReminders(
@@ -147,6 +165,7 @@ Future<bool> runCheckInInBackground({
   AppClock? ctx,
   CheckInNotify? notify,
   CheckInSyncReminders? syncReminders,
+  CheckInSyncTimers? syncTimers,
 }) async {
   final ownsDb = db == null;
   final database = db ?? AuroraDatabase.open();
@@ -165,6 +184,13 @@ Future<bool> runCheckInInBackground({
     }
     if (remindersFailed) {
       await _warnReminders(database, clock, show);
+    }
+    // Beside the reminders, so timers stay on the phone too. A timer
+    // failure never costs the check-in.
+    try {
+      await (syncTimers ?? _syncTimers)(database, clock);
+    } catch (_) {
+      // Today warns about it the next time the app opens.
     }
     final run = await CheckIns(db: database, ctx: clock).run(clock.now());
     final text = run.notification;

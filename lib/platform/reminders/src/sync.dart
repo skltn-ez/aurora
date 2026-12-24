@@ -89,11 +89,18 @@ class ReminderSync {
     yield* _taps.stream;
   }
 
+  /// A payload that is not a reminder (a timer notification, say) is handed
+  /// to this callback, because the plugin allows only one response callback.
+  void Function(NotificationResponse response)? onOtherResponse;
+
   /// Route one notification response (body tap or launch tap) to [taps].
   /// Public so tests and the launch-details path share it.
   void handleNotificationResponse(NotificationResponse response) {
     final payload = decodeReminderPayload(response.payload);
-    if (payload == null) return;
+    if (payload == null) {
+      onOtherResponse?.call(response);
+      return;
+    }
     if (_taps.hasListener) {
       if (!_taps.isClosed) _taps.add(payload);
     } else {

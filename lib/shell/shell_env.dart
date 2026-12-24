@@ -176,7 +176,12 @@ final class ShellEnv {
             try {
               await services.syncReminders();
             } catch (_) {
-              // A failed reminder plan must not skip the calendar sync.
+              // A failed reminder plan must not skip the timer sync.
+            }
+            try {
+              await services.syncTimers(force: true);
+            } catch (_) {
+              // The timers are synced again on resume or the next change.
             }
             try {
               await services.syncCalendar(force: true);

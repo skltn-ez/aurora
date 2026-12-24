@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../platform/reminders/reminders.dart'
     show NotificationAccess, remindersFailed;
+import '../../platform/timers/timers.dart' show timersFailed;
 import '../settings/settings_services.dart';
 import '../shared/shared.dart';
 
@@ -28,6 +29,7 @@ class _RemindersOffCardState extends ConsumerState<RemindersOffCard>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     remindersFailed.addListener(_failedChanged);
+    timersFailed.addListener(_failedChanged);
     _load();
   }
 
@@ -35,6 +37,7 @@ class _RemindersOffCardState extends ConsumerState<RemindersOffCard>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     remindersFailed.removeListener(_failedChanged);
+    timersFailed.removeListener(_failedChanged);
     super.dispose();
   }
 
@@ -84,7 +87,9 @@ class _RemindersOffCardState extends ConsumerState<RemindersOffCard>
     final bool off =
         _access == NotificationAccess.denied ||
         _access == NotificationAccess.permanentlyDenied;
-    if (!off && !remindersFailed.value) return const SizedBox.shrink();
+    final bool failed = remindersFailed.value || timersFailed.value;
+    if (!off && !failed) return const SizedBox.shrink();
+    final bool onlyTimers = timersFailed.value && !remindersFailed.value;
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     return Padding(
@@ -98,7 +103,7 @@ class _RemindersOffCardState extends ConsumerState<RemindersOffCard>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    "Reminders can't ring",
+                    onlyTimers ? "Timers can't ring" : "Reminders can't ring",
                     style: theme.text.body16.copyWith(
                       fontWeight: FontWeight.w600,
                       color: c.redink,
