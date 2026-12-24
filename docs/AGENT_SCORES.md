@@ -111,6 +111,10 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 24 Dec | 82 reading answers aloud | Agentastic, Particle-1, high | logic and screens | yes, with small fixes | careful with silent mode, the microphone and the paid voice; its own last test run was too slow to finish | 30 min |
 | 24 Dec | 87b Wishlist screens | Agentastic, Particle-1, high | screens | yes, with fixes | matches the design; the main button could stay off, and a screen reader could not reach one button | 45 min |
 | 24 Dec | 87c Wishlist in Talk | Agentastic, Particle-1, high | logic | yes, with fixes | "I want you to remind me at 5" became a wish, and the 17 in "iPhone 17" became the price | 30 min |
+| 24 Dec | 88a live link between phone and browser | Agentastic, Particle-1, high | logic | yes, with fixes | careful with codes and the shared database; files in folders were refused, a silent Wi-Fi drop was not noticed, and one failed reconnect stopped all later tries | 1 h |
+| 24 Dec | 88b phone settings page and notification | Agentastic, Particle-1, high | screens and Android | yes, with fixes | Show code could crash a running app, and the service was refused when Wi-Fi came late | 28 min |
+| 24 Dec | 88c browser app | Agentastic, Particle-1, high | screens | yes, with fixes | kept the dead database after a reconnect, and a reload always opened Today | 29 min |
+| 24 Dec | 88d pages for a laptop | Agentastic, Particle-1, high | screens | yes, unchanged | clean, with 967 tests passing | 28 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

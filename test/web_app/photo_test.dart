@@ -26,6 +26,7 @@ void main() {
       },
     );
     await pumpConnected(tester, picker: picker);
+    await openTalk(tester);
     await tester.tap(find.bySemanticsLabel('Add a photo').first);
     await flush(tester);
     expect(asked, 1);

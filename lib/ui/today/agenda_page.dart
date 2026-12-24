@@ -471,7 +471,8 @@ class _AgendaPageState extends ConsumerState<AgendaPage> {
     final bool connected = sources.isNotEmpty;
     return Container(
       padding: laptop
-          ? const EdgeInsets.fromLTRB(20, 8, 20, 24)
+          // Clear of the Talk button in the corner.
+          ? const EdgeInsets.fromLTRB(20, 8, 92, 24)
           : const EdgeInsets.fromLTRB(16, 8, 16, 28),
       child: Row(
         children: <Widget>[

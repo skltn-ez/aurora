@@ -5,6 +5,7 @@ import 'package:aurora/ui/talk/talk_page.dart';
 import 'package:aurora/web_app/side_menu.dart';
 import 'package:aurora/web_app/web_buttons.dart';
 import 'package:aurora/web_app/web_shell.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -29,6 +30,7 @@ void main() {
       of: find.byKey(const ValueKey<String>('talk-box')),
       matching: find.byType(TextField),
     );
+    await openTalk(tester);
     await tester.enterText(box, 'half typed');
     await tester.pump();
 
@@ -64,7 +66,16 @@ void main() {
     final Iterable<Opacity> faded = tester
         .widgetList<Opacity>(find.byType(Opacity))
         .where((Opacity o) => o.opacity <= 0.5);
-    expect(faded.length, greaterThanOrEqualTo(2));
+    expect(faded, isNotEmpty);
+    final AnimatedOpacity talk = tester.widget<AnimatedOpacity>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey<String>('web-talk-window')),
+            matching: find.byType(AnimatedOpacity),
+          )
+          .first,
+    );
+    expect(talk.opacity, 0.5);
 
     await tester.tap(find.text('Try again').first);
     await tester.pump();
@@ -89,40 +100,72 @@ void main() {
     expect(field.controller!.text, 'half typed');
   });
 
-  testWidgets('the talk button opens Talk over the page under 1180', (
+  testWidgets('Talk stays hidden until its button is pressed', (
     WidgetTester tester,
   ) async {
-    await pumpConnected(tester, size: const Size(1179, 800));
-    expect(find.byType(TalkPage), findsOneWidget);
-    expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
+    await pumpConnected(tester, size: const Size(1280, 800));
+    final Finder window = find.byKey(const ValueKey<String>('web-talk-window'));
+    final Finder button = find.byKey(const ValueKey<String>('web-talk-button'));
+    // What is really drawn, not what the fade is heading for.
+    double shown() => tester
+        .widget<FadeTransition>(
+          find
+              .descendant(of: window, matching: find.byType(FadeTransition))
+              .first,
+        )
+        .opacity
+        .value;
+    expect(shown(), 0);
+    expect(find.bySemanticsLabel('Send'), findsNothing);
+    expect(tester.getBottomRight(button), const Offset(1260, 780));
+    // Nothing invisible catches clicks where the window would be.
+    expect(find.byType(TalkPage).hitTestable(), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey<String>('web-talk-button')));
-    await settle(tester);
-    expect(
-      tester.getTopLeft(find.byType(TalkPage)).dx,
-      greaterThanOrEqualTo(0),
+    await openTalk(tester);
+    expect(shown(), 1);
+    expect(find.bySemanticsLabel('Send'), findsOneWidget);
+    expect(find.byType(TalkPage).hitTestable(), findsOneWidget);
+    expect(tester.getRect(window).overlaps(tester.getRect(button)), isFalse);
+    final Finder box = find.descendant(
+      of: find.byKey(const ValueKey<String>('talk-box')),
+      matching: find.byType(TextField),
     );
+    expect(tester.widget<TextField>(box).focusNode!.hasFocus, isTrue);
+    await tester.enterText(box, 'half typed');
+
+    // The page beside it still works.
+    await tester.tap(find.text('Money').first);
+    await settle(tester);
+    expect(find.byType(MoneyPage), findsOneWidget);
+    expect(shown(), 1);
+
+    await tester.tap(button);
+    await settle(tester);
+    expect(shown(), 0);
+
+    await openTalk(tester);
+    expect(tester.widget<TextField>(box).controller!.text, 'half typed');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(shown(), 0);
   });
 
-  for (final (double width, double menu, bool inline)
-      in <(double, double, bool)>[
-        (600, 72, false),
-        (860, 216, false),
-        (1180, 216, true),
-        (1280, 216, true),
-        (1920, 216, true),
-      ]) {
-    testWidgets('width $width uses the right menu and Talk layout', (
+  for (final (Size size, double menu) in <(Size, double)>[
+    (const Size(600, 800), 72),
+    (const Size(860, 420), 216),
+    (const Size(1280, 800), 216),
+    (const Size(1920, 1080), 216),
+  ]) {
+    testWidgets('${size.width} by ${size.height} fits the menu and Talk', (
       WidgetTester tester,
     ) async {
-      await pumpConnected(tester, size: Size(width, 800));
+      await pumpConnected(tester, size: size);
       expect(tester.getSize(find.byType(SideMenu)).width, menu);
-      if (inline) {
-        expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
-        expect(tester.getSize(find.byType(TalkPage)).width, 348);
-      } else {
-        expect(find.byIcon(Icons.chat_bubble_outline), findsOneWidget);
-      }
+      await openTalk(tester);
+      final Rect talk = tester.getRect(find.byType(TalkPage));
+      expect(talk.top, greaterThanOrEqualTo(0));
+      expect(talk.left, greaterThanOrEqualTo(0));
+      expect(talk.right, size.width - 20);
       expect(tester.takeException(), isNull);
     });
   }

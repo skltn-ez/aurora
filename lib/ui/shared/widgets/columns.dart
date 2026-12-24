@@ -294,7 +294,8 @@ class AuroraLaptopScroll extends StatefulWidget {
   const AuroraLaptopScroll({
     super.key,
     required this.sections,
-    this.padding = const EdgeInsets.fromLTRB(20, 24, 20, 24),
+    // The last lines can be scrolled clear of the Talk button.
+    this.padding = const EdgeInsets.fromLTRB(20, 24, 20, 96),
     this.columnGap = 16,
     this.rowGap = 14,
     this.minTwoColumnWidth = 600,

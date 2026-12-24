@@ -1,8 +1,9 @@
-/// The browser shell: menu on the left, the page in the middle and Talk on
-/// the right, with the lost state and the narrow laptop layouts.
+/// The browser shell: menu on the left, the page beside it, and Talk in a
+/// small window behind a button at the bottom right.
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/data/data.dart';
@@ -16,6 +17,7 @@ import 'package:aurora/ui/money/wishlist_page.dart';
 import 'package:aurora/ui/talk/talk_page.dart';
 import 'package:aurora/ui/today/agenda_page.dart';
 import 'package:aurora/ui/today/today_page.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -66,8 +68,11 @@ class WebShell extends ConsumerStatefulWidget {
 class _WebShellState extends ConsumerState<WebShell> {
   static const double _menuFull = 216;
   static const double _menuCompact = 72;
-  static const double _talkWidth = 348;
-  static const double _talkBreak = 1180;
+  static const double _talkWidth = 384;
+  static const double _talkHeight = 640;
+
+  /// Lines get hard to follow on a wide screen, so the page stops here.
+  static const double _pageWidth = 1120;
   static const double _menuBreak = 860;
 
   late String _page;
@@ -77,7 +82,6 @@ class _WebShellState extends ConsumerState<WebShell> {
   final ScrollController _settingsScroll = ScrollController();
   StreamSubscription<String>? _historySub;
   bool _talkOpen = false;
-  bool _talkInline = true;
 
   @override
   void initState() {
@@ -136,10 +140,16 @@ class _WebShellState extends ConsumerState<WebShell> {
 
   void _openTalk() {
     if (!_linked) return;
-    if (!_talkInline) setState(() => _talkOpen = true);
+    setState(() => _talkOpen = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _talkFocus.requestFocus();
     });
+  }
+
+  void _closeTalk() {
+    if (!_talkOpen) return;
+    _talkFocus.unfocus();
+    setState(() => _talkOpen = false);
   }
 
   @override
@@ -147,8 +157,6 @@ class _WebShellState extends ConsumerState<WebShell> {
     final MediaQueryData mq = MediaQuery.of(context);
     final double width = mq.size.width;
     final bool compactMenu = width < _menuBreak;
-    final bool talkInline = width >= _talkBreak;
-    _talkInline = talkInline;
     final double menuWidth = compactMenu ? _menuCompact : _menuFull;
     final bool lost = !_linked;
 
@@ -177,135 +185,138 @@ class _WebShellState extends ConsumerState<WebShell> {
       focusNode: _talkFocus,
     );
 
-    final Widget overlayTalk = AnimatedPositioned(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      top: 0,
-      bottom: 0,
-      right: _talkOpen ? 0 : -_talkWidth - 24,
-      width: _talkWidth,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AuroraTheme.of(context).colors.ground,
-          border: Border(
-            left: BorderSide(color: AuroraTheme.of(context).colors.track),
-          ),
-          boxShadow: _talkOpen
-              ? const <BoxShadow>[
-                  BoxShadow(
-                    color: Color(0x22000000),
-                    blurRadius: 24,
-                    offset: Offset(-6, 0),
+    final AuroraColors colors = AuroraTheme.of(context).colors;
+    final Duration speed = mq.disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+    // Kept built while hidden, so a half-typed message is still there.
+    final Widget talkWindow = Positioned(
+      right: 20,
+      bottom: 88,
+      width: math.min(_talkWidth, width - 40),
+      height: math.max(200, math.min(_talkHeight, mq.size.height - 108)),
+      child: ExcludeFocus(
+        excluding: !_talkOpen || lost,
+        child: ExcludeSemantics(
+          excluding: !_talkOpen,
+          child: IgnorePointer(
+            ignoring: !_talkOpen || lost,
+            child: AnimatedScale(
+              key: const ValueKey<String>('web-talk-window'),
+              duration: speed,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.bottomRight,
+              scale: _talkOpen ? 1 : 0.9,
+              child: AnimatedOpacity(
+                duration: speed,
+                opacity: !_talkOpen
+                    ? 0
+                    : lost
+                    ? 0.5
+                    : 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(28),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0x40000000),
+                        blurRadius: 32,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
                   ),
-                ]
-              : const <BoxShadow>[],
-        ),
-        child: Opacity(
-          opacity: lost ? 0.5 : 1,
-          child: ExcludeFocus(
-            excluding: lost,
-            child: IgnorePointer(ignoring: lost, child: talk),
+                  child: DecoratedBox(
+                    position: DecorationPosition.foreground,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: colors.track),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(28),
+                      // Inside the fade: outside, it would freeze the
+                      // window half closed.
+                      child: TickerMode(enabled: _talkOpen, child: talk),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
     );
 
-    return FocusTraversalGroup(
-      policy: OrderedTraversalPolicy(),
-      child: Material(
-        color: AuroraTheme.of(context).colors.ground,
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  FocusTraversalOrder(
-                    order: const NumericFocusOrder(1),
-                    child: SideMenu(
-                      selected: _page,
-                      opened: _opened,
-                      linked: _linked,
-                      state: widget.state,
-                      compact: compactMenu,
-                      onSelect: (String id) => _go(id),
-                      onRetry: () => unawaited(widget.link.retry()),
-                      onDisconnect: () => unawaited(widget.link.disconnect()),
-                    ),
-                  ),
-                  Expanded(
-                    child: FocusTraversalOrder(
-                      order: const NumericFocusOrder(2),
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: talkInline ? _talkWidth : 0,
-                        ),
-                        child: pageArea,
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        if (_talkOpen)
+          const SingleActivator(LogicalKeyboardKey.escape): _closeTalk,
+      },
+      child: FocusTraversalGroup(
+        policy: OrderedTraversalPolicy(),
+        child: Material(
+          color: colors.ground,
+          child: Stack(
+            children: <Widget>[
+              Positioned.fill(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    FocusTraversalOrder(
+                      order: const NumericFocusOrder(1),
+                      child: SideMenu(
+                        selected: _page,
+                        opened: _opened,
+                        linked: _linked,
+                        state: widget.state,
+                        compact: compactMenu,
+                        onSelect: (String id) => _go(id),
+                        onRetry: () => unawaited(widget.link.retry()),
+                        onDisconnect: () => unawaited(widget.link.disconnect()),
                       ),
                     ),
-                  ),
-                ],
+                    Expanded(
+                      child: FocusTraversalOrder(
+                        order: const NumericFocusOrder(2),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: _pageWidth,
+                            ),
+                            child: pageArea,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            if (talkInline)
+              FocusTraversalOrder(
+                order: const NumericFocusOrder(4),
+                child: talkWindow,
+              ),
               Positioned(
-                top: 0,
-                bottom: 0,
-                right: 0,
-                width: _talkWidth,
+                right: 20,
+                bottom: 20,
                 child: FocusTraversalOrder(
                   order: const NumericFocusOrder(3),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        left: BorderSide(
-                          color: AuroraTheme.of(context).colors.track,
-                        ),
-                      ),
-                    ),
-                    child: Opacity(
-                      opacity: lost ? 0.5 : 1,
-                      child: ExcludeFocus(
-                        excluding: lost,
-                        child: IgnorePointer(ignoring: lost, child: talk),
-                      ),
-                    ),
-                  ),
-                ),
-              )
-            else ...<Widget>[
-              if (_talkOpen)
-                Positioned(
-                  left: menuWidth,
-                  right: _talkWidth,
-                  top: 0,
-                  bottom: 0,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => setState(() => _talkOpen = false),
-                    child: const ColoredBox(color: Color(0x1A000000)),
-                  ),
-                ),
-              overlayTalk,
-              if (!_talkOpen)
-                Positioned(
-                  right: 20,
-                  bottom: 20,
                   child: _TalkButton(
                     key: const ValueKey<String>('web-talk-button'),
-                    enabled: _linked,
-                    onTap: _openTalk,
+                    open: _talkOpen,
+                    // It can always be closed, also without the phone.
+                    enabled: _linked || _talkOpen,
+                    onTap: _talkOpen ? _closeTalk : _openTalk,
                   ),
                 ),
-            ],
-            if (lost)
-              _LostBanner(
-                left: menuWidth + 20,
-                trying: widget.state.trying,
-                lastSynced: widget.state.lastSynced,
-                onRetry: () => unawaited(widget.link.retry()),
               ),
-          ],
+              if (lost)
+                _LostBanner(
+                  left: menuWidth + 20,
+                  trying: widget.state.trying,
+                  lastSynced: widget.state.lastSynced,
+                  onRetry: () => unawaited(widget.link.retry()),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -450,8 +461,14 @@ class TalkPanel extends ConsumerWidget {
 }
 
 class _TalkButton extends StatefulWidget {
-  const _TalkButton({super.key, required this.enabled, required this.onTap});
+  const _TalkButton({
+    super.key,
+    required this.open,
+    required this.enabled,
+    required this.onTap,
+  });
 
+  final bool open;
   final bool enabled;
   final VoidCallback onTap;
 
@@ -468,11 +485,11 @@ class _TalkButtonState extends State<_TalkButton> {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     return Tooltip(
-      message: 'Talk',
+      message: widget.open ? 'Close Talk' : 'Talk',
       child: Semantics(
         button: true,
         enabled: widget.enabled,
-        label: 'Talk',
+        label: widget.open ? 'Close Talk' : 'Talk',
         onTap: widget.enabled ? widget.onTap : null,
         excludeSemantics: true,
         child: FocusableActionDetector(
@@ -517,7 +534,7 @@ class _TalkButtonState extends State<_TalkButton> {
                       : const <BoxShadow>[],
                 ),
                 child: Icon(
-                  Icons.chat_bubble_outline,
+                  widget.open ? Icons.close : Icons.chat_bubble_outline,
                   size: 24,
                   color: widget.enabled ? c.white : c.mute3,
                 ),

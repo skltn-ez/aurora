@@ -261,6 +261,11 @@ Future<void> pumpBrowser(
   await flush(tester);
 }
 
+Future<void> openTalk(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey<String>('web-talk-button')));
+  await settle(tester);
+}
+
 /// A connected app ready for shell tests.
 Future<
   ({FakeBrowserLink link, FakeSession session, MemoryBrowserHistory history})

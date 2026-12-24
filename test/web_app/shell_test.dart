@@ -149,6 +149,7 @@ void main() {
       MemoryBrowserHistory history,
     })
     app = await pumpConnected(tester);
+    await openTalk(tester);
     expect(find.bySemanticsLabel('Back'), findsNothing);
     expect(find.byIcon(Icons.mic_none), findsNothing);
     expect(find.byIcon(Icons.mic), findsNothing);
