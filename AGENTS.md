@@ -16,7 +16,7 @@ Claude plans the work, reviews it, and runs builds and phone tests. You build on
 - Do not install, remove or clear anything on a phone.
 - API keys live only in secure storage. Never put one in the database, logs, exports, errors or tests.
 - No server, analytics SDK or tracking. Network calls go only to the AI or voice provider the user
-  chose and to GitHub for updates.
+  chose, to GitHub for updates, and, only when the user turned it on, to Aurora online (`docs/ONLINE.md`).
 
 ## Code
 - Every data change goes through a repository, in one transaction with its change-log row, so Undo
