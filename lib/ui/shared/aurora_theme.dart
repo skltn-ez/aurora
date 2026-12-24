@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'aurora_looks.dart';
 import 'fonts.dart';
 
 /// Every colour variable in the Aurora design, with its exact light and dark
@@ -37,6 +38,8 @@ class AuroraColors {
     required this.rest,
     required this.glass,
     required this.edge,
+    required this.accent,
+    required this.wave,
     required this.calmPill,
     required this.calmOnPill,
     required this.calmPill2,
@@ -83,6 +86,13 @@ class AuroraColors {
   final Color rest;
   final Color glass;
   final Color edge;
+
+  /// The theme's own action colour, for switches, the Send button, progress,
+  /// focus and selection. It changes with the colour theme.
+  final Color accent;
+
+  /// The listening bars in Talk. It changes with the colour theme.
+  final Color wave;
 
   /// Suggestion cards use a quieter pill in dark mode.
   final Color calmPill;
@@ -134,6 +144,8 @@ class AuroraColors {
     rest: Color(0xFFCDD1D8),
     glass: Color.fromRGBO(214, 218, 225, 0.42),
     edge: Color.fromRGBO(255, 255, 255, 0.55),
+    accent: Color(0xFF1F6BFF),
+    wave: Color(0xFF6FA0FF),
     calmPill: Color(0xFF000000),
     calmOnPill: Color(0xFFFFFFFF),
     calmPill2: Color(0xFF2C2D30),
@@ -182,6 +194,8 @@ class AuroraColors {
     rest: Color(0xFF474C54),
     glass: Color.fromRGBO(58, 62, 69, 0.55),
     edge: Color.fromRGBO(255, 255, 255, 0.12),
+    accent: Color(0xFF1F6BFF),
+    wave: Color(0xFF6FA0FF),
     calmPill: Color(0xFF363A41),
     calmOnPill: Color(0xFFFFFFFF),
     calmPill2: Color(0xFF4B5059),
@@ -231,6 +245,8 @@ class AuroraColors {
       rest: c(a.rest, b.rest),
       glass: c(a.glass, b.glass),
       edge: c(a.edge, b.edge),
+      accent: c(a.accent, b.accent),
+      wave: c(a.wave, b.wave),
       calmPill: c(a.calmPill, b.calmPill),
       calmOnPill: c(a.calmOnPill, b.calmOnPill),
       calmPill2: c(a.calmPill2, b.calmPill2),
@@ -245,6 +261,106 @@ class AuroraColors {
       alertBlueDeep: c(a.alertBlueDeep, b.alertBlueDeep),
       white: c(a.white, b.white),
       black: c(a.black, b.black),
+    );
+  }
+
+  /// A palette with some values replaced. Colour themes keep their definition
+  /// short by changing only what differs from Aurora.
+  AuroraColors copyWith({
+    Color? ground,
+    Color? card,
+    Color? soft,
+    Color? ink,
+    Color? pill,
+    Color? onpill,
+    Color? pill2,
+    Color? onmute,
+    Color? bar,
+    Color? mute,
+    Color? mute2,
+    Color? mute3,
+    Color? mid,
+    Color? link,
+    Color? track,
+    Color? blue,
+    Color? peach,
+    Color? redsoft,
+    Color? redink,
+    Color? red,
+    Color? chip,
+    Color? plate,
+    Color? undo,
+    Color? line,
+    Color? blob,
+    Color? pale,
+    Color? gtext,
+    Color? rest,
+    Color? glass,
+    Color? edge,
+    Color? accent,
+    Color? wave,
+    Color? calmPill,
+    Color? calmOnPill,
+    Color? calmPill2,
+    Color? calmOnMute,
+    Color? actionBlue,
+    Color? orange,
+    Color? lime,
+    Color? green,
+    Color? switchOff,
+    Color? boxEdge,
+    Color? alertBlue,
+    Color? alertBlueDeep,
+    Color? white,
+    Color? black,
+  }) {
+    return AuroraColors(
+      ground: ground ?? this.ground,
+      card: card ?? this.card,
+      soft: soft ?? this.soft,
+      ink: ink ?? this.ink,
+      pill: pill ?? this.pill,
+      onpill: onpill ?? this.onpill,
+      pill2: pill2 ?? this.pill2,
+      onmute: onmute ?? this.onmute,
+      bar: bar ?? this.bar,
+      mute: mute ?? this.mute,
+      mute2: mute2 ?? this.mute2,
+      mute3: mute3 ?? this.mute3,
+      mid: mid ?? this.mid,
+      link: link ?? this.link,
+      track: track ?? this.track,
+      blue: blue ?? this.blue,
+      peach: peach ?? this.peach,
+      redsoft: redsoft ?? this.redsoft,
+      redink: redink ?? this.redink,
+      red: red ?? this.red,
+      chip: chip ?? this.chip,
+      plate: plate ?? this.plate,
+      undo: undo ?? this.undo,
+      line: line ?? this.line,
+      blob: blob ?? this.blob,
+      pale: pale ?? this.pale,
+      gtext: gtext ?? this.gtext,
+      rest: rest ?? this.rest,
+      glass: glass ?? this.glass,
+      edge: edge ?? this.edge,
+      accent: accent ?? this.accent,
+      wave: wave ?? this.wave,
+      calmPill: calmPill ?? this.calmPill,
+      calmOnPill: calmOnPill ?? this.calmOnPill,
+      calmPill2: calmPill2 ?? this.calmPill2,
+      calmOnMute: calmOnMute ?? this.calmOnMute,
+      actionBlue: actionBlue ?? this.actionBlue,
+      orange: orange ?? this.orange,
+      lime: lime ?? this.lime,
+      green: green ?? this.green,
+      switchOff: switchOff ?? this.switchOff,
+      boxEdge: boxEdge ?? this.boxEdge,
+      alertBlue: alertBlue ?? this.alertBlue,
+      alertBlueDeep: alertBlueDeep ?? this.alertBlueDeep,
+      white: white ?? this.white,
+      black: black ?? this.black,
     );
   }
 }
@@ -544,6 +660,8 @@ class AuroraTheme extends ThemeExtension<AuroraTheme> {
   Color get rest => colors.rest;
   Color get glass => colors.glass;
   Color get edge => colors.edge;
+  Color get accent => colors.accent;
+  Color get wave => colors.wave;
   Color get actionBlue => colors.actionBlue;
   Color get orange => colors.orange;
   Color get lime => colors.lime;
@@ -579,19 +697,27 @@ class AuroraTheme extends ThemeExtension<AuroraTheme> {
 
 /// Ready-made [ThemeData] values using [AuroraTheme].
 abstract final class AuroraThemeData {
-  static ThemeData light() => _build(Brightness.light, AuroraTheme.light);
+  static ThemeData light({AuroraLook look = AuroraLook.aurora}) => _build(
+    Brightness.light,
+    AuroraTheme(colors: look.colors(Brightness.light)),
+  );
 
-  static ThemeData dark() => _build(Brightness.dark, AuroraTheme.dark);
+  static ThemeData dark({AuroraLook look = AuroraLook.aurora}) => _build(
+    Brightness.dark,
+    AuroraTheme(colors: look.colors(Brightness.dark)),
+  );
 
-  static ThemeData of(Brightness brightness) =>
-      brightness == Brightness.dark ? dark() : light();
+  static ThemeData of(
+    Brightness brightness, {
+    AuroraLook look = AuroraLook.aurora,
+  }) => brightness == Brightness.dark ? dark(look: look) : light(look: look);
 
   static ThemeData _build(Brightness brightness, AuroraTheme ext) {
     registerAuroraFontLicenses();
     final AuroraColors c = ext.colors;
     final ColorScheme scheme = ColorScheme(
       brightness: brightness,
-      primary: c.actionBlue,
+      primary: c.accent,
       onPrimary: c.white,
       secondary: c.link,
       onSecondary: c.white,
@@ -631,9 +757,9 @@ abstract final class AuroraThemeData {
         labelLarge: ext.text.button17,
       ),
       textSelectionTheme: TextSelectionThemeData(
-        cursorColor: c.actionBlue,
-        selectionColor: Color.fromRGBO(31, 107, 255, 0.25),
-        selectionHandleColor: c.actionBlue,
+        cursorColor: c.accent,
+        selectionColor: c.accent.withValues(alpha: 0.25),
+        selectionHandleColor: c.accent,
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: c.card,

@@ -34,7 +34,7 @@ class MemoryProposalCard extends StatelessWidget {
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: c.pill,
+          color: c.calmPill,
           borderRadius: BorderRadius.circular(theme.radii.r28),
         ),
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -43,7 +43,7 @@ class MemoryProposalCard extends StatelessWidget {
           children: <Widget>[
             Text(
               'Should I remember this?',
-              style: theme.text.body15.copyWith(color: c.onmute),
+              style: theme.text.body15.copyWith(color: c.calmOnMute),
             ),
             const SizedBox(height: 4),
             Text(
@@ -52,11 +52,11 @@ class MemoryProposalCard extends StatelessWidget {
                 fontSize: 19,
                 fontWeight: FontWeight.w600,
                 height: 1.3,
-                color: c.onpill,
+                color: c.calmOnPill,
               ),
             ),
             const SizedBox(height: 4),
-            Text(why, style: theme.text.body15.copyWith(color: c.onmute)),
+            Text(why, style: theme.text.body15.copyWith(color: c.calmOnMute)),
             const SizedBox(height: 14),
             Wrap(
               spacing: 8,
@@ -64,14 +64,14 @@ class MemoryProposalCard extends StatelessWidget {
               children: <Widget>[
                 _ProposalButton(
                   label: 'Remember',
-                  background: c.onpill,
-                  foreground: c.pill,
+                  background: c.calmOnPill,
+                  foreground: c.calmPill,
                   onTap: onYes,
                 ),
                 _ProposalButton(
                   label: "No, don't",
-                  background: c.pill2,
-                  foreground: c.onpill,
+                  background: c.calmPill2,
+                  foreground: c.calmOnPill,
                   onTap: onNo,
                 ),
               ],

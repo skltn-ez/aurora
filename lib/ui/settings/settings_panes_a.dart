@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/data.dart';
 import '../../platform/reminders/reminders.dart';
 import '../shared/shared.dart';
+import 'look_previews.dart';
 import 'settings_format.dart';
 import 'settings_lead_row.dart';
 import 'settings_rows.dart';
@@ -79,10 +80,24 @@ Widget buildGoalsPane(SettingsValues v) {
 Widget buildAppearancePane(SettingsValues v) {
   final String theme = v.stringOf(SettingKeys.theme, fallback: 'auto');
   final String view = v.stringOf(SettingKeys.habitView, fallback: 'stack');
+  final AuroraLook look = AuroraLook.fromId(
+    v.stringOf(SettingKeys.colourLook, fallback: 'aurora'),
+  );
   return settingsPaneBody(
     <Widget>[
+      SettingsRowFrame(
+        label: 'Colours',
+        sub: look.description,
+        below: <Widget>[
+          LookPreviews(
+            selected: look,
+            onSelected: (AuroraLook picked) =>
+                v.setString(SettingKeys.colourLook, picked.id),
+          ),
+        ],
+      ),
       SettingsPickRow<String>(
-        label: 'Theme',
+        label: 'Light or dark',
         options: _options(const <(String, String)>[
           ('light', 'Light'),
           ('dark', 'Dark'),

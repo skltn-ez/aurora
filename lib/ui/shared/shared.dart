@@ -1,6 +1,7 @@
 /// Aurora's theme, motion tokens and shared widgets.
 library;
 
+export 'aurora_looks.dart';
 export 'aurora_motion.dart';
 export 'aurora_theme.dart';
 export 'fonts.dart';

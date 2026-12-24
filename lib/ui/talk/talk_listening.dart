@@ -152,7 +152,7 @@ class _TalkListeningBarState extends State<TalkListeningBar>
       width: 4,
       height: height,
       decoration: BoxDecoration(
-        color: theme.colors.actionBlue,
+        color: theme.colors.wave,
         borderRadius: BorderRadius.circular(2),
       ),
     );

@@ -44,7 +44,7 @@ class AuroraSwitch extends StatelessWidget {
             height: 34,
             padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              color: enabled ? (value ? c.actionBlue : c.switchOff) : c.track,
+              color: enabled ? (value ? c.accent : c.switchOff) : c.track,
               borderRadius: BorderRadius.circular(theme.radii.r999),
             ),
             child: AnimatedAlign(

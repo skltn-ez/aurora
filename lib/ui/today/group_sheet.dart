@@ -234,7 +234,7 @@ class _GroupSheetState extends ConsumerState<_GroupSheet> {
                   maxLength: 20,
                   autofocus: _isNew,
                   style: theme.text.input17.copyWith(color: c.ink),
-                  cursorColor: c.actionBlue,
+                  cursorColor: c.accent,
                   decoration: InputDecoration(
                     counterText: '',
                     border: InputBorder.none,

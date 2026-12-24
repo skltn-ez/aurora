@@ -33,6 +33,7 @@ const Map<String, String> settingLabels = {
   SettingKeys.keyFallback: 'Key fallback',
   SettingKeys.habitView: 'Habits view',
   SettingKeys.theme: 'Theme',
+  SettingKeys.colourLook: 'Colours',
   SettingKeys.calendarSyncWay: 'Calendar sync',
   SettingKeys.calendarHome: 'Calendar for tasks',
   SettingKeys.calendarSyncBetween: 'Sync between calendars',
@@ -42,6 +43,17 @@ const Map<String, String> settingLabels = {
   SettingKeys.updateAutoCheck: 'Automatic update checks',
   SettingKeys.updateWifiOnly: 'Wi-Fi only downloads',
   SettingKeys.timeZone: 'Time zone',
+};
+
+/// The names of the colour themes, for History. The ids are stored in the
+/// `colourLook` setting; an id not listed here is Aurora.
+const Map<String, String> _lookNames = {
+  'aurora': 'Aurora',
+  'sand': 'Sand',
+  'lagoon': 'Lagoon',
+  'plum': 'Plum',
+  'rose': 'Rose',
+  'ink': 'Ink',
 };
 
 /// Settings whose stored value is not for people to read. History says only
@@ -145,6 +157,9 @@ class SettingsRepository {
     final String? plain = _plainSummaries[key];
     if (plain != null) return plain;
     final label = settingLabels[key] ?? key;
+    if (key == SettingKeys.colourLook) {
+      return '$label changed to ${_lookNames[value] ?? 'Aurora'}';
+    }
     if (type == 'bool') {
       return '$label turned ${value == 'true' ? 'on' : 'off'}';
     }

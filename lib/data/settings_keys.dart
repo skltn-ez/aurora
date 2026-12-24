@@ -38,6 +38,7 @@ abstract final class SettingKeys {
   // Appearance and habits.
   static const habitView = 'habitView';
   static const theme = 'theme';
+  static const colourLook = 'colourLook';
 
   // Calendar.
   static const calendarSyncWay = 'calendarSyncWay';

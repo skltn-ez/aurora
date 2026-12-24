@@ -24,6 +24,15 @@ ThemeMode themeModeOf(Map<String, Setting>? all) {
   };
 }
 
+/// The colour theme from the `colourLook` setting. Anything unknown, or no
+/// setting yet, is Aurora. It does not depend on the light or dark setting.
+AuroraLook lookOf(Map<String, Setting>? all) {
+  final String? value = all == null
+      ? null
+      : SettingsRepository.stringOf(all, SettingKeys.colourLook);
+  return AuroraLook.fromId(value);
+}
+
 /// Largest text scale the app draws at.
 const double kMaxTextScale = 2.0;
 
@@ -35,14 +44,16 @@ class AuroraApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ThemeMode mode = themeModeOf(ref.watch(settingsProvider).value);
+    final Map<String, Setting>? all = ref.watch(settingsProvider).value;
+    final ThemeMode mode = themeModeOf(all);
+    final AuroraLook look = lookOf(all);
     return MaterialApp.router(
       title: 'Aurora',
       debugShowCheckedModeBanner: false,
       routerConfig: router ?? auroraRouter,
       themeMode: mode,
-      theme: AuroraThemeData.light(),
-      darkTheme: AuroraThemeData.dark(),
+      theme: AuroraThemeData.light(look: look),
+      darkTheme: AuroraThemeData.dark(look: look),
       builder: (BuildContext context, Widget? child) {
         final bool dark = Theme.of(context).brightness == Brightness.dark;
         return AnnotatedRegion<SystemUiOverlayStyle>(

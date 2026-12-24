@@ -119,7 +119,7 @@ class TalkComposer extends StatelessWidget {
                     onSubmitted: onSend,
                     textInputAction: TextInputAction.send,
                     style: theme.text.input17.copyWith(color: c.ink),
-                    cursorColor: c.actionBlue,
+                    cursorColor: c.accent,
                     decoration: InputDecoration(
                       isCollapsed: true,
                       border: InputBorder.none,
@@ -136,7 +136,7 @@ class TalkComposer extends StatelessWidget {
                   _RoundAction(
                     icon: Icons.arrow_upward,
                     label: 'Send',
-                    color: c.actionBlue,
+                    color: c.accent,
                     iconColor: c.white,
                     onTap: () => onSend(draft.text),
                   )

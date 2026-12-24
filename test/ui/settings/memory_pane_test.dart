@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../data/helpers.dart';
 
-Widget _app(Env env, Widget home) {
+Widget _app(Env env, Widget home, {ThemeData? theme}) {
   return ProviderScope(
     overrides: [
       databaseProvider.overrideWithValue(env.db),
@@ -16,7 +16,7 @@ Widget _app(Env env, Widget home) {
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: AuroraThemeData.light(),
+      theme: theme ?? AuroraThemeData.light(),
       home: Scaffold(body: home),
     ),
   );
@@ -272,5 +272,40 @@ void main() {
     );
     await _toastGone(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('in dark the question uses the quiet pill colours', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final Env env = Env();
+    addTearDown(env.close);
+    await env.memory.propose(
+      text: 'You skip breakfast often',
+      topic: MemoryTopics.food,
+      sourceDetail: 'I noticed a pattern',
+    );
+    await tester.pumpWidget(
+      _app(
+        env,
+        const SettingsPage(initialPane: 'mem'),
+        theme: AuroraThemeData.dark(look: AuroraLook.plum),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Container card = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('Should I remember this?'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(
+      (card.decoration! as BoxDecoration).color,
+      AuroraLook.plum.colors(Brightness.dark).calmPill,
+    );
   });
 }

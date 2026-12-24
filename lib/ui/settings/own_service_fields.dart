@@ -43,7 +43,7 @@ Widget ownPlainInput(
         textCapitalization: TextCapitalization.none,
         onChanged: onChanged,
         style: theme.text.input17.copyWith(color: c.ink),
-        cursorColor: c.actionBlue,
+        cursorColor: c.accent,
         decoration: InputDecoration(
           isCollapsed: true,
           border: InputBorder.none,
@@ -100,7 +100,7 @@ Widget ownInputBox({
               textCapitalization: TextCapitalization.none,
               onChanged: onChanged,
               style: theme.text.input17.copyWith(color: c.ink),
-              cursorColor: c.actionBlue,
+              cursorColor: c.accent,
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,

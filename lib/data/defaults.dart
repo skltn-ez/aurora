@@ -25,6 +25,7 @@ const Map<String, (String, String)> defaultSettings = {
   SettingKeys.keyFallback: ('bool', 'true'),
   SettingKeys.habitView: ('string', 'stack'),
   SettingKeys.theme: ('string', 'auto'),
+  SettingKeys.colourLook: ('string', 'aurora'),
   SettingKeys.calendarSyncWay: ('string', 'both'),
   SettingKeys.calendarHome: ('string', ''),
   SettingKeys.calendarSyncBetween: ('bool', 'false'),

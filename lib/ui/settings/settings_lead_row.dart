@@ -198,7 +198,7 @@ class _SettingsLeadRowState extends State<SettingsLeadRow> {
                     onChanged: _saveCustom,
                     textAlign: TextAlign.center,
                     style: theme.text.input17Semi.copyWith(color: c.ink),
-                    cursorColor: c.actionBlue,
+                    cursorColor: c.accent,
                     decoration: InputDecoration(
                       isCollapsed: false,
                       counterText: '',

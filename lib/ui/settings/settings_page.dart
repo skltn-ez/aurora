@@ -259,8 +259,11 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       _ => 'Match phone',
     };
     final String view = vv.stringOf(SettingKeys.habitView, fallback: 'stack');
+    final AuroraLook look = AuroraLook.fromId(
+      vv.stringOf(SettingKeys.colourLook, fallback: 'aurora'),
+    );
     final String appearanceNow =
-        '$themeLabel, ${view == 'stack' ? 'stacked habits' : 'habits side by side'}';
+        '${look.name}, ${themeLabel.toLowerCase()}, ${view == 'stack' ? 'stacked habits' : 'habits side by side'}';
 
     // Suggestions.
     int sugOn(String k) => vv.boolOf(k) ? 1 : 0;

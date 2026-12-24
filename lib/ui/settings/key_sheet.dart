@@ -271,7 +271,7 @@ class _KeySheetState extends ConsumerState<_KeySheet> {
                   },
                   onSubmitted: (_) => _save(),
                   style: theme.text.input17.copyWith(color: c.ink),
-                  cursorColor: c.actionBlue,
+                  cursorColor: c.accent,
                   decoration: InputDecoration(
                     isCollapsed: true,
                     border: InputBorder.none,

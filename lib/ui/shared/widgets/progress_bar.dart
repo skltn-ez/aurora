@@ -28,7 +28,7 @@ class AuroraProgressBar extends StatelessWidget {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final double fraction = value.isFinite ? value.clamp(0.0, 1.0) : 0.0;
-    final Color fill = color ?? c.actionBlue;
+    final Color fill = color ?? c.accent;
     final Color track = trackColor ?? c.track;
     final double radius = height / 2;
     final double endRadius = math.min(4, radius);

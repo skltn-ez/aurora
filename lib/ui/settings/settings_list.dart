@@ -115,7 +115,7 @@ class _SettingsNameCardState extends ConsumerState<SettingsNameCard> {
               onSubmitted: (String t) =>
                   widget.v.setString(kUserNameSetting, t.trim()),
               style: theme.text.input21Semi.copyWith(color: c.ink),
-              cursorColor: c.actionBlue,
+              cursorColor: c.accent,
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,

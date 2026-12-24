@@ -134,7 +134,7 @@ class _AuroraTextFieldState extends State<AuroraTextField> {
             : const EdgeInsets.symmetric(horizontal: 4, vertical: 4));
     final Color borderColor = widget.errorText != null
         ? c.red
-        : (_focused ? c.actionBlue : const Color(0x00000000));
+        : (_focused ? c.accent : const Color(0x00000000));
     final Duration duration = AuroraMotion.maybe(
       context,
       const Duration(milliseconds: 120),
@@ -173,7 +173,7 @@ class _AuroraTextFieldState extends State<AuroraTextField> {
               autofocus: widget.autofocus,
               textAlign: widget.textAlign,
               style: baseStyle,
-              cursorColor: c.actionBlue,
+              cursorColor: c.accent,
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
