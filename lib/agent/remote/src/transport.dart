@@ -86,7 +86,7 @@ final class AiTransport {
         service: service,
         method: method,
         uri: uri,
-        headers: headers,
+        headers: withoutOpenKey(uri, headers),
         body: body,
         cancel: cancel,
       );

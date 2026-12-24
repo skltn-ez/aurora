@@ -198,6 +198,9 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
   ({int epoch, List<int> dataKey})? _pendingJoin;
   bool _joiningStored = false;
   bool _joiningReplace = false;
+  bool _signOutOwed = false;
+  bool _signOutNeedsLogin = false;
+  Future<void>? _signingOut;
   DateTime? _copySynced;
 
   String? _loginEmail;
@@ -264,6 +267,8 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
       final String? dataKeyText = await _store.read(kOnlineDataKeyKey);
       final String? preparedText = await _store.read(kOnlinePreparedKey);
       final String? joiningText = await _store.read(kOnlineJoiningKey);
+      _signOutOwed = await _store.read(kOnlineSignOutKey) != null;
+      _signOutNeedsLogin = _signOutOwed && tokens == null;
       _joiningStored = joiningText != null;
       _joiningReplace = joiningText == 'replace';
       _userId = (userId == null || userId.isEmpty) ? tokens?.userId : userId;
@@ -297,6 +302,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
     if (_disposed || _started) return;
     _started = true;
     await _ensureLoaded();
+    if (!_storageFailed) unawaited(retrySignOut());
     if (_storageFailed) {
       _signedOut = true;
       _copyKept = false;
@@ -349,6 +355,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
   Future<void> resume() async {
     await _ensureLoaded();
     if (_disposed) return;
+    unawaited(retrySignOut());
     final PhoneEngine? engine = _engine;
     if (engine != null) {
       engine.setOnScreen(true);
@@ -532,9 +539,25 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
 
   void _emitState(OnlineState next) {
     if (_disposed) return;
-    _state = next;
-    if (!_changes.isClosed) _changes.add(next);
+    _state = OnlineState(
+      stage: next.stage,
+      move: next.move,
+      progress: next.progress,
+      waiting: next.waiting,
+      lastSynced: next.lastSynced,
+      trying: next.trying,
+      copyKept: next.copyKept,
+      email: next.email,
+      signOut: !_signOutOwed
+          ? OnlineSignOut.none
+          : _signOutNeedsLogin
+          ? OnlineSignOut.needsLogin
+          : OnlineSignOut.waiting,
+    );
+    if (!_changes.isClosed) _changes.add(_state);
   }
+
+  void _emitAgain() => _emitState(_state);
 
   void _emitLocal({OnlineStage? stage}) {
     final OnlineStage nextStage =
@@ -712,6 +735,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
             isUtc: true,
           );
     _forgetCredentials();
+    unawaited(retrySignOut());
     _signedOut = false;
     _copyKept = _epoch != null && _dataKey != null;
     _emitLocal(stage: OnlineStage.off);
@@ -780,11 +804,9 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
     }
     if (_disposed) return;
     await _adoptEngineKey(engine);
-    try {
-      await _api.removeDevice(null);
-    } catch (_) {
-      // The commit already made every other device's epoch stale.
-    }
+    // The commit already made every other device's copy stale. This ends
+    // their sign-in too.
+    await _signOutOthers();
     _copyKept = false;
     _signedOut = false;
     _finishMove();
@@ -937,11 +959,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
     if (_disposed) return;
     await _adoptEngineKey(engine);
     if (prepared.move == OnlineMove.newPassphrase) {
-      try {
-        await _api.removeDevice(null);
-      } catch (_) {
-        // Every other device's epoch is stale after the commit anyway.
-      }
+      await _signOutOthers();
     }
     _copyKept = false;
     _signedOut = false;
@@ -1007,6 +1025,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
         throw const OnlineException(OnlineProblem.signedOut);
       }
       await _api.removeDevice(null);
+      await _signOutDone();
       await _api.deleteCopy();
       try {
         await _api.signOutLocal();
@@ -1014,13 +1033,9 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
         await _tokenStore.clear();
       }
     } else {
-      try {
-        if (await _tokenStore.read() != null) {
-          await _api.removeDevice(null);
-        }
-      } catch (_) {
-        // Without internet, turning off here still works and keeps the copy.
-      }
+      // Without internet, turning off here still works and keeps the copy.
+      // The others are signed out as soon as it can be done.
+      await _signOutOthers();
     }
     await _stopFollowingAndEngine();
     if (deleteCopy) {
@@ -1046,6 +1061,106 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
     _emitLocal(stage: OnlineStage.off);
   }
 
+  /// Signs every other device out, and remembers it for later when that
+  /// doesn't work now. Never throws.
+  Future<void> _signOutOthers() async {
+    _signOutOwed = true;
+    try {
+      await _store.write(kOnlineSignOutKey, '1');
+    } catch (_) {
+      // Still tried now, and again while the app runs.
+    }
+    await retrySignOut();
+  }
+
+  @override
+  Future<void> retrySignOut() async {
+    await _ensureLoaded();
+    if (_disposed || !_signOutOwed) return;
+    // One at a time; a second call waits for the same answer.
+    await (_signingOut ??= _trySignOut().whenComplete(
+      () => _signingOut = null,
+    ));
+  }
+
+  Future<void> _trySignOut() async {
+    var needsLogin = false;
+    try {
+      if (await _tokenStore.read() == null) {
+        needsLogin = true;
+      } else {
+        await _api.removeDevice(null);
+        await _signOutDone();
+      }
+    } on OnlineException catch (error) {
+      needsLogin = error.problem == OnlineProblem.signedOut;
+    } catch (_) {
+      // Tried again at the next start or when the app comes back.
+    }
+    _signOutNeedsLogin = _signOutOwed && needsLogin;
+    _emitAgain();
+  }
+
+  Future<void> _signOutDone() async {
+    _signOutOwed = false;
+    _signOutNeedsLogin = false;
+    try {
+      await _store.delete(kOnlineSignOutKey);
+    } catch (_) {
+      // Then it is done once more at the next start, which does no harm.
+    }
+  }
+
+  @override
+  Future<void> forget() async {
+    await _ensureLoaded();
+    _forgetCredentials();
+    _stopJoinTicker();
+    try {
+      await _stopFollowingAndEngine();
+    } catch (_) {
+      // The keys below must go all the same.
+    }
+    try {
+      if (await _tokenStore.read() != null) await _api.signOutLocal();
+    } catch (_) {
+      // The login is removed from this phone below all the same.
+    }
+    _epoch = null;
+    _dataKey = null;
+    _prepared = null;
+    _pendingJoin = null;
+    _joiningStored = false;
+    _joiningReplace = false;
+    _signOutOwed = false;
+    _signOutNeedsLogin = false;
+    _copyKept = false;
+    _copySynced = null;
+    _signedOut = false;
+    _email = null;
+    _userId = null;
+    _moveOverride = null;
+    Object? failed;
+    for (final String key in const <String>[
+      kOnlineTokensKey,
+      kOnlineDataKeyKey,
+      kOnlinePreparedKey,
+      kOnlineEpochKey,
+      kOnlineJoiningKey,
+      kOnlineEmailKey,
+      kOnlineUserIdKey,
+      kOnlineSignOutKey,
+    ]) {
+      try {
+        await _store.delete(key);
+      } catch (error) {
+        failed = error;
+      }
+    }
+    _emitLocal(stage: OnlineStage.off);
+    if (failed != null) throw const OnlineException(OnlineProblem.service);
+  }
+
   Future<void> _stopFollowingAndEngine() async {
     final PhoneEngine? engine = _engine;
     final StreamSubscription<OnlineState>? sub = _engineSub;
@@ -1058,6 +1173,8 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
         // Stopping the engine still leaves the data and its marks.
       }
     }
+    // Signed out there is no engine, but changes are still being noted.
+    await _db.customStatement('UPDATE sync_state SET following = 0');
     await _disposeEngine();
   }
 
@@ -1087,6 +1204,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
   Future<void> syncInBackground() async {
     await _ensureLoaded();
     if (_disposed || _storageFailed) return;
+    await retrySignOut();
     final OnlineTokens? tokens = await _tokenStore.read();
     if (tokens == null) {
       if (_epoch != null && _dataKey != null && !_copyKept) {
@@ -1112,9 +1230,7 @@ final class PhoneOnlineAccount implements OnlineAccount, OnlinePhone {
       await engine.start();
       await engine.carryOn(onProgress: (_) {});
       if (prepared.move == OnlineMove.newPassphrase) {
-        try {
-          await _api.removeDevice(null);
-        } catch (_) {}
+        await _signOutOthers();
       }
       return;
     }

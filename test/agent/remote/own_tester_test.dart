@@ -91,6 +91,18 @@ void main() {
       );
     });
 
+    test('a key is left out of an unlocked connection', () async {
+      final Script script = Script(<Reply>[
+        (_) => jsonReply(<String, Object?>{'data': <Object?>[]}),
+      ]);
+      await _testerFor(script)
+          .connect(url: 'http://192.168.1.20:8080/v1', key: kFakeKey);
+      expect(
+        script.requests.single.headers.keys.map((String k) => k.toLowerCase()),
+        isNot(contains('authorization')),
+      );
+    });
+
     test('404 and 405 mean no model list, not a failure', () async {
       for (final int status in <int>[404, 405]) {
         final Script script = Script(<Reply>[

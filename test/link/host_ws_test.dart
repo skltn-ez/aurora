@@ -48,12 +48,11 @@ void main() {
   }) async {
     final WebSocket socket = await WebSocket.connect(
       'ws://127.0.0.1:${env.port}/link/live',
+      protocols: <String>[kLinkProtocol, token],
       headers: <String, Object>{'Origin': withOrigin ?? origin()},
     );
     final RawSocket raw = RawSocket(socket);
-    socket.add(
-      jsonEncode(<String, Object?>{'token': token, 'version': version}),
-    );
+    socket.add(jsonEncode(<String, Object?>{'version': version}));
     return raw;
   }
 
@@ -62,6 +61,7 @@ void main() {
     await expectLater(
       WebSocket.connect(
         'ws://127.0.0.1:${env.port}/link/live',
+        protocols: <String>[kLinkProtocol, token],
         headers: <String, Object>{'Origin': 'http://evil.example:${env.port}'},
       ),
       throwsA(isA<WebSocketException>()),
@@ -71,11 +71,71 @@ void main() {
     await ok.socket.close();
   });
 
-  test('an unknown token is 4401 and a different version is 4406', () async {
-    final RawSocket unknown = await connectWs('nope');
-    await unknown.closed();
-    expect(unknown.socket.closeCode, 4401);
+  test('an unknown computer never gets a socket', () async {
+    final String token = await pairToken();
+    final Uri live = Uri.parse('ws://127.0.0.1:${env.port}/link/live');
+    for (final List<String>? protocols in <List<String>?>[
+      null,
+      <String>[kLinkProtocol],
+      <String>[kLinkProtocol, 'nope'],
+      <String>[token],
+      <String>[token, kLinkProtocol],
+      <String>[kLinkProtocol, 'nope', token],
+    ]) {
+      await expectLater(
+        WebSocket.connect(
+          '$live',
+          protocols: protocols,
+          headers: <String, Object>{'Origin': origin()},
+        ),
+        throwsA(isA<WebSocketException>()),
+        reason: '$protocols',
+      );
+    }
+  });
 
+  test('messages are never compressed', () async {
+    final String token = await pairToken();
+    final RawReply reply = await rawHttp(
+      env.port,
+      'GET',
+      '/link/live',
+      headers: <String, String>{
+        'Origin': pairOrigin(),
+        'Upgrade': 'websocket',
+        'Connection': 'Upgrade',
+        'Sec-WebSocket-Version': '13',
+        'Sec-WebSocket-Key': 'dGhlIHNhbXBsZSBub25jZQ==',
+        'Sec-WebSocket-Extensions': 'permessage-deflate',
+        'Sec-WebSocket-Protocol': '$kLinkProtocol, $token',
+      },
+    ).timeout(const Duration(seconds: 12));
+    expect(reply.status, 101);
+    expect(reply.header('sec-websocket-extensions'), isNull);
+    // The token itself is never sent back.
+    expect(reply.header('sec-websocket-protocol'), kLinkProtocol);
+  });
+
+  test('the check says whether a computer is known', () async {
+    final String token = await pairToken();
+    Future<int> check(String sent, {String? from}) async => (await rawHttp(
+      env.port,
+      'POST',
+      '/link/check',
+      headers: <String, String>{
+        'Origin': from ?? pairOrigin(),
+        'Authorization': 'Bearer $sent',
+      },
+      body: '',
+    )).status;
+    expect(await check(token), 200);
+    expect(await check('nope'), 401);
+    expect(await check(token, from: 'http://evil.example'), 403);
+    await env.host.remove(env.host.state.computers.single.id);
+    expect(await check(token), 401);
+  });
+
+  test('a different version is 4406', () async {
     final String token = await pairToken();
     final RawSocket wrongVersion = await connectWs(token, version: '0.9');
     await wrongVersion.closed();
@@ -83,8 +143,10 @@ void main() {
   });
 
   test('a first message is needed', () async {
+    final String token = await pairToken();
     final WebSocket socket = await WebSocket.connect(
       'ws://127.0.0.1:${env.port}/link/live',
+      protocols: <String>[kLinkProtocol, token],
       headers: <String, Object>{'Origin': origin()},
     );
     final RawSocket raw = RawSocket(socket);
@@ -100,10 +162,11 @@ void main() {
       await socket.waitFor((Map<String, Object?> m) => m['ok'] == true);
       sockets.add(socket);
     }
-    await pairToken();
+    final String ninth = await pairToken();
     await expectLater(
       WebSocket.connect(
         'ws://127.0.0.1:${env.port}/link/live',
+        protocols: <String>[kLinkProtocol, ninth],
         headers: <String, Object>{'Origin': origin()},
       ),
       throwsA(isA<WebSocketException>()),

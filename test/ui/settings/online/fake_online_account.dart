@@ -181,5 +181,16 @@ final class FakeOnlineAccount implements OnlineAccount {
     _throw(turnOffError);
   }
 
+  @override
+  Future<void> retrySignOut() async => calls.add('retrySignOut');
+
+  OnlineException? forgetError;
+
+  @override
+  Future<void> forget() async {
+    calls.add('forget');
+    _throw(forgetError);
+  }
+
   Future<void> close() => _changes.close();
 }

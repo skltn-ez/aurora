@@ -10,6 +10,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 const int kLinkPort = 4747;
 const int kLinkPortTries = 10;
 
+/// The name of the link's socket protocol. The computer's token is offered
+/// next to it, so the phone knows who asks before it opens a socket.
+const String kLinkProtocol = 'aurora-link';
+
 /// How long a code works, and how long the link stays on with no computer
 /// connected when "Turn off by itself" is on.
 const Duration kLinkCodeLife = Duration(minutes: 5);

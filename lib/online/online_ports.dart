@@ -78,6 +78,17 @@ enum OnlineStage {
 /// What [OnlineStage.moving] is doing.
 enum OnlineMove { firstUpload, newPassphrase, joining }
 
+/// Whether other devices still have to be signed out.
+enum OnlineSignOut {
+  none,
+
+  /// It didn't work yet and is tried again by itself.
+  waiting,
+
+  /// This phone is signed out too, so it can't until somebody signs in here.
+  needsLogin,
+}
+
 final class OnlineState {
   const OnlineState({
     this.stage = OnlineStage.off,
@@ -88,6 +99,7 @@ final class OnlineState {
     this.trying = false,
     this.copyKept = false,
     this.email,
+    this.signOut = OnlineSignOut.none,
   });
 
   final OnlineStage stage;
@@ -106,6 +118,7 @@ final class OnlineState {
   /// Off, but the online copy is still there.
   final bool copyKept;
   final String? email;
+  final OnlineSignOut signOut;
 }
 
 final class OnlineDevice {
@@ -177,6 +190,15 @@ abstract interface class OnlineAccount {
   /// Signs out every browser and stops. [deleteCopy] also removes the copy;
   /// when that cannot be done now, it throws and stays on.
   Future<void> turnOff({required bool deleteCopy});
+
+  /// Tries again to sign the other devices out when [OnlineState.signOut]
+  /// says that it didn't work.
+  Future<void> retrySignOut();
+
+  /// Forgets the login, the keys and everything else about Aurora online on
+  /// this phone. The online copy is not touched. Throws when something could
+  /// not be removed.
+  Future<void> forget();
 }
 
 /// Null when this build has no online service.

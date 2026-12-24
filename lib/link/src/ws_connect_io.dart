@@ -5,7 +5,7 @@ library;
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
-WebSocketChannel connectLinkSocket(Uri uri) {
+WebSocketChannel connectLinkSocket(Uri uri, List<String> protocols) {
   final String origin = Uri(
     scheme: 'http',
     host: uri.host,
@@ -13,6 +13,7 @@ WebSocketChannel connectLinkSocket(Uri uri) {
   ).toString();
   return IOWebSocketChannel.connect(
     uri,
+    protocols: protocols,
     headers: <String, String>{'Origin': origin},
   );
 }

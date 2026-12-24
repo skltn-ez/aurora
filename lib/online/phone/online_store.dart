@@ -46,6 +46,9 @@ const String kOnlineDataKeyKey = '${kOnlineKeyPrefix}dataKey';
 const String kOnlinePreparedKey = '${kOnlineKeyPrefix}prepared';
 const String kOnlineJoiningKey = '${kOnlineKeyPrefix}joining';
 
+/// Kept while the other devices still have to be signed out.
+const String kOnlineSignOutKey = '${kOnlineKeyPrefix}signOut';
+
 /// The sign-in tokens in secure storage, in the shape [OnlineApi] needs.
 final class SecureTokenStore implements TokenStore {
   SecureTokenStore(this._store);

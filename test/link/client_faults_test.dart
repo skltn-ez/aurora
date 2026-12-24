@@ -58,14 +58,16 @@ void main() {
       pulse: const Duration(milliseconds: 40),
       pulseLimit: const Duration(milliseconds: 200),
       retryDelays: const <Duration>[Duration(milliseconds: 30)],
-      connectSocket: (Uri uri) => IOWebSocketChannel.connect(
-        uri.replace(port: wire.port),
-        headers: <String, String>{
-          'Origin': 'http://127.0.0.1:${env.port}',
-          'Host': '127.0.0.1:${env.port}',
-        },
-        connectTimeout: const Duration(milliseconds: 300),
-      ),
+      connectSocket: (Uri uri, List<String> protocols) =>
+          IOWebSocketChannel.connect(
+            uri.replace(port: wire.port),
+            protocols: protocols,
+            headers: <String, String>{
+              'Origin': 'http://127.0.0.1:${env.port}',
+              'Host': '127.0.0.1:${env.port}',
+            },
+            connectTimeout: const Duration(milliseconds: 300),
+          ),
     );
     addTearDown(client.disconnect);
     await client.connect(env.host.state.code!);
@@ -88,10 +90,11 @@ void main() {
       version: '1.0.0',
       memory: MemoryLinkMemory(),
       retryDelays: const <Duration>[Duration(milliseconds: 20)],
-      connectSocket: (Uri uri) {
+      connectSocket: (Uri uri, List<String> protocols) {
         tries++;
         return IOWebSocketChannel.connect(
           tries < 3 ? uri.replace(port: 1) : uri,
+          protocols: protocols,
           headers: <String, String>{'Origin': 'http://127.0.0.1:${env.port}'},
         );
       },

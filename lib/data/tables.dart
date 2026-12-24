@@ -540,6 +540,10 @@ class SyncMarks extends Table {
   BoolColumn get dirty => boolean().withDefault(const Constant(false))();
   TextColumn get sent => text().nullable()();
 
+  /// The highest stamp of this row known to be online. An older version is
+  /// never taken from there again. Added in schema version 7.
+  IntColumn get seen => integer().withDefault(const Constant(0))();
+
   @override
   Set<Column> get primaryKey => {tbl, pk};
 }

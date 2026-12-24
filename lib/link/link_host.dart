@@ -124,6 +124,9 @@ final class LinkHost implements ComputerLink {
   final Map<String, _Computer> _byToken = <String, _Computer>{};
   final Set<_Connection> _connections = <_Connection>{};
 
+  /// Sockets that are open but have not said hello yet.
+  int _waitingSockets = 0;
+
   @override
   ComputerLinkState get state => _state;
 
@@ -288,6 +291,11 @@ final class LinkHost implements ComputerLink {
     _connections.removeWhere((c) => c.computerId == computerId);
     for (final connection in mine) {
       connection.close(4401);
+    }
+    try {
+      await db.dropForeignParts();
+    } catch (_) {
+      // It is done again the next time Aurora opens.
     }
     _touchIdle();
     _emitComputers();
@@ -504,6 +512,20 @@ final class LinkHost implements ComputerLink {
           return;
         }
         await _handlePair(request, host);
+        return;
+      }
+
+      if (path == '/link/check') {
+        if (request.method != 'POST') {
+          await _reply(
+            request,
+            HttpStatus.methodNotAllowed,
+            host: host,
+            json: const <String, Object?>{'error': 'method'},
+          );
+          return;
+        }
+        await _handleCheck(request, host);
         return;
       }
 
@@ -785,22 +807,79 @@ final class LinkHost implements ComputerLink {
     );
   }
 
+  /// The computer's token, sent as one of the socket's protocols: a page can't
+  /// give a socket any other header. The other one is what is answered.
+  (String?, String?) _socketToken(HttpRequest request) {
+    final List<String> offered = <String>[
+      for (final String line
+          in request.headers['sec-websocket-protocol'] ?? const <String>[])
+        for (final String part in line.split(',')) part.trim(),
+    ];
+    if (offered.length != 2 || offered.first != kLinkProtocol) {
+      return (null, null);
+    }
+    return (offered.last, offered.first);
+  }
+
+  /// Tells a page why its socket would be refused. A page only learns that
+  /// a socket failed, not the reason.
+  Future<void> _handleCheck(HttpRequest request, String host) async {
+    final String origin = request.headers.value('origin') ?? '';
+    final String sent =
+        request.headers.value(HttpHeaders.authorizationHeader) ?? '';
+    final bool known =
+        sent.startsWith('Bearer ') &&
+        _byToken.containsKey(sent.substring('Bearer '.length));
+    await _reply(
+      request,
+      origin != 'http://$host'
+          ? HttpStatus.forbidden
+          : known
+          ? HttpStatus.ok
+          : HttpStatus.unauthorized,
+      host: host,
+      json: const <String, Object?>{},
+    );
+  }
+
   Future<void> _handleSocket(HttpRequest request, String host) async {
     final String origin = request.headers.value('origin') ?? '';
     if (origin != 'http://$host') {
       await _reply(request, HttpStatus.forbidden, host: host);
       return;
     }
-    if (_connections.length >= _kLinkMaxSockets) {
+    // Only a connected computer gets a socket: whoever holds one can make the
+    // phone read messages of any size.
+    final (String? token, String? protocol) = _socketToken(request);
+    final _Computer? known = token == null ? null : _byToken[token];
+    if (known == null) {
+      await _reply(request, HttpStatus.unauthorized, host: host);
+      return;
+    }
+    if (_connections.length + _waitingSockets >= _kLinkMaxSockets) {
       await _reply(request, HttpStatus.serviceUnavailable, host: host);
       return;
+    }
+    _waitingSockets++;
+    bool waiting = true;
+    void noLongerWaiting() {
+      if (!waiting) return;
+      waiting = false;
+      _waitingSockets--;
     }
 
     final WebSocket socket;
     try {
       _securityHeaders(request.response.headers, _authorityFor(host));
-      socket = await WebSocketTransformer.upgrade(request);
+      // Without compression: a small packed message could unpack to more
+      // than the phone's memory.
+      socket = await WebSocketTransformer.upgrade(
+        request,
+        protocolSelector: (_) => protocol!,
+        compression: CompressionOptions.compressionOff,
+      );
     } catch (_) {
+      noLongerWaiting();
       return;
     }
     socket.pingInterval = const Duration(seconds: 5);
@@ -841,7 +920,8 @@ final class LinkHost implements ComputerLink {
         closeCode = 4401;
         return;
       }
-      computer = _byToken[hello['token']];
+      // Removed while the socket was opening.
+      computer = _byToken[token];
       if (computer == null) {
         closeCode = 4401;
         return;
@@ -871,6 +951,7 @@ final class LinkHost implements ComputerLink {
         },
       );
       connection = created;
+      noLongerWaiting();
       _connections.add(created);
       computer.open = true;
       _idleSince = null;
@@ -936,6 +1017,7 @@ final class LinkHost implements ComputerLink {
     } catch (_) {
       // A broken socket is simply closed below.
     } finally {
+      noLongerWaiting();
       final _Connection? created = connection;
       if (created != null) {
         _connections.remove(created);
@@ -1302,7 +1384,7 @@ final class _LinkExecutor extends QueryExecutor {
   }
 
   void _check(String statement) {
-    if (!_forbiddenStatement(statement)) return;
+    if (linkStatementAllowed(statement)) return;
     throw StateError('That statement is not allowed over the link');
   }
 }
@@ -1446,13 +1528,45 @@ final class _LinkExclusive implements QueryExecutor {
   Future<void> close() => inner.close();
 }
 
-final RegExp _forbidden = RegExp(
-  r'\b(attach|detach|vacuum|pragma)\b',
+final RegExp _allowedStart = RegExp(
+  r'^\s*(select|with|insert|replace|update|delete)\b',
   caseSensitive: false,
 );
 
-bool _forbiddenStatement(String sql) {
-  // Remove string literals so a saved title can never look like a keyword.
-  final String withoutStrings = sql.replaceAll(RegExp(r"'(?:''|[^'])*'"), "''");
-  return _forbidden.hasMatch(withoutStrings);
+/// Only a single statement that reads or changes rows may come over the link.
+/// Everything else could outlive the connection, such as a trigger, or reach
+/// another file. Comments are refused: nothing Aurora sends has one, and they
+/// can hide where a text ends.
+bool linkStatementAllowed(String sql) {
+  if (!_allowedStart.hasMatch(sql)) return false;
+  int i = 0;
+  while (i < sql.length) {
+    final String c = sql[i];
+    final String next = i + 1 < sql.length ? sql[i + 1] : '';
+    if (c == '\u0000') return false;
+    if ((c == '-' && next == '-') || (c == '/' && next == '*')) return false;
+    if (c == ';') return sql.substring(i + 1).trim().isEmpty;
+    final String? end = switch (c) {
+      "'" || '"' || '`' => c,
+      '[' => ']',
+      _ => null,
+    };
+    if (end == null) {
+      i++;
+      continue;
+    }
+    i++;
+    while (true) {
+      final int close = sql.indexOf(end, i);
+      if (close < 0) return false;
+      i = close + 1;
+      // A doubled quote is a quote inside the text.
+      if (end != ']' && i < sql.length && sql[i] == end) {
+        i++;
+        continue;
+      }
+      break;
+    }
+  }
+  return true;
 }

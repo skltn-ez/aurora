@@ -445,7 +445,10 @@ final class OwnServiceTester {
     if (resolved.error != null) {
       return (call: null, error: resolved.error);
     }
-    return (call: _PreparedCall(valid, resolved.key), error: null);
+    return (
+      call: _PreparedCall(valid, keyMayTravel(valid.uri) ? resolved.key : ''),
+      error: null,
+    );
   }
 
   http.BaseRequest _jsonPost(

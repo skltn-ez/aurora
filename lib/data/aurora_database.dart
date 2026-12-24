@@ -53,7 +53,7 @@ class AuroraDatabase extends _$AuroraDatabase {
   factory AuroraDatabase.open() => AuroraDatabase(openOnDevice());
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -97,12 +97,24 @@ class AuroraDatabase extends _$AuroraDatabase {
         await ensureSyncState();
         await ensureSyncTriggers();
       }
+      if (from == 6) {
+        await m.addColumn(syncMarks, syncMarks.seen);
+        // Read the online copy from its start once, to learn the newest
+        // version of every row. What is here already is not changed by that.
+        await customStatement('UPDATE sync_state SET applying = 1');
+        await customStatement(
+          "UPDATE settings SET value = substr(value, 1, instr(value, ':')) "
+          "|| '0' WHERE key = 'online.cursor' AND instr(value, ':') > 0",
+        );
+        await customStatement('UPDATE sync_state SET applying = 0');
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
       // Deleted rows (e.g. cleared memory) are zeroed over, not just
       // unlinked, so their text cannot be recovered from the file.
       await customStatement('PRAGMA secure_delete = ON');
+      await dropForeignParts();
       // Keep the trigger set in step with the drift table list.
       await ensureSyncTriggers();
       // Fill in any missing settings on every open; insertOrIgnore makes
@@ -138,6 +150,40 @@ class AuroraDatabase extends _$AuroraDatabase {
     );
   }
 
+  /// Remove everything in the database file that is not Aurora's own, such as
+  /// a trigger that a connected computer left behind to go on working later.
+  Future<void> dropForeignParts() async {
+    final own = <String>{
+      for (final entity in allSchemaEntities) entity.entityName.toLowerCase(),
+      // Android's own table, which it makes in every database it opens.
+      'android_metadata',
+    };
+    final triggers = <String>{
+      for (final name in _syncTriggers().keys) name.toLowerCase(),
+    };
+    final rows = await customSelect(
+      'SELECT type, name FROM sqlite_master '
+      "WHERE name NOT LIKE 'sqlite\\_%' ESCAPE '\\'",
+    ).get();
+    // Triggers and views first: they may stand on a foreign table.
+    const order = <String>['trigger', 'view', 'index', 'table'];
+    for (final type in order) {
+      for (final row in rows) {
+        if (row.read<String>('type') != type) continue;
+        final name = row.read<String>('name');
+        final known = type == 'trigger' ? triggers : own;
+        if (known.contains(name.toLowerCase())) continue;
+        final quoted = '"${name.replaceAll('"', '""')}"';
+        try {
+          await customStatement('DROP ${type.toUpperCase()} IF EXISTS $quoted');
+        } catch (_) {
+          // Such as a part of a virtual table, which goes with that table.
+          // Aurora must open all the same.
+        }
+      }
+    }
+  }
+
   Future<bool> _hasTable(String name) async {
     final rows = await customSelect(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
@@ -150,7 +196,7 @@ class AuroraDatabase extends _$AuroraDatabase {
   /// the drift table list. Every followed table gets one of each, so a new
   /// table or column needs no hand-written SQL. Nothing is marked while
   /// following is off or while a sync is applying rows.
-  Future<void> ensureSyncTriggers() async {
+  Map<String, String> _syncTriggers() {
     final expected = <String, String>{};
     for (final TableInfo<Table, dynamic> table in allTables) {
       final String tbl = table.actualTableName;
@@ -183,6 +229,11 @@ class AuroraDatabase extends _$AuroraDatabase {
             'END';
       }
     }
+    return expected;
+  }
+
+  Future<void> ensureSyncTriggers() async {
+    final expected = _syncTriggers();
 
     final rows = await customSelect(
       "SELECT name, sql FROM sqlite_master WHERE type = 'trigger' "
@@ -279,8 +330,13 @@ class AuroraDatabase extends _$AuroraDatabase {
 
   /// Delete every row in every table, then reseed the defaults. Used by
   /// "Delete everything" in settings. No change-log row is written: the log
-  /// itself is cleared.
+  /// itself is cleared. While nothing goes online, the old marks go too: they
+  /// would delete the same things online if this phone ever joined again.
   Future<void> deleteEverything() => transaction(() async {
+    await customStatement(
+      'DELETE FROM sync_marks WHERE NOT EXISTS '
+      '(SELECT 1 FROM sync_state WHERE following = 1)',
+    );
     // Children first so foreign keys never get in the way.
     await delete(taskCompletions).go();
     await delete(habitEntries).go();

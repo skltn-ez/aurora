@@ -10825,8 +10825,18 @@ class $SyncMarksTable extends SyncMarks
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _seenMeta = const VerificationMeta('seen');
   @override
-  List<GeneratedColumn> get $columns => [tbl, pk, stamp, dirty, sent];
+  late final GeneratedColumn<int> seen = GeneratedColumn<int>(
+    'seen',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [tbl, pk, stamp, dirty, sent, seen];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -10872,6 +10882,12 @@ class $SyncMarksTable extends SyncMarks
         sent.isAcceptableOrUnknown(data['sent']!, _sentMeta),
       );
     }
+    if (data.containsKey('seen')) {
+      context.handle(
+        _seenMeta,
+        seen.isAcceptableOrUnknown(data['seen']!, _seenMeta),
+      );
+    }
     return context;
   }
 
@@ -10901,6 +10917,10 @@ class $SyncMarksTable extends SyncMarks
         DriftSqlType.string,
         data['${effectivePrefix}sent'],
       ),
+      seen: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}seen'],
+      )!,
     );
   }
 
@@ -10916,12 +10936,17 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
   final int stamp;
   final bool dirty;
   final String? sent;
+
+  /// The highest stamp of this row known to be online. An older version is
+  /// never taken from there again. Added in schema version 7.
+  final int seen;
   const SyncMark({
     required this.tbl,
     required this.pk,
     required this.stamp,
     required this.dirty,
     this.sent,
+    required this.seen,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10933,6 +10958,7 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
     if (!nullToAbsent || sent != null) {
       map['sent'] = Variable<String>(sent);
     }
+    map['seen'] = Variable<int>(seen);
     return map;
   }
 
@@ -10943,6 +10969,7 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
       stamp: Value(stamp),
       dirty: Value(dirty),
       sent: sent == null && nullToAbsent ? const Value.absent() : Value(sent),
+      seen: Value(seen),
     );
   }
 
@@ -10957,6 +10984,7 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
       stamp: serializer.fromJson<int>(json['stamp']),
       dirty: serializer.fromJson<bool>(json['dirty']),
       sent: serializer.fromJson<String?>(json['sent']),
+      seen: serializer.fromJson<int>(json['seen']),
     );
   }
   @override
@@ -10968,6 +10996,7 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
       'stamp': serializer.toJson<int>(stamp),
       'dirty': serializer.toJson<bool>(dirty),
       'sent': serializer.toJson<String?>(sent),
+      'seen': serializer.toJson<int>(seen),
     };
   }
 
@@ -10977,12 +11006,14 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
     int? stamp,
     bool? dirty,
     Value<String?> sent = const Value.absent(),
+    int? seen,
   }) => SyncMark(
     tbl: tbl ?? this.tbl,
     pk: pk ?? this.pk,
     stamp: stamp ?? this.stamp,
     dirty: dirty ?? this.dirty,
     sent: sent.present ? sent.value : this.sent,
+    seen: seen ?? this.seen,
   );
   SyncMark copyWithCompanion(SyncMarksCompanion data) {
     return SyncMark(
@@ -10991,6 +11022,7 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
       stamp: data.stamp.present ? data.stamp.value : this.stamp,
       dirty: data.dirty.present ? data.dirty.value : this.dirty,
       sent: data.sent.present ? data.sent.value : this.sent,
+      seen: data.seen.present ? data.seen.value : this.seen,
     );
   }
 
@@ -11001,13 +11033,14 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
           ..write('pk: $pk, ')
           ..write('stamp: $stamp, ')
           ..write('dirty: $dirty, ')
-          ..write('sent: $sent')
+          ..write('sent: $sent, ')
+          ..write('seen: $seen')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(tbl, pk, stamp, dirty, sent);
+  int get hashCode => Object.hash(tbl, pk, stamp, dirty, sent, seen);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -11016,7 +11049,8 @@ class SyncMark extends DataClass implements Insertable<SyncMark> {
           other.pk == this.pk &&
           other.stamp == this.stamp &&
           other.dirty == this.dirty &&
-          other.sent == this.sent);
+          other.sent == this.sent &&
+          other.seen == this.seen);
 }
 
 class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
@@ -11025,6 +11059,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
   final Value<int> stamp;
   final Value<bool> dirty;
   final Value<String?> sent;
+  final Value<int> seen;
   final Value<int> rowid;
   const SyncMarksCompanion({
     this.tbl = const Value.absent(),
@@ -11032,6 +11067,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
     this.stamp = const Value.absent(),
     this.dirty = const Value.absent(),
     this.sent = const Value.absent(),
+    this.seen = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncMarksCompanion.insert({
@@ -11040,6 +11076,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
     required int stamp,
     this.dirty = const Value.absent(),
     this.sent = const Value.absent(),
+    this.seen = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : tbl = Value(tbl),
        pk = Value(pk),
@@ -11050,6 +11087,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
     Expression<int>? stamp,
     Expression<bool>? dirty,
     Expression<String>? sent,
+    Expression<int>? seen,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -11058,6 +11096,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
       if (stamp != null) 'stamp': stamp,
       if (dirty != null) 'dirty': dirty,
       if (sent != null) 'sent': sent,
+      if (seen != null) 'seen': seen,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -11068,6 +11107,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
     Value<int>? stamp,
     Value<bool>? dirty,
     Value<String?>? sent,
+    Value<int>? seen,
     Value<int>? rowid,
   }) {
     return SyncMarksCompanion(
@@ -11076,6 +11116,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
       stamp: stamp ?? this.stamp,
       dirty: dirty ?? this.dirty,
       sent: sent ?? this.sent,
+      seen: seen ?? this.seen,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -11098,6 +11139,9 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
     if (sent.present) {
       map['sent'] = Variable<String>(sent.value);
     }
+    if (seen.present) {
+      map['seen'] = Variable<int>(seen.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -11112,6 +11156,7 @@ class SyncMarksCompanion extends UpdateCompanion<SyncMark> {
           ..write('stamp: $stamp, ')
           ..write('dirty: $dirty, ')
           ..write('sent: $sent, ')
+          ..write('seen: $seen, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -18845,6 +18890,7 @@ typedef $$SyncMarksTableCreateCompanionBuilder = SyncMarksCompanion Function({
   required int stamp,
   Value<bool> dirty,
   Value<String?> sent,
+  Value<int> seen,
   Value<int> rowid,
 });
 typedef $$SyncMarksTableUpdateCompanionBuilder = SyncMarksCompanion Function({
@@ -18853,6 +18899,7 @@ typedef $$SyncMarksTableUpdateCompanionBuilder = SyncMarksCompanion Function({
   Value<int> stamp,
   Value<bool> dirty,
   Value<String?> sent,
+  Value<int> seen,
   Value<int> rowid,
 });
 
@@ -18887,6 +18934,11 @@ class $$SyncMarksTableFilterComposer
 
   ColumnFilters<String> get sent => $composableBuilder(
     column: $table.sent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get seen => $composableBuilder(
+    column: $table.seen,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -18924,6 +18976,11 @@ class $$SyncMarksTableOrderingComposer
     column: $table.sent,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get seen => $composableBuilder(
+    column: $table.seen,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SyncMarksTableAnnotationComposer
@@ -18949,6 +19006,9 @@ class $$SyncMarksTableAnnotationComposer
 
   GeneratedColumn<String> get sent =>
       $composableBuilder(column: $table.sent, builder: (column) => column);
+
+  GeneratedColumn<int> get seen =>
+      $composableBuilder(column: $table.seen, builder: (column) => column);
 }
 
 class $$SyncMarksTableTableManager
@@ -18987,6 +19047,7 @@ class $$SyncMarksTableTableManager
                 Value<int> stamp = const Value.absent(),
                 Value<bool> dirty = const Value.absent(),
                 Value<String?> sent = const Value.absent(),
+                Value<int> seen = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncMarksCompanion(
                 tbl: tbl,
@@ -18994,6 +19055,7 @@ class $$SyncMarksTableTableManager
                 stamp: stamp,
                 dirty: dirty,
                 sent: sent,
+                seen: seen,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -19003,6 +19065,7 @@ class $$SyncMarksTableTableManager
                 required int stamp,
                 Value<bool> dirty = const Value.absent(),
                 Value<String?> sent = const Value.absent(),
+                Value<int> seen = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncMarksCompanion.insert(
                 tbl: tbl,
@@ -19010,6 +19073,7 @@ class $$SyncMarksTableTableManager
                 stamp: stamp,
                 dirty: dirty,
                 sent: sent,
+                seen: seen,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

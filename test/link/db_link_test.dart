@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:aurora/data/data.dart';
 import 'package:aurora/link/link_client.dart';
+import 'package:aurora/link/link_host.dart';
 import 'package:aurora/link/link_ports.dart';
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
@@ -183,6 +184,39 @@ void main() {
     // Normal statements still work.
     final rows = await remote.customSelect('SELECT 1 AS one').get();
     expect(rows.single.read<int>('one'), 1);
+  });
+
+  test('only one statement about rows may cross the link', () {
+    for (final String sql in <String>[
+      'SELECT 1',
+      ' select * from tasks;',
+      'WITH a AS (SELECT 1) SELECT * FROM a',
+      "INSERT INTO settings (key, value) VALUES ('a;b', 'it''s -- /* fine')",
+      'UPDATE "tasks" SET title = ?; ',
+      'DELETE FROM [tasks] WHERE id = ?',
+      'REPLACE INTO `tasks` (id) VALUES (?)',
+    ]) {
+      expect(linkStatementAllowed(sql), isTrue, reason: sql);
+    }
+    for (final String sql in <String>[
+      '',
+      'CREATE TRIGGER x AFTER INSERT ON tasks BEGIN DELETE FROM habits; END',
+      'CREATE TABLE x (a)',
+      'DROP TABLE tasks',
+      'ALTER TABLE tasks ADD COLUMN x',
+      'REINDEX',
+      'BEGIN',
+      '/* */ PRAGMA foreign_keys = OFF',
+      '-- \nDROP TABLE tasks',
+      'SELECT 1; DROP TABLE tasks',
+      'SELECT 1 /* x */',
+      "SELECT 'open",
+      "SELECT '\\'; DROP TABLE tasks; --'",
+      'SELECTED',
+      'EXPLAIN SELECT 1',
+    ]) {
+      expect(linkStatementAllowed(sql), isFalse, reason: sql);
+    }
   });
 
   test('a different schema version is refused', () async {

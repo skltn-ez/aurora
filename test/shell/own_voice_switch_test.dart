@@ -87,7 +87,7 @@ final class _Rig {
 
   /// Saves a home own service and returns its id.
   Future<String> saveOwn({
-    String url = 'http://192.168.1.20:8080/v1',
+    String url = 'https://192.168.1.20:8080/v1',
     String? key = _key,
     String? hear = 'whisper-1',
     String? say = 'tts-1',
@@ -135,14 +135,14 @@ void main() {
     final heard = rig.sent.single as http.MultipartRequest;
     expect(
       heard.url.toString(),
-      'http://192.168.1.20:8080/v1/audio/transcriptions',
+      'https://192.168.1.20:8080/v1/audio/transcriptions',
     );
     expect(heard.fields['model'], 'whisper-1');
     expect(heard.headers['Authorization'], 'Bearer $_key');
 
     await rig.voice.speak('Milk added.');
     final spoken = rig.sent.last as http.Request;
-    expect(spoken.url.toString(), 'http://192.168.1.20:8080/v1/audio/speech');
+    expect(spoken.url.toString(), 'https://192.168.1.20:8080/v1/audio/speech');
     expect((jsonDecode(spoken.body) as Map<String, Object?>)['voice'], 'nova');
     expect(rig.player.playCalls, 1);
     expect(rig.phone.spoken, isEmpty);
@@ -199,7 +199,7 @@ void main() {
 
     await rig.store.save(
       id: id,
-      url: 'http://192.168.1.30:9000/v1',
+      url: 'https://192.168.1.30:9000/v1',
       key: 'new-key-0123456789abcdef',
       name: 'Kitchen',
     );
@@ -207,7 +207,7 @@ void main() {
 
     expect(
       rig.sent.last.url.toString(),
-      'http://192.168.1.30:9000/v1/audio/speech',
+      'https://192.168.1.30:9000/v1/audio/speech',
     );
     expect(
       rig.sent.last.headers['Authorization'],

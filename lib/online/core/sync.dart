@@ -122,6 +122,9 @@ final class OnlineSync {
   static const String _scannedKey = 'online.scanned';
   static const String _joiningScan = 'joining';
 
+  /// 1 January 2020. No server clock can be right and be earlier.
+  static const int _firstServerTime = 1577836800000;
+
   Future<SyncSchema>? _schemaFuture;
   Future<SyncSchema> get _schema => _schemaFuture ??= SyncSchema.load(db);
 
@@ -609,6 +612,8 @@ final class OnlineSync {
   /// Learn the difference between the server's clock and this device's, and
   /// re-stamp pending changes when the difference is a real clock error.
   Future<void> _learnClock(int serverNow) async {
+    // Not a time: missing, or from before Aurora was online at all.
+    if (serverNow < _firstServerTime) return;
     final deviceNow = await _deviceNowSql();
     final offset = serverNow - deviceNow;
     final stored = int.tryParse(await _getSetting(_clockOffsetKey) ?? '') ?? 0;
@@ -697,16 +702,20 @@ final class OnlineSync {
     String? sent,
   }) async {
     await db.customUpdate(
-      'INSERT INTO sync_marks (tbl, pk, stamp, dirty, sent) '
-      'VALUES (?, ?, ?, ?, ?) '
+      'INSERT INTO sync_marks (tbl, pk, stamp, dirty, sent, seen) '
+      'VALUES (?, ?, ?, ?, ?, ?) '
       'ON CONFLICT (tbl, pk) DO UPDATE SET stamp = excluded.stamp, '
-      'dirty = excluded.dirty, sent = COALESCE(excluded.sent, sync_marks.sent)',
+      'dirty = excluded.dirty, '
+      'sent = COALESCE(excluded.sent, sync_marks.sent), '
+      'seen = MAX(sync_marks.seen, excluded.seen)',
       variables: <Variable>[
         Variable<String>(tbl),
         Variable<String>(pk),
         Variable<int>(stamp),
         Variable<int>(dirty ? 1 : 0),
         Variable<Object>(sent),
+        // A clean mark is only ever set from a row that is online.
+        Variable<int>(dirty ? 0 : stamp),
       ],
     );
   }
@@ -933,7 +942,7 @@ final class OnlineSync {
 
     var skipped = 0;
     final ops = <String, _Op>{};
-    final openedRows = <OnlinePullRow>[];
+    final openedRows = <(OnlinePullRow, String)>[];
     var highest = 0;
     var index = 0;
     for (final row in rows) {
@@ -960,10 +969,10 @@ final class OnlineSync {
         skipped++;
         continue;
       }
-      openedRows.add(row);
       if (opened.stamp > highest) highest = opened.stamp;
       final pk = encodePk(opened.primaryKey);
       final key = '${opened.table}\u0000$pk';
+      openedRows.add((row, key));
       final previous = ops[key];
       if (previous != null && previous.opened.stamp >= opened.stamp) continue;
       ops[key] = _Op(opened: opened, position: table.position);
@@ -986,6 +995,7 @@ final class OnlineSync {
       });
 
     final changed = <String>{};
+    final cacheRows = <OnlinePullRow>[];
     var applied = 0;
 
     await db.transaction(() async {
@@ -1002,6 +1012,10 @@ final class OnlineSync {
       }
 
       final marks = await _readAllMarks();
+      cacheRows.addAll(<OnlinePullRow>[
+        for (final (row, key) in openedRows)
+          if (row.stamp >= (marks[key]?.seen ?? 0)) row,
+      ]);
       final pendingRows = <String, List<List<Object?>>>{};
       for (final op in ordered) {
         if (op.opened.deleted) continue;
@@ -1106,8 +1120,8 @@ final class OnlineSync {
       db.markTablesUpdated([for (final name in changed) schema[name]!.info]);
     }
     await _refreshWaiting();
-    if (cache != null && (openedRows.isNotEmpty || after != startAfter)) {
-      await cache!.pulled(_epoch, openedRows, after);
+    if (cache != null && (cacheRows.isNotEmpty || after != startAfter)) {
+      await cache!.pulled(_epoch, cacheRows, after);
     }
     await _emit();
     return OnlinePullOutcome(
@@ -1123,6 +1137,9 @@ final class OnlineSync {
   /// and taken back leaves a high stamp that never went out.
   bool _keepsLocal(SyncMark? mark, int incoming) {
     if (mark == null) return false;
+    // A newer version was online before, and the server never goes back by
+    // itself.
+    if (incoming < mark.seen) return true;
     if (mark.dirty) return mark.stamp >= incoming;
     return mark.stamp == incoming;
   }
@@ -1357,11 +1374,12 @@ final class OnlineSync {
     String hash,
   ) async {
     await db.customUpdate(
-      'UPDATE sync_marks SET sent = ?, '
+      'UPDATE sync_marks SET sent = ?, seen = MAX(seen, ?), '
       'dirty = CASE WHEN stamp = ? THEN 0 ELSE dirty END '
       'WHERE tbl = ? AND pk = ?',
       variables: <Variable>[
         Variable<String>(hash),
+        Variable<int>(stamp),
         Variable<int>(stamp),
         Variable<String>(tbl),
         Variable<String>(pk),
@@ -2284,7 +2302,7 @@ final class OnlineSync {
         // What the marks remember is about another copy. Offer every row
         // with the stamp it has; the server keeps the newer ones.
         await db.customStatement(
-          'UPDATE sync_marks SET dirty = 1, sent = NULL',
+          'UPDATE sync_marks SET dirty = 1, sent = NULL, seen = 0',
         );
       }
     }

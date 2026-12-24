@@ -441,6 +441,32 @@ void main() {
     expect(find.text('Off, online copy kept'), findsNothing);
   });
 
+  testWidgets('a sign-out that failed is shown and can be tried again', (
+    WidgetTester tester,
+  ) async {
+    final Env env = Env();
+    addTearDown(env.close);
+    final FakeOnlineAccount account = FakeOnlineAccount(
+      state: const OnlineState(signOut: OnlineSignOut.waiting),
+    );
+    addTearDown(account.close);
+    await _pump(tester, env, account);
+    expect(find.text('Your browsers may still be signed in'), findsOneWidget);
+    await tester.ensureVisible(find.text('Try again'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Try again'));
+    expect(account.calls, contains('retrySignOut'));
+
+    account.emit(const OnlineState(signOut: OnlineSignOut.needsLogin));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Sign in here'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+
+    account.emit(const OnlineState());
+    await tester.pumpAndSettle();
+    expect(find.text('Your browsers may still be signed in'), findsNothing);
+  });
+
   testWidgets(
     'every state fits at 200% text on a narrow screen in three looks',
     (WidgetTester tester) async {
@@ -451,6 +477,8 @@ void main() {
 
       final List<OnlineState> states = <OnlineState>[
         const OnlineState(),
+        const OnlineState(signOut: OnlineSignOut.waiting),
+        const OnlineState(signOut: OnlineSignOut.needsLogin),
         const OnlineState(stage: OnlineStage.moving, move: OnlineMove.joining),
         const OnlineState(stage: OnlineStage.waiting, waiting: 3),
         const OnlineState(stage: OnlineStage.failing, waiting: 1),

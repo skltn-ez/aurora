@@ -81,6 +81,11 @@ Future<VoiceCallResponse> voiceRequest(
     throw const VoiceCallError(VoiceCallErrorKind.failed);
   }
   request.followRedirects = false;
+  if (!keyMayTravel(request.url)) {
+    request.headers.removeWhere(
+      (String name, _) => name.toLowerCase() == 'authorization',
+    );
+  }
   try {
     final http.StreamedResponse streamed = await client
         .send(request)

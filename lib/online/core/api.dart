@@ -268,7 +268,9 @@ final class OnlineApi {
               'Authorization': 'Bearer $token',
             }),
     );
-    if (response.statusCode != 204 && response.statusCode != 200) {
+    // The sign-in may be gone already, such as after this device was removed.
+    final gone = _authErrorCode(response) == 'session_not_found';
+    if (response.statusCode != 204 && response.statusCode != 200 && !gone) {
       _throwAuthFailure(response);
     }
     await tokens.clear();

@@ -148,6 +148,32 @@ class _OnlinePaneState extends ConsumerState<OnlinePane> {
       ),
     ];
 
+    if (state.signOut != OnlineSignOut.none) {
+      final bool needsLogin = state.signOut == OnlineSignOut.needsLogin;
+      children.addAll(<Widget>[
+        const SizedBox(height: 14),
+        _NoticeCard(
+          title: 'Your browsers may still be signed in',
+          body: needsLogin
+              ? "I couldn't sign them out, because this phone is signed out "
+                    'too. Sign in here and I do it right away.'
+              : "I couldn't sign them out yet. I try again each time you open "
+                    'Aurora.',
+          background: c.peach,
+          alert: true,
+          action: needsLogin
+              ? null
+              : AuroraPillButton(
+                  label: 'Try again',
+                  expanded: true,
+                  minHeight: 52,
+                  onPressed: () {
+                    unawaited(account.retrySignOut().catchError((Object _) {}));
+                  },
+                ),
+        ),
+      ]);
+    }
     if (!on) {
       children.addAll(<Widget>[const SizedBox(height: 14), const _InfoCard()]);
     }
@@ -639,7 +665,11 @@ class _OnlineOffSheetState extends State<_OnlineOffSheet> {
       if (messenger != null) {
         showSettingsToast(
           messenger,
-          deleteCopy ? 'Online copy deleted' : 'Aurora online is off',
+          deleteCopy
+              ? 'Online copy deleted'
+              : widget.account.state.signOut == OnlineSignOut.none
+              ? 'Aurora online is off'
+              : "Off, but I couldn't sign out your browsers",
         );
       }
     } on OnlineException catch (e) {
@@ -674,7 +704,7 @@ class _OnlineOffSheetState extends State<_OnlineOffSheet> {
         const SizedBox(height: 6),
         Text(
           widget.on
-              ? 'Every browser is signed out. This phone keeps everything.'
+              ? 'This signs out every browser. This phone keeps everything.'
               : 'This phone keeps everything.',
           style: theme.text.body15.copyWith(color: c.mute),
         ),

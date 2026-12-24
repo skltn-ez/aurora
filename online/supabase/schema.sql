@@ -247,6 +247,10 @@ begin
   update aurora.devices set removed_at = now()
   where user_id = u and removed_at is null
     and case when p_id is null then session_id <> s else session_id = p_id end;
+  -- End the sign-in itself too, also one that never said hello.
+  delete from auth.sessions
+  where user_id = u
+    and case when p_id is null then id <> s else id = p_id end;
 end $$;
 
 create or replace function public.aurora_delete_copy() returns void

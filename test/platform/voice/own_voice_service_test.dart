@@ -40,19 +40,21 @@ void main() {
       final client = FakeHttpClient(
         (_) => jsonResponse(const {'text': 'add milk'}),
       );
-      final text = await OwnVoiceService(_home()).transcribe(
-        client: client,
-        apiKey: _key,
-        audio: Uint8List.fromList(_audio),
-        fileName: 'recording.wav',
-      );
+      final text =
+          await OwnVoiceService(_home(base: 'https://my-server.example/v1'))
+              .transcribe(
+                client: client,
+                apiKey: _key,
+                audio: Uint8List.fromList(_audio),
+                fileName: 'recording.wav',
+              );
 
       expect(text, 'add milk');
       final request = client.requests.single as http.MultipartRequest;
       expect(request.method, 'POST');
       expect(
         request.url.toString(),
-        'http://192.168.1.20:8080/v1/audio/transcriptions',
+        'https://my-server.example/v1/audio/transcriptions',
       );
       expect(request.url.toString(), isNot(contains(_key)));
       expect(request.headers['Authorization'], 'Bearer $_key');
@@ -67,15 +69,16 @@ void main() {
         final client = FakeHttpClient(
           (_) => streamResponse(200, const [9, 9, 9]),
         );
-        final audio = await OwnVoiceService(_home())
-            .speak(client: client, apiKey: _key, text: 'hello');
+        final audio = await OwnVoiceService(
+          _home(base: 'https://my-server.example/v1'),
+        ).speak(client: client, apiKey: _key, text: 'hello');
 
         expect(audio.fileExtension, 'mp3');
         expect(audio.bytes, const [9, 9, 9]);
         final request = client.requests.single as http.Request;
         expect(
           request.url.toString(),
-          'http://192.168.1.20:8080/v1/audio/speech',
+          'https://my-server.example/v1/audio/speech',
         );
         expect(request.headers['Authorization'], 'Bearer $_key');
         final body = jsonDecode(request.body) as Map<String, Object?>;
@@ -84,6 +87,16 @@ void main() {
         expect(body['input'], 'hello');
       },
     );
+
+    test('the key is left out of an unlocked connection', () async {
+      final client = FakeHttpClient((_) => streamResponse(200, const [1]));
+      await OwnVoiceService(_home())
+          .speak(client: client, apiKey: _key, text: 'hi');
+      expect(
+        client.requests.single.headers.keys.map((k) => k.toLowerCase()),
+        isNot(contains('authorization')),
+      );
+    });
 
     test('speak uses alloy when no sound is saved', () async {
       final client = FakeHttpClient((_) => streamResponse(200, const [1]));

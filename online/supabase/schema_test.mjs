@@ -13,6 +13,7 @@ await db.exec(`
   create role anon; create role authenticated; create schema auth;
   grant usage on schema auth, public to anon, authenticated;
   create table auth.users (id uuid primary key);
+  create table auth.sessions (id uuid primary key, user_id uuid not null);
   create function auth.jwt() returns jsonb language sql stable as
     $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
   create function auth.uid() returns uuid language sql stable as
@@ -95,6 +96,20 @@ await fails(call(A, web, 'hello', 'Again', 'browser'), 'PT410');
 await call(A, phone, 'remove', null);
 await fails(call(A, web2, 'state'), 'PT410');
 assert.deepEqual((await call(A, phone, 'devices')).map((d) => [d.name, d.me]), [['Phone', true]]);
+
+// Removing a device ends its sign-in, and only its own login can do that.
+const sessions = async () => (await db.query('select id from auth.sessions order by id')).rows.map((r) => r.id);
+await db.query('insert into auth.sessions values ($1,$5),($2,$5),($3,$5),($4,$6)', [phone, web, web2, other, A, B]);
+await call(B, other, 'remove', web);
+await call(B, other, 'remove', null);
+assert.deepEqual(await sessions(), [phone, web, web2, other]);
+await call(A, phone, 'remove', web);
+await call(A, phone, 'remove', web);
+assert.deepEqual(await sessions(), [phone, web2, other]);
+const silent = id(14); // signed in, but never said hello
+await db.query('insert into auth.sessions values ($1,$2)', [silent, A]);
+await call(A, phone, 'remove', null);
+assert.deepEqual(await sessions(), [phone, other]);
 
 // Big copies come in parts and nothing is skipped.
 for (let i = 0; i < 6; i++) await call(A, phone, 'push', e2, JSON.stringify(Array.from({ length: 500 }, (_, j) => row(1000 + i * 500 + j, now, 'y'.repeat(1500)))));

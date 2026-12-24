@@ -459,6 +459,97 @@ void main() {
     await account.dispose();
   });
 
+  test('a sign-out that failed is shown and done later', () async {
+    final PhoneWorld world = PhoneWorld();
+    addTearDown(world.close);
+    final PhoneOnlineAccount account = world.account();
+    await _on(world, account);
+    final PhoneOnlineAccount other = await _second(world);
+
+    world.server.offline = true;
+    await account.turnOff(deleteCopy: false);
+    expect(account.state.stage, OnlineStage.off);
+    expect(account.state.signOut, OnlineSignOut.waiting);
+    await account.retrySignOut();
+    expect(account.state.signOut, OnlineSignOut.waiting);
+    await account.dispose();
+
+    // It is still known after Aurora was closed, and done by itself.
+    world.server.offline = false;
+    final PhoneOnlineAccount again = world.account();
+    await again.start();
+    await waitUntil(
+      () => again.state.signOut == OnlineSignOut.none,
+      reason: 'signed out later',
+    );
+    expect(world.store.data.containsKey(kOnlineSignOutKey), isFalse);
+    await other.syncNow();
+    await waitUntil(
+      () => other.state.stage == OnlineStage.signedOut,
+      reason: 'the other one is out',
+    );
+  });
+
+  test('a sign-out that needs a login first says so', () async {
+    final PhoneWorld world = PhoneWorld();
+    addTearDown(world.close);
+    final PhoneOnlineAccount account = world.account();
+    await _on(world, account);
+    await _second(world);
+    world.server.offline = true;
+    await account.turnOff(deleteCopy: false);
+    await account.dispose();
+    world.server.offline = false;
+    world.store.data.remove(kOnlineTokensKey);
+
+    final PhoneOnlineAccount again = world.account();
+    await again.start();
+    await waitUntil(
+      () => again.state.signOut == OnlineSignOut.needsLogin,
+      reason: 'needs a login',
+    );
+    await again.signIn('sam@example.com', 'correct horse');
+    await again.unlock('a long passphrase');
+    await waitUntil(
+      () => again.state.signOut == OnlineSignOut.none,
+      reason: 'done after signing in',
+    );
+  });
+
+  test('forget removes every key, also signed out and offline', () async {
+    for (final bool signedOut in <bool>[true, false]) {
+      final PhoneWorld world = PhoneWorld();
+      addTearDown(world.close);
+      final PhoneOnlineAccount account = world.account();
+      await _on(world, account);
+      await addTask(world.clock, world.db, 't1', 'Private');
+      await account.syncNow();
+      if (signedOut) {
+        world.server.sessions.values.single.removed = true;
+        await account.syncNow();
+        await waitUntil(
+          () => account.state.stage == OnlineStage.signedOut,
+          reason: 'signed out',
+        );
+      }
+      world.server.offline = true;
+      await account.forget();
+      expect(world.store.data, isEmpty);
+      expect(account.state.stage, OnlineStage.off);
+      expect(account.state.email, isNull);
+      expect(account.state.copyKept, isFalse);
+      expect(account.state.signOut, OnlineSignOut.none);
+      await world.db.deleteEverything();
+      expect(await world.db.select(world.db.syncMarks).get(), isEmpty);
+      expect(
+        (await world.db.select(world.db.syncState).getSingle()).following,
+        isFalse,
+      );
+      // The online copy itself is untouched.
+      expect(world.server.items.values.single, isNotEmpty);
+    }
+  });
+
   test('devices are listed and one can be signed out', () async {
     final PhoneWorld world = PhoneWorld();
     addTearDown(world.close);
@@ -495,6 +586,26 @@ void main() {
       reason: 'signed out from the list',
     );
   });
+}
+
+/// A second device that is signed in and in sync, such as a browser.
+Future<PhoneOnlineAccount> _second(PhoneWorld world) async {
+  final AuroraDatabase db = AuroraDatabase.memory();
+  addTearDown(db.close);
+  final PhoneOnlineAccount other = world.accountOn(
+    db: db,
+    store: MemoryOnlineStore(),
+    deviceName: 'Phone B',
+  );
+  await other.start();
+  await other.signIn('sam@example.com', 'correct horse');
+  await other.unlock('a long passphrase');
+  await other.join(replace: false);
+  await waitUntil(
+    () => other.state.stage == OnlineStage.synced,
+    reason: 'join',
+  );
+  return other;
 }
 
 Future<bool> _hasTask(AuroraDatabase db, String id) async {

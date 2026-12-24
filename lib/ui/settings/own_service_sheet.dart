@@ -274,6 +274,14 @@ class _OwnServiceSheetState extends State<_OwnServiceSheet> {
         onChanged: (_) => _onChanged(),
       ),
       if (_urlError != null) ownErrorText(theme, c, _urlError!),
+      if (_urlError == null && ownAddressIsOpen(_url.text))
+        ownErrorText(
+          theme,
+          c,
+          "This connection isn't locked. Anyone on the same Wi-Fi can read "
+          'what you send, on other networks too, and Aurora leaves your key '
+          'out. Use https:// if your server has it.',
+        ),
       const SizedBox(height: 16),
       ownFieldLabel(theme, c, 'Key'),
       const SizedBox(height: 8),

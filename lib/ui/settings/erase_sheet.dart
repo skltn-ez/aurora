@@ -71,18 +71,26 @@ class _EraseSheetState extends ConsumerState<_EraseSheet> {
         return;
       }
     }
-    if (online != null && online.state.stage == OnlineStage.signedOut) {
-      // The copy is out of reach. Forget the old sign-in with the rest.
+    bool forgotten = true;
+    if (online != null) {
+      // The login and the keys go with the rest. When this phone is signed
+      // out, the online copy is out of reach and stays as it is.
       try {
-        await online.turnOff(deleteCopy: false);
-      } catch (_) {}
+        await online.forget();
+      } catch (_) {
+        forgotten = false;
+      }
     }
     final bool ok = await widget.port.deleteEverything();
     if (!mounted) return;
     Navigator.of(context).pop();
     showSettingsToast(
       messenger,
-      ok ? 'Everything deleted' : "Deleting isn't available yet.",
+      !ok
+          ? "Deleting isn't available yet."
+          : forgotten
+          ? 'Everything deleted'
+          : "Deleted, but your online login couldn't be removed. Try again.",
     );
   }
 

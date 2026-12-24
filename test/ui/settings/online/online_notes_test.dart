@@ -112,6 +112,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(port.deleted, isTrue);
     expect(account.turnedOffDelete, isTrue);
+    expect(account.calls, containsAllInOrder(<String>['turnOff', 'forget']));
   });
 
   testWidgets('nothing is deleted when the online copy cannot be', (

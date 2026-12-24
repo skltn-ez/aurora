@@ -95,6 +95,47 @@ void main() {
     expect(await taskTitle(a.db, 't1'), 'From B');
   });
 
+  test('an older version from the server is refused', () async {
+    final a = await newAccount(server);
+    addTearDown(a.close);
+    await addTask(a.db, 't1', 'First');
+    await a.syncNow();
+    final b = await joinAccount(server, a, name: 'Phone B');
+    addTearDown(b.close);
+    final user = server.usersById.keys.single;
+    final epoch = server.liveEpoch(user)!;
+    final items = server.items['$user/${epoch.epoch}']!;
+    final before = <String, (int, String)>{
+      for (final item in items.values) item.k: (item.stamp, item.body),
+    };
+    server.advance(const Duration(minutes: 1));
+    await setTaskTitle(a.db, 't1', 'Second');
+    await a.syncNow();
+    await b.syncNow();
+    expect(await taskTitle(b.db, 't1'), 'Second');
+
+    // The server hands out what it had before, as if it were news.
+    for (final item in items.values) {
+      final (int, String)? was = before[item.k];
+      if (was == null) continue;
+      item.stamp = was.$1;
+      item.body = was.$2;
+      item.seq = ++epoch.head;
+    }
+    await a.syncNow();
+    await b.syncNow();
+    expect(await taskTitle(a.db, 't1'), 'Second');
+    expect(await taskTitle(b.db, 't1'), 'Second');
+    expect((await markOf(b.db, 'tasks', <Object?>['t1']))!.seen, isPositive);
+
+    // A real change still comes through.
+    server.advance(const Duration(minutes: 1));
+    await setTaskTitle(a.db, 't1', 'Third');
+    await a.syncNow();
+    await b.syncNow();
+    expect(await taskTitle(b.db, 't1'), 'Third');
+  });
+
   test('joining again with replace brings everything back', () async {
     final a = await newAccount(server);
     addTearDown(a.close);

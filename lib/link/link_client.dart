@@ -58,7 +58,7 @@ final class LinkClient implements BrowserLink {
     required this.memory,
     DateTime Function()? clock,
     http.Client? httpClient,
-    WebSocketChannel Function(Uri)? connectSocket,
+    WebSocketChannel Function(Uri, List<String>)? connectSocket,
     List<Duration> retryDelays = const <Duration>[
       Duration(seconds: 1),
       Duration(seconds: 2),
@@ -86,7 +86,7 @@ final class LinkClient implements BrowserLink {
 
   final DateTime Function() _clock;
   final http.Client _http;
-  final WebSocketChannel Function(Uri) _connectSocket;
+  final WebSocketChannel Function(Uri, List<String>) _connectSocket;
   final List<Duration> _retryDelays;
 
   BrowserLinkState _state = const BrowserLinkState(BrowserLinkStage.code);
@@ -236,6 +236,22 @@ final class LinkClient implements BrowserLink {
     }
   }
 
+  /// Whether the phone says it doesn't know this computer. Asked first,
+  /// because a page isn't told why a socket was refused.
+  Future<bool> _isForgotten(String token) async {
+    final String? origin = linkOriginHeader(base);
+    final http.Response response = await _http
+        .post(
+          base.replace(path: '/link/check', query: null),
+          headers: <String, String>{
+            'Authorization': 'Bearer $token',
+            'Origin': ?origin,
+          },
+        )
+        .timeout(const Duration(seconds: 8));
+    return response.statusCode == 401;
+  }
+
   Future<void> _start(String token) async {
     late final _LinkConnection connection;
     connection = _LinkConnection(
@@ -247,6 +263,11 @@ final class LinkClient implements BrowserLink {
     );
     _connection = connection;
     try {
+      if (await _isForgotten(token)) {
+        _onConnectionClosed(connection, 4401);
+        return;
+      }
+      if (!identical(_connection, connection)) return;
       await connection.open(version, token);
       final DatabaseConnection database = await connectToRemoteAndInitialize(
         connection.driftChannel,
@@ -356,7 +377,7 @@ final class _LinkConnection implements LinkCaller {
     required this.onClosed,
   });
 
-  final WebSocketChannel Function(Uri) connectSocket;
+  final WebSocketChannel Function(Uri, List<String>) connectSocket;
   final Uri wsUri;
   final Duration pulse;
   final Duration pulseLimit;
@@ -409,7 +430,10 @@ final class _LinkConnection implements LinkCaller {
   Future<void> open(String version, String token) async {
     // The socket can fail before anyone waits for the greeting.
     _hello.future.ignore();
-    final WebSocketChannel socket = connectSocket(wsUri);
+    final WebSocketChannel socket = connectSocket(wsUri, <String>[
+      kLinkProtocol,
+      token,
+    ]);
     _socket = socket;
     _socketSub = socket.stream.listen(
       _onData,
@@ -417,7 +441,7 @@ final class _LinkConnection implements LinkCaller {
       onError: (Object _) => _finish(socket.closeCode),
     );
     await socket.ready;
-    _send(<String, Object?>{'token': token, 'version': version});
+    _send(<String, Object?>{'version': version});
     await _hello.future;
 
     final StreamController<Object?> fromDrift = StreamController<Object?>();

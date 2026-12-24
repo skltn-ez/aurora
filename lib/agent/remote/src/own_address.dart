@@ -163,6 +163,28 @@ bool isHomeHost(String host) {
   return false;
 }
 
+/// Whether a key may be sent to [uri]. Plain http can be read by anyone on
+/// the same network, so a key only goes over https, or to this phone itself.
+bool keyMayTravel(Uri uri) => uri.scheme == 'https' || _isThisDevice(uri.host);
+
+bool _isThisDevice(String host) {
+  final String h = host.toLowerCase();
+  if (h == 'localhost') return true;
+  final List<int>? v4 = _tryParseIpv4(h);
+  if (v4 != null) return v4[0] == 127;
+  final List<int>? v6 = _tryParseIpv6(h);
+  return v6 != null && v6[15] == 1 && v6.take(15).every((int b) => b == 0);
+}
+
+/// [headers] for a request to [uri], without the key when it may not travel.
+Map<String, String> withoutOpenKey(Uri uri, Map<String, String> headers) =>
+    keyMayTravel(uri)
+    ? headers
+    : <String, String>{
+        for (final MapEntry<String, String> e in headers.entries)
+          if (e.key.toLowerCase() != 'authorization') e.key: e.value,
+      };
+
 List<int>? _tryParseIpv4(String host) {
   try {
     return Uri.parseIPv4Address(host);

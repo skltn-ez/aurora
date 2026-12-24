@@ -53,6 +53,37 @@ void main() {
     });
   });
 
+  test('a key only travels over https or stays on this device', () {
+    for (final String url in <String>[
+      'https://api.example.com/v1',
+      'https://192.168.1.20/v1',
+      'http://localhost:11434/v1',
+      'http://127.0.0.1:8080',
+      'http://[::1]:8080',
+    ]) {
+      expect(keyMayTravel(Uri.parse(url)), isTrue, reason: url);
+    }
+    for (final String url in <String>[
+      'http://192.168.1.20:8080/v1',
+      'http://10.0.0.5',
+      'http://my-pc.local',
+      'http://127.0.0.1.example.com',
+      'http://localhost.example.com',
+      'http://[fe80::1]',
+      'http://[::]',
+    ]) {
+      final Uri uri = Uri.parse(url);
+      expect(keyMayTravel(uri), isFalse, reason: url);
+      expect(
+        withoutOpenKey(uri, const <String, String>{
+          'Authorization': 'Bearer x',
+          'content-type': 'a',
+        }),
+        const <String, String>{'content-type': 'a'},
+      );
+    }
+  });
+
   group('home addresses', () {
     test('localhost and RFC 1918/loopback/link-local hosts allow http', () {
       final List<String> allowed = <String>[

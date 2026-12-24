@@ -229,6 +229,28 @@ Future<void> _open(WidgetTester tester) async {
 
 void main() {
   group('own service sheet', () {
+    testWidgets('an unlocked address says so before it is used', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        _app(
+          port: _FakeOwnServicesPort(),
+          theme: AuroraThemeData.light(),
+          onResult: (_) {},
+        ),
+      );
+      await _open(tester);
+      final Finder address = find.bySemanticsLabel(
+        'Address, also called base URL',
+      );
+      await tester.enterText(address, 'http://192.168.1.20:8080/v1');
+      await tester.pump();
+      expect(find.textContaining("isn't locked"), findsOneWidget);
+      await tester.enterText(address, 'https://192.168.1.20:8080/v1');
+      await tester.pump();
+      expect(find.textContaining("isn't locked"), findsNothing);
+    });
+
     testWidgets('link step tests connection then shows pick step (AI)', (
       WidgetTester tester,
     ) async {

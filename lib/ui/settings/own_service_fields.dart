@@ -15,6 +15,13 @@ Widget ownErrorText(AuroraTheme theme, AuroraColors c, String message) =>
       ),
     );
 
+/// Whether [url] is an address that would be used without a locked
+/// connection.
+bool ownAddressIsOpen(String url) {
+  final OwnAddressResult parsed = parseOwnAddress(url);
+  return parsed is OwnAddressValid && !keyMayTravel(parsed.uri);
+}
+
 Widget ownPlainInput(
   AuroraTheme theme,
   AuroraColors c, {

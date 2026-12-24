@@ -657,10 +657,13 @@ class FakeServer extends http.BaseClient {
         for (final other in sessions.values) {
           if (other.userId != userId || other.removed) continue;
           if (id == null) {
-            if (other.id != session.id) other.removed = true;
-          } else if (other.id == id) {
-            other.removed = true;
+            if (other.id == session.id) continue;
+          } else if (other.id != id) {
+            continue;
           }
+          // Its sign-in ends too: it can't be made longer any more.
+          other.removed = true;
+          refreshTokens.remove(other.refreshToken);
         }
         return http.StreamedResponse(const Stream.empty(), 204);
 
