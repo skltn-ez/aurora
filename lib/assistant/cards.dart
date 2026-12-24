@@ -107,7 +107,7 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     ForgetAction() => 'Should I forget this?',
     PatternAction() => 'Should I remember this pattern?',
     DeleteTaskAction() || DeleteLastTaskAction() => 'Should I delete this?',
-    ChangeTaskAction() => 'Should I change this?',
+    ChangeTaskAction() || ChangeHabitAction() => 'Should I change this?',
     CompleteTaskAction() => 'Should I mark this done?',
     CreateGroupAction() => 'Should I add this category?',
     _ => 'Should I add this?',
@@ -116,6 +116,7 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     AddTaskAction(:final timeMinutes) =>
       timeMinutes == null ? 'Task added' : 'Reminder set',
     AddHabitAction() => 'Habit added',
+    ChangeHabitAction() => 'Habit changed',
     LogHabitAction() => 'Logged',
     AddMealAction() => 'Meal added',
     AddSpendingAction(:final income) =>
@@ -142,6 +143,7 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
   CardState.undone => 'Undone',
   CardState.declined => switch (a) {
     RememberAction() || PatternAction() => 'Not remembered',
+    ChangeHabitAction() => 'Not changed',
     DeleteTaskAction() || DeleteLastTaskAction() => 'Kept',
     ChangeTaskAction() || CompleteTaskAction() => 'Not changed',
     CreateGroupAction() => 'Not added',
@@ -183,6 +185,7 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     :final reminderMinutes,
     :final everyMinutes,
     :final untilMinutes,
+    :final atMost,
   ) =>
     (
       name,
@@ -195,13 +198,34 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
         final String timeSuffix = reminder == null ? '' : ', $reminder';
         final String days = _habitDaysText(weekdays);
         return switch (kind) {
-          'count' => 'Goal ${goal ?? 1} $unit$timeSuffix'.trim(),
+          'count' =>
+            '${atMost ? 'At most' : 'Goal'} ${goal ?? 1} $unit$timeSuffix'
+                .trim(),
           'steps' => 'Steps$timeSuffix',
           _ => 'Check off $days$timeSuffix',
         };
       }(),
     ),
   LogHabitAction(:final name, :final amount) => (name, 'Logged $amount'),
+  ChangeHabitAction(
+    :final name,
+    :final unit,
+    :final note,
+    :final goal,
+    :final atMost,
+  ) =>
+    (
+      name,
+      [
+        if (atMost == true)
+          goal == null ? 'At most' : 'At most $goal${_unitSuffix(unit)}'
+        else if (goal != null)
+          'Goal $goal${_unitSuffix(unit)}'
+        else if (atMost == false)
+          'No limit',
+        if (note != null) note.isEmpty ? 'Note removed' : 'Note: "$note"',
+      ].join(', ').ifEmpty('Changed'),
+    ),
   CompleteTaskAction(:final title, :final day) => (title, dayLabel(day, today)),
   ChangeTaskAction(
     :final title,
@@ -251,6 +275,8 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
   ForgetAction(:final text) => (text, 'From memory'),
   PatternAction(:final text) => (text, 'Noticed from your history'),
 };
+
+String _unitSuffix(String unit) => unit.isEmpty ? '' : ' $unit';
 
 extension _Fallback on String {
   String ifEmpty(String other) => isEmpty ? other : this;

@@ -154,13 +154,20 @@ final class AiAppData {
   const AiAppData({
     this.tasks = const <String>[],
     this.habits = const <String>[],
+    this.habitLines = const <String>[],
     this.foodToday = const <String>[],
     this.spendingThisMonth = const <String>[],
     this.groups = const <String>[],
   });
 
   final List<String> tasks;
+
+  /// The habit names. Kept for every reader that wants bare names.
   final List<String> habits;
+
+  /// One line per habit with its state today, such as "Coffee: at most 2
+  /// cups a day, 4 today, 2 over". The prompt shows these when they are set.
+  final List<String> habitLines;
   final List<String> foodToday;
   final List<String> spendingThisMonth;
 

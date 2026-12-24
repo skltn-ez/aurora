@@ -228,6 +228,8 @@ final class AddHabit extends LocalAgentResult {
     this.time,
     this.everyMinutes,
     this.untilMinutes,
+    this.note = '',
+    this.atMost = false,
     super.spans,
   });
 
@@ -243,6 +245,12 @@ final class AddHabit extends LocalAgentResult {
 
   /// The last minute of the day it may ring at, in minutes since midnight.
   final int? untilMinutes;
+
+  /// The user's own reason or method for the habit, or ''.
+  final String note;
+
+  /// True when [goal] is the most a day may have, not a target.
+  final bool atMost;
 }
 
 final class LogHabit extends LocalAgentResult {
@@ -250,6 +258,48 @@ final class LogHabit extends LocalAgentResult {
 
   final String habit;
   final double amount;
+}
+
+/// A change to a habit that already exists: its note, its goal or its limit.
+/// Only what is set changes: [goal] 0 keeps the goal, [atMostChange] '' keeps
+/// the limit, [note] '' keeps the note unless [clearNote] is set.
+final class ChangeHabit extends LocalAgentResult {
+  const ChangeHabit({
+    required this.habit,
+    this.note = '',
+    this.goal = 0,
+    this.atMostChange = '',
+    this.clearNote = false,
+    super.spans,
+  });
+
+  /// The habit's name as the user said it.
+  final String habit;
+  final String note;
+  final double goal;
+
+  /// '', 'at_most' (make the goal a limit) or 'at_least' (no longer a limit).
+  final String atMostChange;
+  final bool clearNote;
+}
+
+enum HabitQuestionKind {
+  /// "how many coffees today", "how much water have I had".
+  howMany,
+
+  /// "am I over my coffee limit".
+  over,
+
+  /// "how is my coffee habit going".
+  going,
+}
+
+/// A question about one habit, answered from the database. Never a change.
+final class HabitQuestion extends LocalAgentResult {
+  const HabitQuestion({required this.habit, required this.kind});
+
+  final String habit;
+  final HabitQuestionKind kind;
 }
 
 final class CompleteTask extends LocalAgentResult {

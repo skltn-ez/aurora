@@ -8,7 +8,9 @@ library;
 import 'day_parser.dart';
 import 'food_parser.dart';
 import 'group_parser.dart';
+import 'habit_limit_parser.dart';
 import 'habit_parser.dart';
+import 'habit_question_parser.dart';
 import 'memory_parser.dart';
 import 'models.dart';
 import 'text_utils.dart';
@@ -60,8 +62,21 @@ class LocalAgent {
     if (question != null) {
       return question;
     }
+    final HabitQuestion? habitQuestion = parseHabitQuestion(
+      trimmed,
+      context.habitNames,
+    );
+    if (habitQuestion != null) {
+      return habitQuestion;
+    }
     if (_isQuestionShaped(trimmed)) {
       return const NotUnderstood(suggestion: _suggestion);
+    }
+
+    // A habit's limit or note: read only in the sentence shapes it knows.
+    final LocalAgentResult? habitLimit = parseHabitLimit(trimmed, now, context);
+    if (habitLimit != null) {
+      return habitLimit;
     }
 
     if (pointsAtEarlierMessage(trimmed)) {

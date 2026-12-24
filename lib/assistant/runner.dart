@@ -108,9 +108,27 @@ class ActionRunner {
           reminderMinutes: a.reminderMinutes,
           reminderEveryMinutes: a.everyMinutes,
           reminderUntilMinutes: a.untilMinutes,
+          note: a.note,
+          atMost: a.atMost,
           who: _who,
         );
         return h.id;
+      case ChangeHabitAction():
+        // Only the fields the action sets change; the rest of the row, its
+        // steps, reminder and entries are written back as they are.
+        final Habit? habit = await (db.select(
+          db.habits,
+        )..where((h) => h.id.equals(a.habitId))).getSingleOrNull();
+        if (habit == null) throw const WriteRefused('that habit is gone');
+        await habits.updateHabit(
+          habit.copyWith(
+            note: a.note ?? habit.note,
+            goal: Value<int?>(a.goal ?? habit.goal),
+            atMost: a.atMost ?? habit.atMost,
+          ),
+          who: _who,
+        );
+        return habit.id;
       case LogHabitAction():
         final habit = await (db.select(
           db.habits,

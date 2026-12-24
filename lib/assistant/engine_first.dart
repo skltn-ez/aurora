@@ -194,6 +194,7 @@ extension _ServiceFirst on AssistantEngine {
     UndoLast() ||
     DeleteLast() ||
     Question() ||
+    HabitQuestion() ||
     ListFacts() => true,
     Several(:final results) =>
       results.isNotEmpty && results.every(_settledByParser),

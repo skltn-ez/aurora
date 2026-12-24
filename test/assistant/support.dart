@@ -98,6 +98,10 @@ Map<String, Object?> aiAction({
   List<Object?> items = const <Object?>[],
   String fact = '',
   String factTopic = 'routine',
+  String habitNote = '',
+  bool atMost = false,
+  String atMostChange = '',
+  bool clearNote = false,
 }) => <String, Object?>{
   'action': action,
   'task': task,
@@ -122,6 +126,10 @@ Map<String, Object?> aiAction({
   'items': items,
   'fact': fact,
   'fact_topic': factTopic,
+  'habit_note': habitNote,
+  'at_most': atMost,
+  'at_most_change': atMostChange,
+  'clear_note': clearNote,
 };
 
 /// A valid food photo: one item with calories.

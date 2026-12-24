@@ -7,6 +7,7 @@ library;
 import 'dart:convert';
 
 import 'package:aurora/assistant/cards.dart';
+import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/matching.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
@@ -62,9 +63,9 @@ class RequestBuilder {
         )
         .toList();
 
-    final habits = [
-      for (final h in (await db.select(db.habits).get()).take(20)) h.name,
-    ];
+    final habitRows = (await db.select(db.habits).get()).take(20).toList();
+    final habits = [for (final h in habitRows) h.name];
+    final habitLines = await _habitLines(habitRows, today);
 
     final facts = await memory.factsForRequest(words: text, limit: 5);
     for (final f in facts) {
@@ -97,6 +98,7 @@ class RequestBuilder {
       data: AiAppData(
         tasks: open,
         habits: habits,
+        habitLines: habitLines,
         foodToday: foodToday,
         spendingThisMonth: spending,
         groups: groupNames,
@@ -180,6 +182,27 @@ class RequestBuilder {
       return null;
     }
     return row.body;
+  }
+
+  /// Each habit's state today, one line each (see [habitStateLine]).
+  Future<List<String>> _habitLines(List<Habit> rows, String today) async {
+    if (rows.isEmpty) return const [];
+    final entries = await (db.select(
+      db.habitEntries,
+    )..where((e) => e.day.equals(today))).get();
+    final steps = await db.select(db.habitSteps).get();
+    final byHabit = {for (final e in entries) e.habitId: e};
+    final weekday = weekdayOf(today);
+    return [
+      for (final h in rows)
+        habitStateLine(
+          habit: h,
+          entry: byHabit[h.id],
+          stepCount: steps.where((s) => s.habitId == h.id).length,
+          plannedToday: parseWeekdays(h.weekdays).contains(weekday),
+          ctx: ctx,
+        ),
+    ];
   }
 
   Future<List<String>> _monthSpend(String today, String currency) async {

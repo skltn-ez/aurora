@@ -83,6 +83,8 @@ final class AddHabitAction extends AssistantAction {
     this.reminderMinutes,
     this.everyMinutes,
     this.untilMinutes,
+    this.note = '',
+    this.atMost = false,
   });
 
   final String name;
@@ -106,6 +108,12 @@ final class AddHabitAction extends AssistantAction {
   /// the default end. Only read when [everyMinutes] is set.
   final int? untilMinutes;
 
+  /// The user's reason or method for the habit, or ''.
+  final String note;
+
+  /// True when [goal] is the most a day may have (a counted habit only).
+  final bool atMost;
+
   @override
   CardKind get cardKind => CardKind.habit;
 
@@ -123,6 +131,53 @@ final class AddHabitAction extends AssistantAction {
     'reminder': reminderMinutes,
     'every': everyMinutes,
     'until': untilMinutes,
+    'note': note,
+    'atMost': atMost,
+  };
+}
+
+/// A change to a habit that exists. Each field null (or false) keeps what the
+/// habit has: [note] null keeps it and '' removes it; [goal] null keeps it;
+/// [atMost] null keeps the limit setting. [unit] and [name] are for the card.
+final class ChangeHabitAction extends AssistantAction {
+  const ChangeHabitAction({
+    required this.habitId,
+    required this.name,
+    this.unit = '',
+    this.note,
+    this.goal,
+    this.atMost,
+  });
+
+  final String habitId;
+
+  /// The habit's name as it is now.
+  final String name;
+
+  /// The habit's unit as it is now, for the card's words.
+  final String unit;
+  final String? note;
+  final int? goal;
+  final bool? atMost;
+
+  @override
+  CardKind get cardKind => CardKind.habit;
+
+  @override
+  String get type => 'changeHabit';
+
+  @override
+  String get existingId => habitId;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'id': habitId,
+    'name': name,
+    'unit': unit,
+    'note': note,
+    'goal': goal,
+    'atMost': atMost,
   };
 }
 

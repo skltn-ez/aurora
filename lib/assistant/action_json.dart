@@ -29,6 +29,17 @@ AssistantAction? actionFromJson(Object? raw) {
         reminderMinutes: _intOrNull(m, 'reminder', 0, 1439),
         everyMinutes: _zeroToNull(_intOrNull(m, 'every', 0, 1440)),
         untilMinutes: _zeroToNull(_intOrNull(m, 'until', 0, 1439)),
+        // Cards saved before limits and notes have neither field.
+        note: m['note'] is String ? _str(m, 'note', 200, allowEmpty: true) : '',
+        atMost: m['atMost'] == true,
+      ),
+      'changeHabit' => ChangeHabitAction(
+        habitId: _str(m, 'id', 80),
+        name: _str(m, 'name', 120),
+        unit: m['unit'] is String ? _str(m, 'unit', 20, allowEmpty: true) : '',
+        note: _strOrNull(m, 'note', 200, allowEmpty: true),
+        goal: _intOrNull(m, 'goal', 0, 100000),
+        atMost: m['atMost'] is bool ? m['atMost']! as bool : null,
       ),
       'logHabit' => LogHabitAction(
         habitId: _str(m, 'id', 80),
@@ -116,8 +127,12 @@ String _str(
   return t;
 }
 
-String? _strOrNull(Map<String, Object?> m, String k, int max) =>
-    m[k] == null ? null : _str(m, k, max);
+String? _strOrNull(
+  Map<String, Object?> m,
+  String k,
+  int max, {
+  bool allowEmpty = false,
+}) => m[k] == null ? null : _str(m, k, max, allowEmpty: allowEmpty);
 
 String _day(Map<String, Object?> m, String k) {
   final v = _str(m, k, 10);

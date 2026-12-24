@@ -67,6 +67,7 @@ extension _StepRunner on AssistantEngine {
           _handles[cardId!] = handle;
         }
         await _noticeSpending(action);
+        await _noticeLimit(action);
       case RunFailed(:final reason):
         // The old answer must not go when the new one could not be saved.
         if (replacing) throw const _ReplaceAborted();
@@ -87,6 +88,19 @@ extension _StepRunner on AssistantEngine {
   String _failure(AssistantAction action, String reason) {
     final title = describe(action, today: ctx.today(), currency: 'Rs').$1;
     return 'I couldn\'t save "$title": $reason.';
+  }
+
+  /// After a log, a limit habit says where it stands: the saved value after
+  /// the write, never a number from the AI. Within the limit, or over it.
+  Future<void> _noticeLimit(AssistantAction action) async {
+    if (action is! LogHabitAction) return;
+    final habit = await (db.select(
+      db.habits,
+    )..where((h) => h.id.equals(action.habitId))).getSingleOrNull();
+    if (habit == null) return;
+    final entry = await habits.entryOn(habit.id, ctx.today());
+    final reply = habitLimitReply(habit, entry?.value ?? 0);
+    if (reply != null) await _store.addText(reply, null);
   }
 
   /// After a third spending in one category within two weeks, the pattern is

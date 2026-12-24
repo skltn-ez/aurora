@@ -9,10 +9,12 @@ import 'package:aurora/assistant/actions.dart';
 import 'package:aurora/assistant/answers.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/group_words.dart';
+import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/matching.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
 
+part 'planner_habits.dart';
 part 'planner_tasks.dart';
 
 sealed class Step {
@@ -149,25 +151,11 @@ class Planner {
           ),
         );
       case AddHabit():
-        final every = r.everyMinutes;
-        final reminder =
-            r.time?.minutesSinceMidnight ??
-            (every == null ? null : defaultHabitFromMinutes);
-        out.add(
-          ActStep(
-            AddHabitAction(
-              name: r.name,
-              kind: r.kind.name,
-              weekdays: _habitDays(r.repeat),
-              goal: r.kind == HabitKind.count ? r.goal.round() : null,
-              unit: r.unit,
-              reminderMinutes: reminder,
-              everyMinutes: every,
-              untilMinutes: every == null ? null : r.untilMinutes,
-            ),
-            fromService: fromService,
-          ),
-        );
+        out.add(_addHabitStep(r, fromService));
+      case ChangeHabit():
+        out.add(await _changeHabit(r, fromService));
+      case HabitQuestion():
+        out.add(await _habitQuestion(r));
       case LogHabit():
         out.add(await _logHabit(r, fromService));
       case CompleteTask():

@@ -19,6 +19,7 @@ import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/chat_store.dart';
 import 'package:aurora/assistant/day_question.dart';
 import 'package:aurora/assistant/group_words.dart';
+import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/hints.dart';
 import 'package:aurora/assistant/last_mentioned.dart';
 import 'package:aurora/assistant/matching.dart';
@@ -383,6 +384,7 @@ class AssistantEngine implements Assistant {
         if (handle.changeIds.isNotEmpty) _handles[cardId] = handle;
         if (!_changes.isClosed) _changes.add(null);
         await _noticeSpending(action);
+        await _noticeLimit(action);
       case RunFailed(:final reason):
         await _store.addText(_failure(action, reason), null);
     }
