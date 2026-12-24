@@ -105,6 +105,8 @@ class RestoreService {
     await db.delete(db.suggestions).go();
     await db.delete(db.memoryProposals).go();
     await db.delete(db.memoryFacts).go();
+    await db.delete(db.wishEntries).go();
+    await db.delete(db.wishes).go();
     await db.delete(db.changeTargets).go();
     await db.delete(db.changeLogs).go();
     await db.delete(db.tasks).go();
@@ -170,6 +172,12 @@ class RestoreService {
     for (final row in copy.memoryProposals) {
       await db.into(db.memoryProposals).insert(row);
     }
+    for (final row in copy.wishes) {
+      await db.into(db.wishes).insert(row);
+    }
+    for (final row in copy.wishEntries) {
+      await db.into(db.wishEntries).insert(row);
+    }
     for (final row in copy.changeLogs) {
       await db.into(db.changeLogs).insert(row);
     }
@@ -225,6 +233,8 @@ class RestoreService {
       suggestions: _rows(data, 'suggestions', Suggestion.fromJson),
       memoryFacts: _rows(data, 'memoryFacts', MemoryFact.fromJson),
       memoryProposals: _rows(data, 'memoryProposals', MemoryProposal.fromJson),
+      wishes: _rows(data, 'wishes', Wish.fromJson),
+      wishEntries: _rows(data, 'wishEntries', WishEntry.fromJson),
       // The export names this table `changeLog` (singular); it is the
       // `changeLogs` table.
       changeLogs: _rows(data, 'changeLog', ChangeLog.fromJson),
@@ -302,6 +312,8 @@ class _Copy {
     required this.suggestions,
     required this.memoryFacts,
     required this.memoryProposals,
+    required this.wishes,
+    required this.wishEntries,
     required this.changeLogs,
     required this.changeTargets,
   });
@@ -330,6 +342,8 @@ class _Copy {
   final List<Suggestion> suggestions;
   final List<MemoryFact> memoryFacts;
   final List<MemoryProposal> memoryProposals;
+  final List<Wish> wishes;
+  final List<WishEntry> wishEntries;
   final List<ChangeLog> changeLogs;
   final List<ChangeTarget> changeTargets;
 }

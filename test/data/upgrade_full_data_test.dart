@@ -86,6 +86,8 @@ void main() {
     for (final String column in <String>['note', 'at_most', 'gap_nudge']) {
       await old.customStatement('ALTER TABLE habits DROP COLUMN $column');
     }
+    await old.customStatement('DROP TABLE wish_entries');
+    await old.customStatement('DROP TABLE wishes');
     await old.customStatement('PRAGMA user_version = 3');
     await old.close();
 

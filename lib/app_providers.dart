@@ -46,6 +46,14 @@ final moneyRepositoryProvider = Provider<MoneyRepository>(
   ),
 );
 
+final wishRepositoryProvider = Provider<WishRepository>(
+  (ref) => WishRepository(
+    ref.watch(databaseProvider),
+    ref.watch(appClockProvider),
+    ref.watch(settingsRepositoryProvider),
+  ),
+);
+
 final calendarRepositoryProvider = Provider<CalendarRepository>(
   (ref) => CalendarRepository(
     ref.watch(databaseProvider),

@@ -120,6 +120,10 @@ class ChangeApplier {
         await (db.delete(
           db.memoryProposals,
         )..where((p) => p.id.equals(id))).go();
+      case 'wish':
+        await (db.delete(db.wishes)..where((w) => w.id.equals(id))).go();
+      case 'wishEntry':
+        await (db.delete(db.wishEntries)..where((e) => e.id.equals(id))).go();
       case 'setting':
         await (db.delete(db.settings)..where((s) => s.key.equals(id))).go();
       case 'group':
@@ -148,6 +152,10 @@ class ChangeApplier {
         for (final i in _children(snap, 'items')) {
           await db.into(db.mealItems).insert(MealItem.fromJson(i));
         }
+      case 'wish':
+        for (final e in _children(snap, 'entries')) {
+          await db.into(db.wishEntries).insert(WishEntry.fromJson(e));
+        }
     }
   }
 
@@ -166,6 +174,10 @@ class ChangeApplier {
         )..where((e) => e.habitId.equals(id))).go();
       case 'meal':
         await (db.delete(db.mealItems)..where((i) => i.mealId.equals(id))).go();
+      case 'wish':
+        await (db.delete(
+          db.wishEntries,
+        )..where((e) => e.wishId.equals(id))).go();
     }
   }
 
@@ -198,6 +210,10 @@ class ChangeApplier {
         await db
             .into(db.memoryProposals)
             .insert(MemoryProposal.fromJson(_data(snap)));
+      case 'wish':
+        await db.into(db.wishes).insert(Wish.fromJson(_data(snap)));
+      case 'wishEntry':
+        await db.into(db.wishEntries).insert(WishEntry.fromJson(_data(snap)));
       case 'setting':
         await db.into(db.settings).insert(Setting.fromJson(_data(snap)));
       case 'group':
@@ -285,6 +301,14 @@ class ChangeApplier {
       case 'memoryProposal':
         await (db.update(db.memoryProposals)..where((p) => p.id.equals(id)))
             .write(MemoryProposal.fromJson(_data(snap)).toCompanion(false));
+      case 'wish':
+        await (db.update(db.wishes)..where((w) => w.id.equals(id))).write(
+          Wish.fromJson(_data(snap)).toCompanion(false),
+        );
+      case 'wishEntry':
+        await (db.update(db.wishEntries)..where((e) => e.id.equals(id))).write(
+          WishEntry.fromJson(_data(snap)).toCompanion(false),
+        );
       case 'group':
         await (db.update(db.taskGroups)..where((g) => g.id.equals(id))).write(
           TaskGroup.fromJson(_data(snap)).toCompanion(false),

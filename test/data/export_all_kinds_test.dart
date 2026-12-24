@@ -42,6 +42,8 @@ void main() {
       'suggestions': source.db.suggestions,
       'memoryFacts': source.db.memoryFacts,
       'memoryProposals': source.db.memoryProposals,
+      'wishes': source.db.wishes,
+      'wishEntries': source.db.wishEntries,
       'changeLog': source.db.changeLogs,
       'changeTargets': source.db.changeTargets,
     };
@@ -341,6 +343,66 @@ Future<void> _seedCopyData(Env env) async {
           settled: false,
           settledAtUtc: null,
           createdAtUtc: '2026-12-23T13:00:00Z',
+        ),
+      );
+  await env.db
+      .into(env.db.wishes)
+      .insert(
+        Wish(
+          id: 'wish-full',
+          name: _oddText,
+          priceMinor: 4000000,
+          plan: 'time',
+          targetMonth: '2026-12',
+          monthlyMinor: null,
+          note: _longText,
+          createdAtUtc: '2026-12-23T13:00:00Z',
+          doneDay: '2026-12-23',
+          paidMinor: 3900000,
+          expenseTransactionId: 'tx-wish',
+        ),
+      );
+  await env.db
+      .into(env.db.wishes)
+      .insert(
+        const Wish(
+          id: 'wish-empty',
+          name: 'Headphones',
+          priceMinor: 1200000,
+          plan: 'amount',
+          targetMonth: null,
+          monthlyMinor: 200000,
+          note: '',
+          createdAtUtc: '2026-12-23T13:00:00Z',
+          doneDay: null,
+          paidMinor: null,
+          expenseTransactionId: null,
+        ),
+      );
+  await env.db
+      .into(env.db.wishEntries)
+      .insert(
+        const WishEntry(
+          id: 'entry-wish',
+          wishId: 'wish-full',
+          amountMinor: 400000,
+          month: '2026-12',
+          day: '2026-12-23',
+          madeAtUtc: '2026-12-23T13:00:00Z',
+          start: false,
+        ),
+      );
+  await env.db
+      .into(env.db.wishEntries)
+      .insert(
+        const WishEntry(
+          id: 'entry-correction',
+          wishId: null,
+          amountMinor: -10000,
+          month: '2026-12',
+          day: '2026-12-23',
+          madeAtUtc: '2026-12-23T13:00:00Z',
+          start: true,
         ),
       );
   await env.db

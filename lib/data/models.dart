@@ -152,6 +152,7 @@ class MonthBudget {
     required this.month,
     required this.budgetMinor,
     required this.spentMinor,
+    required this.asideMinor,
     required this.leftMinor,
     required this.daysLeft,
     required this.perDayMinor,
@@ -162,6 +163,10 @@ class MonthBudget {
   final String month;
   final int budgetMinor;
   final int spentMinor;
+
+  /// Money set aside for wishes in this month, including corrections and
+  /// bought wishes, excluding "Saved already".
+  final int asideMinor;
   final int leftMinor;
 
   /// Days from today through month end, today included.

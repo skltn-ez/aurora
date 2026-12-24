@@ -362,6 +362,8 @@ const _kindRank = {
   'bill': 9,
   'memory': 10,
   'memoryProposal': 11,
+  'wish': 12,
+  'wishEntry': 13,
 };
 
 class _Revert {

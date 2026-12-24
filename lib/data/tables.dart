@@ -424,6 +424,58 @@ class MemoryProposals extends Table {
   Set<Column> get primaryKey => {id};
 }
 
+/// A thing the user is saving up for. Added in schema version 5.
+@DataClassName('Wish')
+class Wishes extends Table {
+  TextColumn get id => text()();
+  TextColumn get name => text()();
+  IntColumn get priceMinor => integer()();
+
+  /// 'time' (uses [targetMonth]) or 'amount' (uses [monthlyMinor]).
+  TextColumn get plan => text()();
+  TextColumn get targetMonth => text().nullable()();
+  IntColumn get monthlyMinor => integer().nullable()();
+  TextColumn get note => text().withDefault(const Constant(''))();
+  TextColumn get createdAtUtc => text()();
+
+  /// Day it was bought, `yyyy-MM-dd`; null while still saving.
+  TextColumn get doneDay => text().nullable()();
+  IntColumn get paidMinor => integer().nullable()();
+
+  /// The expense written when it cost more than was saved. Not a foreign
+  /// key: the expense can be deleted while the bought wish stays.
+  TextColumn get expenseTransactionId => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Money set aside for a wish (or, without a wish, a month correction).
+@DataClassName('WishEntry')
+@TableIndex(name: 'wish_entries_wish_idx', columns: {#wishId})
+@TableIndex(name: 'wish_entries_month_idx', columns: {#month})
+class WishEntries extends Table {
+  TextColumn get id => text()();
+
+  /// Null for a correction that only adjusts one month ("kept").
+  TextColumn get wishId =>
+      text().nullable().references(Wishes, #id, onDelete: KeyAction.cascade)();
+
+  /// Negative when taken back or returned to the budget.
+  IntColumn get amountMinor => integer()();
+
+  /// The budget month this entry counts against, `yyyy-MM`.
+  TextColumn get month => text()();
+  TextColumn get day => text()();
+  TextColumn get madeAtUtc => text()();
+
+  /// True for "Saved already": its money never touches the monthly budget.
+  BoolColumn get start => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// Typed key/value settings. [type] is 'string', 'int', 'double' or 'bool';
 /// [value] holds the canonical text form. API keys never live here.
 @DataClassName('Setting')

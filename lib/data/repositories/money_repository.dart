@@ -325,6 +325,7 @@ class MoneyRepository {
   Stream<MonthBudget> watchMonthBudget() => watchTables(db, [
     db.transactions,
     db.categories,
+    db.wishEntries,
   ], () => monthBudget(ctx.today().substring(0, 7)));
 
   /// Budget for an arbitrary `yyyy-MM` month.
@@ -363,7 +364,11 @@ class MoneyRepository {
       0,
       (a, c) => a + (c.monthlyLimitMinor ?? 0),
     );
-    final left = budget - spent;
+    final entries = await (db.select(
+      db.wishEntries,
+    )..where((e) => e.month.equals(month) & e.start.equals(false))).get();
+    final aside = entries.fold<int>(0, (a, e) => a + e.amountMinor);
+    final left = budget - spent - aside;
 
     // Days left this month, today included (design: 10 on Dec 22).
     final today = ctx.today();
@@ -382,6 +387,7 @@ class MoneyRepository {
       month: month,
       budgetMinor: budget,
       spentMinor: spent,
+      asideMinor: aside,
       leftMinor: left,
       daysLeft: daysLeft,
       perDayMinor: daysLeft > 0 ? left ~/ daysLeft : left,

@@ -8377,6 +8377,1161 @@ class MemoryProposalsCompanion extends UpdateCompanion<MemoryProposal> {
   }
 }
 
+class $WishesTable extends Wishes with TableInfo<$WishesTable, Wish> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _priceMinorMeta = const VerificationMeta(
+    'priceMinor',
+  );
+  @override
+  late final GeneratedColumn<int> priceMinor = GeneratedColumn<int>(
+    'price_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _planMeta = const VerificationMeta('plan');
+  @override
+  late final GeneratedColumn<String> plan = GeneratedColumn<String>(
+    'plan',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetMonthMeta = const VerificationMeta(
+    'targetMonth',
+  );
+  @override
+  late final GeneratedColumn<String> targetMonth = GeneratedColumn<String>(
+    'target_month',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _monthlyMinorMeta = const VerificationMeta(
+    'monthlyMinor',
+  );
+  @override
+  late final GeneratedColumn<int> monthlyMinor = GeneratedColumn<int>(
+    'monthly_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  @override
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
+    'createdAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> createdAtUtc = GeneratedColumn<String>(
+    'created_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _doneDayMeta = const VerificationMeta(
+    'doneDay',
+  );
+  @override
+  late final GeneratedColumn<String> doneDay = GeneratedColumn<String>(
+    'done_day',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _paidMinorMeta = const VerificationMeta(
+    'paidMinor',
+  );
+  @override
+  late final GeneratedColumn<int> paidMinor = GeneratedColumn<int>(
+    'paid_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _expenseTransactionIdMeta =
+      const VerificationMeta('expenseTransactionId');
+  @override
+  late final GeneratedColumn<String> expenseTransactionId =
+      GeneratedColumn<String>(
+        'expense_transaction_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    priceMinor,
+    plan,
+    targetMonth,
+    monthlyMinor,
+    note,
+    createdAtUtc,
+    doneDay,
+    paidMinor,
+    expenseTransactionId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wishes';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Wish> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('price_minor')) {
+      context.handle(
+        _priceMinorMeta,
+        priceMinor.isAcceptableOrUnknown(data['price_minor']!, _priceMinorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_priceMinorMeta);
+    }
+    if (data.containsKey('plan')) {
+      context.handle(
+        _planMeta,
+        plan.isAcceptableOrUnknown(data['plan']!, _planMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_planMeta);
+    }
+    if (data.containsKey('target_month')) {
+      context.handle(
+        _targetMonthMeta,
+        targetMonth.isAcceptableOrUnknown(
+          data['target_month']!,
+          _targetMonthMeta,
+        ),
+      );
+    }
+    if (data.containsKey('monthly_minor')) {
+      context.handle(
+        _monthlyMinorMeta,
+        monthlyMinor.isAcceptableOrUnknown(
+          data['monthly_minor']!,
+          _monthlyMinorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    }
+    if (data.containsKey('created_at_utc')) {
+      context.handle(
+        _createdAtUtcMeta,
+        createdAtUtc.isAcceptableOrUnknown(
+          data['created_at_utc']!,
+          _createdAtUtcMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtUtcMeta);
+    }
+    if (data.containsKey('done_day')) {
+      context.handle(
+        _doneDayMeta,
+        doneDay.isAcceptableOrUnknown(data['done_day']!, _doneDayMeta),
+      );
+    }
+    if (data.containsKey('paid_minor')) {
+      context.handle(
+        _paidMinorMeta,
+        paidMinor.isAcceptableOrUnknown(data['paid_minor']!, _paidMinorMeta),
+      );
+    }
+    if (data.containsKey('expense_transaction_id')) {
+      context.handle(
+        _expenseTransactionIdMeta,
+        expenseTransactionId.isAcceptableOrUnknown(
+          data['expense_transaction_id']!,
+          _expenseTransactionIdMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Wish map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Wish(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      priceMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}price_minor'],
+      )!,
+      plan: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}plan'],
+      )!,
+      targetMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_month'],
+      ),
+      monthlyMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}monthly_minor'],
+      ),
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+      createdAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}created_at_utc'],
+      )!,
+      doneDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}done_day'],
+      ),
+      paidMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}paid_minor'],
+      ),
+      expenseTransactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}expense_transaction_id'],
+      ),
+    );
+  }
+
+  @override
+  $WishesTable createAlias(String alias) {
+    return $WishesTable(attachedDatabase, alias);
+  }
+}
+
+class Wish extends DataClass implements Insertable<Wish> {
+  final String id;
+  final String name;
+  final int priceMinor;
+
+  /// 'time' (uses [targetMonth]) or 'amount' (uses [monthlyMinor]).
+  final String plan;
+  final String? targetMonth;
+  final int? monthlyMinor;
+  final String note;
+  final String createdAtUtc;
+
+  /// Day it was bought, `yyyy-MM-dd`; null while still saving.
+  final String? doneDay;
+  final int? paidMinor;
+
+  /// The expense written when it cost more than was saved. Not a foreign
+  /// key: the expense can be deleted while the bought wish stays.
+  final String? expenseTransactionId;
+  const Wish({
+    required this.id,
+    required this.name,
+    required this.priceMinor,
+    required this.plan,
+    this.targetMonth,
+    this.monthlyMinor,
+    required this.note,
+    required this.createdAtUtc,
+    this.doneDay,
+    this.paidMinor,
+    this.expenseTransactionId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['price_minor'] = Variable<int>(priceMinor);
+    map['plan'] = Variable<String>(plan);
+    if (!nullToAbsent || targetMonth != null) {
+      map['target_month'] = Variable<String>(targetMonth);
+    }
+    if (!nullToAbsent || monthlyMinor != null) {
+      map['monthly_minor'] = Variable<int>(monthlyMinor);
+    }
+    map['note'] = Variable<String>(note);
+    map['created_at_utc'] = Variable<String>(createdAtUtc);
+    if (!nullToAbsent || doneDay != null) {
+      map['done_day'] = Variable<String>(doneDay);
+    }
+    if (!nullToAbsent || paidMinor != null) {
+      map['paid_minor'] = Variable<int>(paidMinor);
+    }
+    if (!nullToAbsent || expenseTransactionId != null) {
+      map['expense_transaction_id'] = Variable<String>(expenseTransactionId);
+    }
+    return map;
+  }
+
+  WishesCompanion toCompanion(bool nullToAbsent) {
+    return WishesCompanion(
+      id: Value(id),
+      name: Value(name),
+      priceMinor: Value(priceMinor),
+      plan: Value(plan),
+      targetMonth: targetMonth == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetMonth),
+      monthlyMinor: monthlyMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(monthlyMinor),
+      note: Value(note),
+      createdAtUtc: Value(createdAtUtc),
+      doneDay: doneDay == null && nullToAbsent
+          ? const Value.absent()
+          : Value(doneDay),
+      paidMinor: paidMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(paidMinor),
+      expenseTransactionId: expenseTransactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expenseTransactionId),
+    );
+  }
+
+  factory Wish.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Wish(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      priceMinor: serializer.fromJson<int>(json['priceMinor']),
+      plan: serializer.fromJson<String>(json['plan']),
+      targetMonth: serializer.fromJson<String?>(json['targetMonth']),
+      monthlyMinor: serializer.fromJson<int?>(json['monthlyMinor']),
+      note: serializer.fromJson<String>(json['note']),
+      createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
+      doneDay: serializer.fromJson<String?>(json['doneDay']),
+      paidMinor: serializer.fromJson<int?>(json['paidMinor']),
+      expenseTransactionId: serializer.fromJson<String?>(
+        json['expenseTransactionId'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'priceMinor': serializer.toJson<int>(priceMinor),
+      'plan': serializer.toJson<String>(plan),
+      'targetMonth': serializer.toJson<String?>(targetMonth),
+      'monthlyMinor': serializer.toJson<int?>(monthlyMinor),
+      'note': serializer.toJson<String>(note),
+      'createdAtUtc': serializer.toJson<String>(createdAtUtc),
+      'doneDay': serializer.toJson<String?>(doneDay),
+      'paidMinor': serializer.toJson<int?>(paidMinor),
+      'expenseTransactionId': serializer.toJson<String?>(expenseTransactionId),
+    };
+  }
+
+  Wish copyWith({
+    String? id,
+    String? name,
+    int? priceMinor,
+    String? plan,
+    Value<String?> targetMonth = const Value.absent(),
+    Value<int?> monthlyMinor = const Value.absent(),
+    String? note,
+    String? createdAtUtc,
+    Value<String?> doneDay = const Value.absent(),
+    Value<int?> paidMinor = const Value.absent(),
+    Value<String?> expenseTransactionId = const Value.absent(),
+  }) => Wish(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    priceMinor: priceMinor ?? this.priceMinor,
+    plan: plan ?? this.plan,
+    targetMonth: targetMonth.present ? targetMonth.value : this.targetMonth,
+    monthlyMinor: monthlyMinor.present ? monthlyMinor.value : this.monthlyMinor,
+    note: note ?? this.note,
+    createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+    doneDay: doneDay.present ? doneDay.value : this.doneDay,
+    paidMinor: paidMinor.present ? paidMinor.value : this.paidMinor,
+    expenseTransactionId: expenseTransactionId.present
+        ? expenseTransactionId.value
+        : this.expenseTransactionId,
+  );
+  Wish copyWithCompanion(WishesCompanion data) {
+    return Wish(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      priceMinor: data.priceMinor.present
+          ? data.priceMinor.value
+          : this.priceMinor,
+      plan: data.plan.present ? data.plan.value : this.plan,
+      targetMonth: data.targetMonth.present
+          ? data.targetMonth.value
+          : this.targetMonth,
+      monthlyMinor: data.monthlyMinor.present
+          ? data.monthlyMinor.value
+          : this.monthlyMinor,
+      note: data.note.present ? data.note.value : this.note,
+      createdAtUtc: data.createdAtUtc.present
+          ? data.createdAtUtc.value
+          : this.createdAtUtc,
+      doneDay: data.doneDay.present ? data.doneDay.value : this.doneDay,
+      paidMinor: data.paidMinor.present ? data.paidMinor.value : this.paidMinor,
+      expenseTransactionId: data.expenseTransactionId.present
+          ? data.expenseTransactionId.value
+          : this.expenseTransactionId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Wish(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('priceMinor: $priceMinor, ')
+          ..write('plan: $plan, ')
+          ..write('targetMonth: $targetMonth, ')
+          ..write('monthlyMinor: $monthlyMinor, ')
+          ..write('note: $note, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('doneDay: $doneDay, ')
+          ..write('paidMinor: $paidMinor, ')
+          ..write('expenseTransactionId: $expenseTransactionId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    priceMinor,
+    plan,
+    targetMonth,
+    monthlyMinor,
+    note,
+    createdAtUtc,
+    doneDay,
+    paidMinor,
+    expenseTransactionId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Wish &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.priceMinor == this.priceMinor &&
+          other.plan == this.plan &&
+          other.targetMonth == this.targetMonth &&
+          other.monthlyMinor == this.monthlyMinor &&
+          other.note == this.note &&
+          other.createdAtUtc == this.createdAtUtc &&
+          other.doneDay == this.doneDay &&
+          other.paidMinor == this.paidMinor &&
+          other.expenseTransactionId == this.expenseTransactionId);
+}
+
+class WishesCompanion extends UpdateCompanion<Wish> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<int> priceMinor;
+  final Value<String> plan;
+  final Value<String?> targetMonth;
+  final Value<int?> monthlyMinor;
+  final Value<String> note;
+  final Value<String> createdAtUtc;
+  final Value<String?> doneDay;
+  final Value<int?> paidMinor;
+  final Value<String?> expenseTransactionId;
+  final Value<int> rowid;
+  const WishesCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.priceMinor = const Value.absent(),
+    this.plan = const Value.absent(),
+    this.targetMonth = const Value.absent(),
+    this.monthlyMinor = const Value.absent(),
+    this.note = const Value.absent(),
+    this.createdAtUtc = const Value.absent(),
+    this.doneDay = const Value.absent(),
+    this.paidMinor = const Value.absent(),
+    this.expenseTransactionId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishesCompanion.insert({
+    required String id,
+    required String name,
+    required int priceMinor,
+    required String plan,
+    this.targetMonth = const Value.absent(),
+    this.monthlyMinor = const Value.absent(),
+    this.note = const Value.absent(),
+    required String createdAtUtc,
+    this.doneDay = const Value.absent(),
+    this.paidMinor = const Value.absent(),
+    this.expenseTransactionId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       priceMinor = Value(priceMinor),
+       plan = Value(plan),
+       createdAtUtc = Value(createdAtUtc);
+  static Insertable<Wish> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<int>? priceMinor,
+    Expression<String>? plan,
+    Expression<String>? targetMonth,
+    Expression<int>? monthlyMinor,
+    Expression<String>? note,
+    Expression<String>? createdAtUtc,
+    Expression<String>? doneDay,
+    Expression<int>? paidMinor,
+    Expression<String>? expenseTransactionId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (priceMinor != null) 'price_minor': priceMinor,
+      if (plan != null) 'plan': plan,
+      if (targetMonth != null) 'target_month': targetMonth,
+      if (monthlyMinor != null) 'monthly_minor': monthlyMinor,
+      if (note != null) 'note': note,
+      if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
+      if (doneDay != null) 'done_day': doneDay,
+      if (paidMinor != null) 'paid_minor': paidMinor,
+      if (expenseTransactionId != null)
+        'expense_transaction_id': expenseTransactionId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishesCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<int>? priceMinor,
+    Value<String>? plan,
+    Value<String?>? targetMonth,
+    Value<int?>? monthlyMinor,
+    Value<String>? note,
+    Value<String>? createdAtUtc,
+    Value<String?>? doneDay,
+    Value<int?>? paidMinor,
+    Value<String?>? expenseTransactionId,
+    Value<int>? rowid,
+  }) {
+    return WishesCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      priceMinor: priceMinor ?? this.priceMinor,
+      plan: plan ?? this.plan,
+      targetMonth: targetMonth ?? this.targetMonth,
+      monthlyMinor: monthlyMinor ?? this.monthlyMinor,
+      note: note ?? this.note,
+      createdAtUtc: createdAtUtc ?? this.createdAtUtc,
+      doneDay: doneDay ?? this.doneDay,
+      paidMinor: paidMinor ?? this.paidMinor,
+      expenseTransactionId: expenseTransactionId ?? this.expenseTransactionId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (priceMinor.present) {
+      map['price_minor'] = Variable<int>(priceMinor.value);
+    }
+    if (plan.present) {
+      map['plan'] = Variable<String>(plan.value);
+    }
+    if (targetMonth.present) {
+      map['target_month'] = Variable<String>(targetMonth.value);
+    }
+    if (monthlyMinor.present) {
+      map['monthly_minor'] = Variable<int>(monthlyMinor.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (createdAtUtc.present) {
+      map['created_at_utc'] = Variable<String>(createdAtUtc.value);
+    }
+    if (doneDay.present) {
+      map['done_day'] = Variable<String>(doneDay.value);
+    }
+    if (paidMinor.present) {
+      map['paid_minor'] = Variable<int>(paidMinor.value);
+    }
+    if (expenseTransactionId.present) {
+      map['expense_transaction_id'] = Variable<String>(
+        expenseTransactionId.value,
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishesCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('priceMinor: $priceMinor, ')
+          ..write('plan: $plan, ')
+          ..write('targetMonth: $targetMonth, ')
+          ..write('monthlyMinor: $monthlyMinor, ')
+          ..write('note: $note, ')
+          ..write('createdAtUtc: $createdAtUtc, ')
+          ..write('doneDay: $doneDay, ')
+          ..write('paidMinor: $paidMinor, ')
+          ..write('expenseTransactionId: $expenseTransactionId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $WishEntriesTable extends WishEntries
+    with TableInfo<$WishEntriesTable, WishEntry> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $WishEntriesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _wishIdMeta = const VerificationMeta('wishId');
+  @override
+  late final GeneratedColumn<String> wishId = GeneratedColumn<String>(
+    'wish_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES wishes (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _amountMinorMeta = const VerificationMeta(
+    'amountMinor',
+  );
+  @override
+  late final GeneratedColumn<int> amountMinor = GeneratedColumn<int>(
+    'amount_minor',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _monthMeta = const VerificationMeta('month');
+  @override
+  late final GeneratedColumn<String> month = GeneratedColumn<String>(
+    'month',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _madeAtUtcMeta = const VerificationMeta(
+    'madeAtUtc',
+  );
+  @override
+  late final GeneratedColumn<String> madeAtUtc = GeneratedColumn<String>(
+    'made_at_utc',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startMeta = const VerificationMeta('start');
+  @override
+  late final GeneratedColumn<bool> start = GeneratedColumn<bool>(
+    'start',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("start" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    wishId,
+    amountMinor,
+    month,
+    day,
+    madeAtUtc,
+    start,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'wish_entries';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WishEntry> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('wish_id')) {
+      context.handle(
+        _wishIdMeta,
+        wishId.isAcceptableOrUnknown(data['wish_id']!, _wishIdMeta),
+      );
+    }
+    if (data.containsKey('amount_minor')) {
+      context.handle(
+        _amountMinorMeta,
+        amountMinor.isAcceptableOrUnknown(
+          data['amount_minor']!,
+          _amountMinorMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_amountMinorMeta);
+    }
+    if (data.containsKey('month')) {
+      context.handle(
+        _monthMeta,
+        month.isAcceptableOrUnknown(data['month']!, _monthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_monthMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('made_at_utc')) {
+      context.handle(
+        _madeAtUtcMeta,
+        madeAtUtc.isAcceptableOrUnknown(data['made_at_utc']!, _madeAtUtcMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_madeAtUtcMeta);
+    }
+    if (data.containsKey('start')) {
+      context.handle(
+        _startMeta,
+        start.isAcceptableOrUnknown(data['start']!, _startMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  WishEntry map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WishEntry(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      wishId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}wish_id'],
+      ),
+      amountMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}amount_minor'],
+      )!,
+      month: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}month'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      madeAtUtc: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}made_at_utc'],
+      )!,
+      start: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}start'],
+      )!,
+    );
+  }
+
+  @override
+  $WishEntriesTable createAlias(String alias) {
+    return $WishEntriesTable(attachedDatabase, alias);
+  }
+}
+
+class WishEntry extends DataClass implements Insertable<WishEntry> {
+  final String id;
+
+  /// Null for a correction that only adjusts one month ("kept").
+  final String? wishId;
+
+  /// Negative when taken back or returned to the budget.
+  final int amountMinor;
+
+  /// The budget month this entry counts against, `yyyy-MM`.
+  final String month;
+  final String day;
+  final String madeAtUtc;
+
+  /// True for "Saved already": its money never touches the monthly budget.
+  final bool start;
+  const WishEntry({
+    required this.id,
+    this.wishId,
+    required this.amountMinor,
+    required this.month,
+    required this.day,
+    required this.madeAtUtc,
+    required this.start,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    if (!nullToAbsent || wishId != null) {
+      map['wish_id'] = Variable<String>(wishId);
+    }
+    map['amount_minor'] = Variable<int>(amountMinor);
+    map['month'] = Variable<String>(month);
+    map['day'] = Variable<String>(day);
+    map['made_at_utc'] = Variable<String>(madeAtUtc);
+    map['start'] = Variable<bool>(start);
+    return map;
+  }
+
+  WishEntriesCompanion toCompanion(bool nullToAbsent) {
+    return WishEntriesCompanion(
+      id: Value(id),
+      wishId: wishId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(wishId),
+      amountMinor: Value(amountMinor),
+      month: Value(month),
+      day: Value(day),
+      madeAtUtc: Value(madeAtUtc),
+      start: Value(start),
+    );
+  }
+
+  factory WishEntry.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WishEntry(
+      id: serializer.fromJson<String>(json['id']),
+      wishId: serializer.fromJson<String?>(json['wishId']),
+      amountMinor: serializer.fromJson<int>(json['amountMinor']),
+      month: serializer.fromJson<String>(json['month']),
+      day: serializer.fromJson<String>(json['day']),
+      madeAtUtc: serializer.fromJson<String>(json['madeAtUtc']),
+      start: serializer.fromJson<bool>(json['start']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'wishId': serializer.toJson<String?>(wishId),
+      'amountMinor': serializer.toJson<int>(amountMinor),
+      'month': serializer.toJson<String>(month),
+      'day': serializer.toJson<String>(day),
+      'madeAtUtc': serializer.toJson<String>(madeAtUtc),
+      'start': serializer.toJson<bool>(start),
+    };
+  }
+
+  WishEntry copyWith({
+    String? id,
+    Value<String?> wishId = const Value.absent(),
+    int? amountMinor,
+    String? month,
+    String? day,
+    String? madeAtUtc,
+    bool? start,
+  }) => WishEntry(
+    id: id ?? this.id,
+    wishId: wishId.present ? wishId.value : this.wishId,
+    amountMinor: amountMinor ?? this.amountMinor,
+    month: month ?? this.month,
+    day: day ?? this.day,
+    madeAtUtc: madeAtUtc ?? this.madeAtUtc,
+    start: start ?? this.start,
+  );
+  WishEntry copyWithCompanion(WishEntriesCompanion data) {
+    return WishEntry(
+      id: data.id.present ? data.id.value : this.id,
+      wishId: data.wishId.present ? data.wishId.value : this.wishId,
+      amountMinor: data.amountMinor.present
+          ? data.amountMinor.value
+          : this.amountMinor,
+      month: data.month.present ? data.month.value : this.month,
+      day: data.day.present ? data.day.value : this.day,
+      madeAtUtc: data.madeAtUtc.present ? data.madeAtUtc.value : this.madeAtUtc,
+      start: data.start.present ? data.start.value : this.start,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishEntry(')
+          ..write('id: $id, ')
+          ..write('wishId: $wishId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('month: $month, ')
+          ..write('day: $day, ')
+          ..write('madeAtUtc: $madeAtUtc, ')
+          ..write('start: $start')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, wishId, amountMinor, month, day, madeAtUtc, start);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WishEntry &&
+          other.id == this.id &&
+          other.wishId == this.wishId &&
+          other.amountMinor == this.amountMinor &&
+          other.month == this.month &&
+          other.day == this.day &&
+          other.madeAtUtc == this.madeAtUtc &&
+          other.start == this.start);
+}
+
+class WishEntriesCompanion extends UpdateCompanion<WishEntry> {
+  final Value<String> id;
+  final Value<String?> wishId;
+  final Value<int> amountMinor;
+  final Value<String> month;
+  final Value<String> day;
+  final Value<String> madeAtUtc;
+  final Value<bool> start;
+  final Value<int> rowid;
+  const WishEntriesCompanion({
+    this.id = const Value.absent(),
+    this.wishId = const Value.absent(),
+    this.amountMinor = const Value.absent(),
+    this.month = const Value.absent(),
+    this.day = const Value.absent(),
+    this.madeAtUtc = const Value.absent(),
+    this.start = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WishEntriesCompanion.insert({
+    required String id,
+    this.wishId = const Value.absent(),
+    required int amountMinor,
+    required String month,
+    required String day,
+    required String madeAtUtc,
+    this.start = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       amountMinor = Value(amountMinor),
+       month = Value(month),
+       day = Value(day),
+       madeAtUtc = Value(madeAtUtc);
+  static Insertable<WishEntry> custom({
+    Expression<String>? id,
+    Expression<String>? wishId,
+    Expression<int>? amountMinor,
+    Expression<String>? month,
+    Expression<String>? day,
+    Expression<String>? madeAtUtc,
+    Expression<bool>? start,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (wishId != null) 'wish_id': wishId,
+      if (amountMinor != null) 'amount_minor': amountMinor,
+      if (month != null) 'month': month,
+      if (day != null) 'day': day,
+      if (madeAtUtc != null) 'made_at_utc': madeAtUtc,
+      if (start != null) 'start': start,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WishEntriesCompanion copyWith({
+    Value<String>? id,
+    Value<String?>? wishId,
+    Value<int>? amountMinor,
+    Value<String>? month,
+    Value<String>? day,
+    Value<String>? madeAtUtc,
+    Value<bool>? start,
+    Value<int>? rowid,
+  }) {
+    return WishEntriesCompanion(
+      id: id ?? this.id,
+      wishId: wishId ?? this.wishId,
+      amountMinor: amountMinor ?? this.amountMinor,
+      month: month ?? this.month,
+      day: day ?? this.day,
+      madeAtUtc: madeAtUtc ?? this.madeAtUtc,
+      start: start ?? this.start,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (wishId.present) {
+      map['wish_id'] = Variable<String>(wishId.value);
+    }
+    if (amountMinor.present) {
+      map['amount_minor'] = Variable<int>(amountMinor.value);
+    }
+    if (month.present) {
+      map['month'] = Variable<String>(month.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (madeAtUtc.present) {
+      map['made_at_utc'] = Variable<String>(madeAtUtc.value);
+    }
+    if (start.present) {
+      map['start'] = Variable<bool>(start.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WishEntriesCompanion(')
+          ..write('id: $id, ')
+          ..write('wishId: $wishId, ')
+          ..write('amountMinor: $amountMinor, ')
+          ..write('month: $month, ')
+          ..write('day: $day, ')
+          ..write('madeAtUtc: $madeAtUtc, ')
+          ..write('start: $start, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SettingsTable extends Settings with TableInfo<$SettingsTable, Setting> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -9638,6 +10793,8 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
   late final $MemoryProposalsTable memoryProposals = $MemoryProposalsTable(
     this,
   );
+  late final $WishesTable wishes = $WishesTable(this);
+  late final $WishEntriesTable wishEntries = $WishEntriesTable(this);
   late final $SettingsTable settings = $SettingsTable(this);
   late final $ChangeLogsTable changeLogs = $ChangeLogsTable(this);
   late final $ChangeTargetsTable changeTargets = $ChangeTargetsTable(this);
@@ -9705,6 +10862,14 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
     'memory_proposals_key_idx',
     'CREATE INDEX memory_proposals_key_idx ON memory_proposals ("key")',
   );
+  late final Index wishEntriesWishIdx = Index(
+    'wish_entries_wish_idx',
+    'CREATE INDEX wish_entries_wish_idx ON wish_entries (wish_id)',
+  );
+  late final Index wishEntriesMonthIdx = Index(
+    'wish_entries_month_idx',
+    'CREATE INDEX wish_entries_month_idx ON wish_entries (month)',
+  );
   late final Index changeLogDayIdx = Index(
     'change_log_day_idx',
     'CREATE INDEX change_log_day_idx ON change_logs (day)',
@@ -9738,6 +10903,8 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
     suggestions,
     memoryFacts,
     memoryProposals,
+    wishes,
+    wishEntries,
     settings,
     changeLogs,
     changeTargets,
@@ -9757,6 +10924,8 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
     memoryFactsTopicIdx,
     memoryProposalsStateIdx,
     memoryProposalsKeyIdx,
+    wishEntriesWishIdx,
+    wishEntriesMonthIdx,
     changeLogDayIdx,
     changeLogSeqIdx,
     changeTargetsTargetIdx,
@@ -9797,6 +10966,13 @@ abstract class _$AuroraDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('bills', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'wishes',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('wish_entries', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -15350,6 +16526,784 @@ typedef $$MemoryProposalsTableProcessedTableManager =
       MemoryProposal,
       PrefetchHooks Function()
     >;
+typedef $$WishesTableCreateCompanionBuilder = WishesCompanion Function({
+  required String id,
+  required String name,
+  required int priceMinor,
+  required String plan,
+  Value<String?> targetMonth,
+  Value<int?> monthlyMinor,
+  Value<String> note,
+  required String createdAtUtc,
+  Value<String?> doneDay,
+  Value<int?> paidMinor,
+  Value<String?> expenseTransactionId,
+  Value<int> rowid,
+});
+typedef $$WishesTableUpdateCompanionBuilder = WishesCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<int> priceMinor,
+  Value<String> plan,
+  Value<String?> targetMonth,
+  Value<int?> monthlyMinor,
+  Value<String> note,
+  Value<String> createdAtUtc,
+  Value<String?> doneDay,
+  Value<int?> paidMinor,
+  Value<String?> expenseTransactionId,
+  Value<int> rowid,
+});
+
+final class $$WishesTableReferences
+    extends BaseReferences<_$AuroraDatabase, $WishesTable, Wish> {
+  $$WishesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$WishEntriesTable, List<WishEntry>>
+  _wishEntriesRefsTable(_$AuroraDatabase db) => MultiTypedResultKey.fromTable(
+    db.wishEntries,
+    aliasName: 'wishes__id__wish_entries__wish_id',
+  );
+
+  $$WishEntriesTableProcessedTableManager get wishEntriesRefs {
+    final manager = $$WishEntriesTableTableManager(
+      $_db,
+      $_db.wishEntries,
+    ).filter((f) => f.wishId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_wishEntriesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$WishesTableFilterComposer
+    extends Composer<_$AuroraDatabase, $WishesTable> {
+  $$WishesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get priceMinor => $composableBuilder(
+    column: $table.priceMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get plan => $composableBuilder(
+    column: $table.plan,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetMonth => $composableBuilder(
+    column: $table.targetMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get monthlyMinor => $composableBuilder(
+    column: $table.monthlyMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get doneDay => $composableBuilder(
+    column: $table.doneDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get paidMinor => $composableBuilder(
+    column: $table.paidMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get expenseTransactionId => $composableBuilder(
+    column: $table.expenseTransactionId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> wishEntriesRefs(
+    Expression<bool> Function($$WishEntriesTableFilterComposer f) f,
+  ) {
+    final $$WishEntriesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishEntries,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishEntriesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WishesTableOrderingComposer
+    extends Composer<_$AuroraDatabase, $WishesTable> {
+  $$WishesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get priceMinor => $composableBuilder(
+    column: $table.priceMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get plan => $composableBuilder(
+    column: $table.plan,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetMonth => $composableBuilder(
+    column: $table.targetMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get monthlyMinor => $composableBuilder(
+    column: $table.monthlyMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get doneDay => $composableBuilder(
+    column: $table.doneDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get paidMinor => $composableBuilder(
+    column: $table.paidMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get expenseTransactionId => $composableBuilder(
+    column: $table.expenseTransactionId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$WishesTableAnnotationComposer
+    extends Composer<_$AuroraDatabase, $WishesTable> {
+  $$WishesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<int> get priceMinor => $composableBuilder(
+    column: $table.priceMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get plan =>
+      $composableBuilder(column: $table.plan, builder: (column) => column);
+
+  GeneratedColumn<String> get targetMonth => $composableBuilder(
+    column: $table.targetMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get monthlyMinor => $composableBuilder(
+    column: $table.monthlyMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+
+  GeneratedColumn<String> get createdAtUtc => $composableBuilder(
+    column: $table.createdAtUtc,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get doneDay =>
+      $composableBuilder(column: $table.doneDay, builder: (column) => column);
+
+  GeneratedColumn<int> get paidMinor =>
+      $composableBuilder(column: $table.paidMinor, builder: (column) => column);
+
+  GeneratedColumn<String> get expenseTransactionId => $composableBuilder(
+    column: $table.expenseTransactionId,
+    builder: (column) => column,
+  );
+
+  Expression<T> wishEntriesRefs<T extends Object>(
+    Expression<T> Function($$WishEntriesTableAnnotationComposer a) f,
+  ) {
+    final $$WishEntriesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.wishEntries,
+      getReferencedColumn: (t) => t.wishId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishEntriesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishEntries,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+}
+
+class $$WishesTableTableManager
+    extends
+        RootTableManager<
+          _$AuroraDatabase,
+          $WishesTable,
+          Wish,
+          $$WishesTableFilterComposer,
+          $$WishesTableOrderingComposer,
+          $$WishesTableAnnotationComposer,
+          $$WishesTableCreateCompanionBuilder,
+          $$WishesTableUpdateCompanionBuilder,
+          (Wish, $$WishesTableReferences),
+          Wish,
+          PrefetchHooks Function({bool wishEntriesRefs})
+        > {
+  $$WishesTableTableManager(_$AuroraDatabase db, $WishesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<int> priceMinor = const Value.absent(),
+                Value<String> plan = const Value.absent(),
+                Value<String?> targetMonth = const Value.absent(),
+                Value<int?> monthlyMinor = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<String> createdAtUtc = const Value.absent(),
+                Value<String?> doneDay = const Value.absent(),
+                Value<int?> paidMinor = const Value.absent(),
+                Value<String?> expenseTransactionId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion(
+                id: id,
+                name: name,
+                priceMinor: priceMinor,
+                plan: plan,
+                targetMonth: targetMonth,
+                monthlyMinor: monthlyMinor,
+                note: note,
+                createdAtUtc: createdAtUtc,
+                doneDay: doneDay,
+                paidMinor: paidMinor,
+                expenseTransactionId: expenseTransactionId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required int priceMinor,
+                required String plan,
+                Value<String?> targetMonth = const Value.absent(),
+                Value<int?> monthlyMinor = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                required String createdAtUtc,
+                Value<String?> doneDay = const Value.absent(),
+                Value<int?> paidMinor = const Value.absent(),
+                Value<String?> expenseTransactionId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishesCompanion.insert(
+                id: id,
+                name: name,
+                priceMinor: priceMinor,
+                plan: plan,
+                targetMonth: targetMonth,
+                monthlyMinor: monthlyMinor,
+                note: note,
+                createdAtUtc: createdAtUtc,
+                doneDay: doneDay,
+                paidMinor: paidMinor,
+                expenseTransactionId: expenseTransactionId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WishesTable, Wish>(table),
+                  $$WishesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishEntriesRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (wishEntriesRefs) db.wishEntries],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (wishEntriesRefs)
+                    await $_getPrefetchedDataByColumns<
+                      Wish,
+                      $WishesTable,
+                      WishEntry,
+                      $WishEntriesTable
+                    >(
+                      currentTable: table,
+                      referencedTable: $$WishesTableReferences
+                          ._wishEntriesRefsTable(db),
+                      managerFromTypedResult: (p0) => $$WishesTableReferences(
+                        db,
+                        table,
+                        p0,
+                      ).wishEntriesRefs,
+                      currentColumn: 'id',
+                      referencedColumn: 'wish_id',
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AuroraDatabase,
+      $WishesTable,
+      Wish,
+      $$WishesTableFilterComposer,
+      $$WishesTableOrderingComposer,
+      $$WishesTableAnnotationComposer,
+      $$WishesTableCreateCompanionBuilder,
+      $$WishesTableUpdateCompanionBuilder,
+      (Wish, $$WishesTableReferences),
+      Wish,
+      PrefetchHooks Function({bool wishEntriesRefs})
+    >;
+typedef $$WishEntriesTableCreateCompanionBuilder =
+    WishEntriesCompanion Function({
+      required String id,
+      Value<String?> wishId,
+      required int amountMinor,
+      required String month,
+      required String day,
+      required String madeAtUtc,
+      Value<bool> start,
+      Value<int> rowid,
+    });
+typedef $$WishEntriesTableUpdateCompanionBuilder =
+    WishEntriesCompanion Function({
+      Value<String> id,
+      Value<String?> wishId,
+      Value<int> amountMinor,
+      Value<String> month,
+      Value<String> day,
+      Value<String> madeAtUtc,
+      Value<bool> start,
+      Value<int> rowid,
+    });
+
+final class $$WishEntriesTableReferences
+    extends BaseReferences<_$AuroraDatabase, $WishEntriesTable, WishEntry> {
+  $$WishEntriesTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $WishesTable _wishIdTable(_$AuroraDatabase db) =>
+      db.wishes.createAlias('wish_entries__wish_id__wishes__id');
+
+  $$WishesTableProcessedTableManager? get wishId {
+    final $_column = $_itemColumn<String>('wish_id');
+    if ($_column == null) return null;
+    final manager = $$WishesTableTableManager(
+      $_db,
+      $_db.wishes,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_wishIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$WishEntriesTableFilterComposer
+    extends Composer<_$AuroraDatabase, $WishEntriesTable> {
+  $$WishEntriesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get madeAtUtc => $composableBuilder(
+    column: $table.madeAtUtc,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$WishesTableFilterComposer get wishId {
+    final $$WishesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableFilterComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishEntriesTableOrderingComposer
+    extends Composer<_$AuroraDatabase, $WishEntriesTable> {
+  $$WishEntriesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get month => $composableBuilder(
+    column: $table.month,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get madeAtUtc => $composableBuilder(
+    column: $table.madeAtUtc,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get start => $composableBuilder(
+    column: $table.start,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$WishesTableOrderingComposer get wishId {
+    final $$WishesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableOrderingComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishEntriesTableAnnotationComposer
+    extends Composer<_$AuroraDatabase, $WishEntriesTable> {
+  $$WishEntriesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get amountMinor => $composableBuilder(
+    column: $table.amountMinor,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get month =>
+      $composableBuilder(column: $table.month, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<String> get madeAtUtc =>
+      $composableBuilder(column: $table.madeAtUtc, builder: (column) => column);
+
+  GeneratedColumn<bool> get start =>
+      $composableBuilder(column: $table.start, builder: (column) => column);
+
+  $$WishesTableAnnotationComposer get wishId {
+    final $$WishesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.wishId,
+      referencedTable: $db.wishes,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$WishesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.wishes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$WishEntriesTableTableManager
+    extends
+        RootTableManager<
+          _$AuroraDatabase,
+          $WishEntriesTable,
+          WishEntry,
+          $$WishEntriesTableFilterComposer,
+          $$WishEntriesTableOrderingComposer,
+          $$WishEntriesTableAnnotationComposer,
+          $$WishEntriesTableCreateCompanionBuilder,
+          $$WishEntriesTableUpdateCompanionBuilder,
+          (WishEntry, $$WishEntriesTableReferences),
+          WishEntry,
+          PrefetchHooks Function({bool wishId})
+        > {
+  $$WishEntriesTableTableManager(_$AuroraDatabase db, $WishEntriesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$WishEntriesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$WishEntriesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$WishEntriesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String?> wishId = const Value.absent(),
+                Value<int> amountMinor = const Value.absent(),
+                Value<String> month = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<String> madeAtUtc = const Value.absent(),
+                Value<bool> start = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishEntriesCompanion(
+                id: id,
+                wishId: wishId,
+                amountMinor: amountMinor,
+                month: month,
+                day: day,
+                madeAtUtc: madeAtUtc,
+                start: start,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String?> wishId = const Value.absent(),
+                required int amountMinor,
+                required String month,
+                required String day,
+                required String madeAtUtc,
+                Value<bool> start = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WishEntriesCompanion.insert(
+                id: id,
+                wishId: wishId,
+                amountMinor: amountMinor,
+                month: month,
+                day: day,
+                madeAtUtc: madeAtUtc,
+                start: start,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$WishEntriesTable, WishEntry>(table),
+                  $$WishEntriesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({wishId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (wishId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.wishId,
+                        referencedTable: $$WishEntriesTableReferences
+                            ._wishIdTable(db),
+                        referencedColumn: $$WishEntriesTableReferences
+                            ._wishIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$WishEntriesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AuroraDatabase,
+      $WishEntriesTable,
+      WishEntry,
+      $$WishEntriesTableFilterComposer,
+      $$WishEntriesTableOrderingComposer,
+      $$WishEntriesTableAnnotationComposer,
+      $$WishEntriesTableCreateCompanionBuilder,
+      $$WishEntriesTableUpdateCompanionBuilder,
+      (WishEntry, $$WishEntriesTableReferences),
+      WishEntry,
+      PrefetchHooks Function({bool wishId})
+    >;
 typedef $$SettingsTableCreateCompanionBuilder = SettingsCompanion Function({
   required String key,
   required String type,
@@ -16272,6 +18226,10 @@ class $AuroraDatabaseManager {
       $$MemoryFactsTableTableManager(_db, _db.memoryFacts);
   $$MemoryProposalsTableTableManager get memoryProposals =>
       $$MemoryProposalsTableTableManager(_db, _db.memoryProposals);
+  $$WishesTableTableManager get wishes =>
+      $$WishesTableTableManager(_db, _db.wishes);
+  $$WishEntriesTableTableManager get wishEntries =>
+      $$WishEntriesTableTableManager(_db, _db.wishEntries);
   $$SettingsTableTableManager get settings =>
       $$SettingsTableTableManager(_db, _db.settings);
   $$ChangeLogsTableTableManager get changeLogs =>

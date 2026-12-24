@@ -36,6 +36,8 @@ class ExportService {
       'suggestions': await db.select(db.suggestions).get(),
       'memoryFacts': await db.select(db.memoryFacts).get(),
       'memoryProposals': await db.select(db.memoryProposals).get(),
+      'wishes': await db.select(db.wishes).get(),
+      'wishEntries': await db.select(db.wishEntries).get(),
       'changeLog': await db.select(db.changeLogs).get(),
       'changeTargets': await db.select(db.changeTargets).get(),
     };

@@ -116,6 +116,15 @@ Future<void> _seedEverything(Env env) async {
     chatMessageId: message.id,
   );
   await env.memory.propose(text: 'Drinks tea in the afternoon', topic: 'food');
+  await env.wishes.addWish(
+    name: 'New phone',
+    priceMinor: 4000000,
+    plan: 'time',
+    targetMonth: '2026-12',
+    savedAlreadyMinor: 500000,
+  );
+  final wish = (await env.wishes.wishes()).single;
+  await env.wishes.setAside(wish.id, 400000);
 
   // A changed setting.
   await env.settings.setString(SettingKeys.userName, 'Sam');
@@ -210,6 +219,12 @@ Future<Map<String, Object?>> _snapshot(AuroraDatabase db) async {
     ],
     'memoryProposals': [
       for (final row in await db.select(db.memoryProposals).get()) row.toJson(),
+    ],
+    'wishes': [
+      for (final row in await db.select(db.wishes).get()) row.toJson(),
+    ],
+    'wishEntries': [
+      for (final row in await db.select(db.wishEntries).get()) row.toJson(),
     ],
     'changeLog': [
       for (final row in await db.select(db.changeLogs).get()) row.toJson(),

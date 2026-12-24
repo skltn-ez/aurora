@@ -29,6 +29,8 @@ part 'aurora_database.g.dart';
     Suggestions,
     MemoryFacts,
     MemoryProposals,
+    Wishes,
+    WishEntries,
     Settings,
     ChangeLogs,
     ChangeTargets,
@@ -54,7 +56,7 @@ class AuroraDatabase extends _$AuroraDatabase {
   );
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,6 +81,12 @@ class AuroraDatabase extends _$AuroraDatabase {
         await m.addColumn(habits, habits.note);
         await m.addColumn(habits, habits.atMost);
         await m.addColumn(habits, habits.gapNudge);
+      }
+      if (from < 5) {
+        await m.createTable(wishes);
+        await m.createTable(wishEntries);
+        await m.createIndex(wishEntriesWishIdx);
+        await m.createIndex(wishEntriesMonthIdx);
       }
     },
     beforeOpen: (details) async {
@@ -139,6 +147,8 @@ class AuroraDatabase extends _$AuroraDatabase {
     await delete(suggestions).go();
     await delete(memoryProposals).go();
     await delete(memoryFacts).go();
+    await delete(wishEntries).go();
+    await delete(wishes).go();
     await delete(changeTargets).go();
     await delete(changeLogs).go();
     await delete(tasks).go();

@@ -57,6 +57,7 @@ class Env {
   late final HabitRepository habits = HabitRepository(db, ctx);
   late final FoodRepository food = FoodRepository(db, ctx);
   late final MoneyRepository money = MoneyRepository(db, ctx, settings);
+  late final WishRepository wishes = WishRepository(db, ctx, settings);
   late final CalendarRepository calendar = CalendarRepository(db, ctx);
   late final ChatRepository chat = ChatRepository(db, ctx);
   late final SuggestionRepository suggestions = SuggestionRepository(db, ctx);
@@ -96,6 +97,8 @@ Future<Map<String, int>> tableCounts(AuroraDatabase db) async => {
   'suggestions': (await db.select(db.suggestions).get()).length,
   'memoryFacts': (await db.select(db.memoryFacts).get()).length,
   'memoryProposals': (await db.select(db.memoryProposals).get()).length,
+  'wishes': (await db.select(db.wishes).get()).length,
+  'wishEntries': (await db.select(db.wishEntries).get()).length,
   'changeLogs': (await db.select(db.changeLogs).get()).length,
   'changeTargets': (await db.select(db.changeTargets).get()).length,
 };

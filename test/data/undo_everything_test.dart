@@ -64,6 +64,11 @@ Future<Snap> snapshot(AuroraDatabase db) async => {
     await db.select(db.memoryProposals).get(),
     (r) => r.toJson(),
   ),
+  'wishes': _rows(await db.select(db.wishes).get(), (r) => r.toJson()),
+  'wishEntries': _rows(
+    await db.select(db.wishEntries).get(),
+    (r) => r.toJson(),
+  ),
 };
 
 void main() {
