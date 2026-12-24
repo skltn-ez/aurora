@@ -121,7 +121,7 @@ jobs:
           AURORA_KEY_ALIAS: ${{ secrets.AURORA_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          flutter build apk --release --target-platform android-arm64
+          flutter build apk --release --dart-define-from-file=online/config.json --target-platform android-arm64
           mkdir -p "$RUNNER_TEMP/out"
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/out/arm64.apk"
 
@@ -131,7 +131,7 @@ jobs:
           AURORA_KEY_ALIAS: ${{ secrets.AURORA_KEY_ALIAS }}
         run: |
           set -euo pipefail
-          flutter build apk --release
+          flutter build apk --release --dart-define-from-file=online/config.json
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/out/universal.apk"
 
       - name: Check the signing certificate and package
