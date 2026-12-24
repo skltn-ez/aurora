@@ -11,6 +11,9 @@ import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/engine.dart';
 import 'package:aurora/data/data.dart';
 import 'package:aurora/link/link_ports.dart';
+import 'package:aurora/online/online_config.dart';
+import 'package:aurora/online/online_ports.dart';
+import 'package:aurora/online/phone/online_phone.dart';
 import 'package:aurora/platform/computer_service/computer_service.dart';
 import 'package:aurora/platform/voice/voice.dart';
 import 'package:aurora/platform/voice/src/voice_service.dart';
@@ -50,6 +53,7 @@ final class ShellEnv {
     this.ownServices,
     this.computerLink,
     this.computerKeeper,
+    this.online,
     OwnServicesPort? ownServicesPort,
   }) : _zoneChanges = zoneChanges ?? StreamController<void>.broadcast(),
        ownServicesPort = ownServicesPort ?? const UnavailableOwnServicesPort();
@@ -70,6 +74,9 @@ final class ShellEnv {
   /// "Use on your computer". Null when this build has no browser version.
   final ComputerLink? computerLink;
   final ComputerServiceKeeper? computerKeeper;
+
+  /// Aurora online. Null when this build has no service.
+  final OnlineAccount? online;
 
   final StreamController<void> _zoneChanges;
   final List<http.Client> clients;
@@ -92,6 +99,11 @@ final class ShellEnv {
     await computerLink?.turnOff();
     await computerKeeper?.close();
     await services.dispose();
+    final OnlineAccount? account = online;
+    if (account is OnlinePhone) {
+      final OnlinePhone phone = account as OnlinePhone;
+      await phone.dispose();
+    }
     final Assistant engine = assistant;
     if (engine is AssistantEngine) await engine.dispose();
     switchingVoice?.dispose();
@@ -174,6 +186,14 @@ final class ShellEnv {
       ai: remote,
       calendars: calendars,
     );
+    final PhoneOnlineAccount? online = onlineConfigured
+        ? PhoneOnlineAccount(
+            db: db,
+            clock: clock,
+            store: const FlutterOnlineSecretStore(),
+            deviceName: await onlineDeviceName(),
+          )
+        : null;
     return ShellEnv(
       db: db,
       clock: clock,
@@ -187,6 +207,7 @@ final class ShellEnv {
       computerKeeper: computerLink == null
           ? null
           : (ComputerServiceKeeper(link: computerLink)..start()),
+      online: online,
       reminders: AuroraRemindersPort(),
       data: OwnServicesDataPort(
         inner: AuroraDataPort(
@@ -309,43 +330,46 @@ final shellEnvProvider = Provider<ShellEnv>(
 
 /// Puts the screens under a [ProviderScope] bound to [env]: every provider a
 /// page reads is overridden with the wired part.
-Widget shellScope({required ShellEnv env, required Widget child}) =>
-    ProviderScope(
-      overrides: [
-        databaseProvider.overrideWithValue(env.db),
-        appClockProvider.overrideWithValue(env.clock),
-        assistantProvider.overrideWithValue(env.assistant),
-        voiceProvider.overrideWithValue(env.voice),
-        keyStoreProvider.overrideWithValue(env.keys),
-        ownServicesPortProvider.overrideWithValue(env.ownServicesPort),
-        if (env.ownServices != null)
-          savedOwnServicesProvider.overrideWithValue(
-            () async => env.ownServices!.list(),
-          ),
-        updatesPortProvider.overrideWithValue(env.updates),
-        remindersPortProvider.overrideWithValue(env.reminders),
-        calendarsPortProvider.overrideWithValue(env.calendars),
-        // The one switch for calendar writing (services.dart); the screens
-        // hide the writing choices while it is off.
-        calendarWritesEnabledProvider.overrideWithValue(calendarWritesEnabled),
-        // Calendar id to name, from the names the calendars port knows.
-        calendarNamesProvider.overrideWith(
-          (Ref ref) => env.calendars.watchPane().map(
-            (CalendarPaneState s) => <String, String>{
-              for (final CalendarChoice c in s.calendars) c.id: c.name,
-            },
-          ),
-        ),
-        calendarColorsProvider.overrideWith(
-          (Ref ref) => env.calendars.watchPane().map(
-            (CalendarPaneState s) => <String, int>{
-              for (final CalendarChoice c in s.calendars) c.id: ?c.color,
-            },
-          ),
-        ),
-        dataPortProvider.overrideWithValue(env.data),
-        computerLinkProvider.overrideWithValue(env.computerLink),
-        shellEnvProvider.overrideWithValue(env),
-      ],
-      child: child,
-    );
+Widget shellScope({
+  required ShellEnv env,
+  required Widget child,
+}) => ProviderScope(
+  overrides: [
+    databaseProvider.overrideWithValue(env.db),
+    appClockProvider.overrideWithValue(env.clock),
+    assistantProvider.overrideWithValue(env.assistant),
+    voiceProvider.overrideWithValue(env.voice),
+    keyStoreProvider.overrideWithValue(env.keys),
+    ownServicesPortProvider.overrideWithValue(env.ownServicesPort),
+    if (env.ownServices != null)
+      savedOwnServicesProvider.overrideWithValue(
+        () async => env.ownServices!.list(),
+      ),
+    updatesPortProvider.overrideWithValue(env.updates),
+    remindersPortProvider.overrideWithValue(env.reminders),
+    calendarsPortProvider.overrideWithValue(env.calendars),
+    // The one switch for calendar writing (services.dart); the screens
+    // hide the writing choices while it is off.
+    calendarWritesEnabledProvider.overrideWithValue(calendarWritesEnabled),
+    // Calendar id to name, from the names the calendars port knows.
+    calendarNamesProvider.overrideWith(
+      (Ref ref) => env.calendars.watchPane().map(
+        (CalendarPaneState s) => <String, String>{
+          for (final CalendarChoice c in s.calendars) c.id: c.name,
+        },
+      ),
+    ),
+    calendarColorsProvider.overrideWith(
+      (Ref ref) => env.calendars.watchPane().map(
+        (CalendarPaneState s) => <String, int>{
+          for (final CalendarChoice c in s.calendars) c.id: ?c.color,
+        },
+      ),
+    ),
+    dataPortProvider.overrideWithValue(env.data),
+    computerLinkProvider.overrideWithValue(env.computerLink),
+    if (env.online != null) onlineAccountProvider.overrideWithValue(env.online),
+    shellEnvProvider.overrideWithValue(env),
+  ],
+  child: child,
+);

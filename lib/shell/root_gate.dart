@@ -7,6 +7,8 @@ import 'dart:async';
 
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/data/data.dart';
+import 'package:aurora/online/online_ports.dart';
+import 'package:aurora/online/phone/online_phone.dart';
 import 'package:aurora/platform/reminders/reminders.dart';
 import 'package:aurora/platform/timers/timers.dart';
 import 'package:aurora/shell/reminder_taps.dart';
@@ -40,6 +42,7 @@ class _RootGateState extends ConsumerState<RootGate> {
   StreamSubscription<ReminderPayload>? _taps;
   StreamSubscription<TimerPayload>? _timerTaps;
   AuroraServices? _services;
+  OnlinePhone? _online;
   bool _started = false;
 
   @override
@@ -55,9 +58,21 @@ class _RootGateState extends ConsumerState<RootGate> {
     final ShellEnv env = ref.read(shellEnvProvider);
     final AuroraServices services = env.services;
     _services = services;
+    final OnlineAccount? online = ref.read(onlineAccountProvider);
+    if (online is OnlinePhone) {
+      final OnlinePhone phone = online as OnlinePhone;
+      _online = phone;
+      unawaited(phone.start());
+    }
     _lifecycle = AppLifecycleListener(
-      onResume: () => unawaited(services.resume()),
-      onPause: () => unawaited(services.pause()),
+      onResume: () {
+        unawaited(services.resume());
+        unawaited(_online?.resume());
+      },
+      onPause: () {
+        unawaited(services.pause());
+        _online?.pause();
+      },
     );
     _taps = services.reminders.taps.listen(_onReminderTap);
     _timerTaps = services.timers.taps.listen((_) => _onTimerTap());

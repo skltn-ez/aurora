@@ -9,6 +9,7 @@ library;
 import 'package:workmanager/workmanager.dart';
 
 import '../../data/data.dart';
+import '../../online/phone/online_background.dart';
 import '../../platform/reminders/reminders.dart' hide inQuietHours;
 import '../../platform/timers/timers.dart';
 import 'checkin_notify.dart';
@@ -25,6 +26,12 @@ typedef CheckInSyncReminders = Future<SyncReport> Function(
 
 /// Runs the timer sync again and returns what it did.
 typedef CheckInSyncTimers = Future<TimerSyncReport> Function(
+  AuroraDatabase db,
+  AppClock ctx,
+);
+
+/// Runs one short Aurora online sync, at most a minute.
+typedef CheckInSyncOnline = Future<void> Function(
   AuroraDatabase db,
   AppClock ctx,
 );
@@ -128,6 +135,11 @@ Future<TimerSyncReport> _syncTimers(AuroraDatabase db, AppClock ctx) async {
   }
 }
 
+/// One short Aurora online sync. It skips itself when the app's engine is
+/// alive, and never uses more than a minute.
+Future<void> _syncOnline(AuroraDatabase db, AppClock ctx) =>
+    syncOnlineInBackground(db: db, clock: ctx);
+
 /// Warn that reminders could not be set, at most once a day and never during
 /// quiet hours. A failure here never fails the background run.
 Future<void> _warnReminders(
@@ -166,6 +178,7 @@ Future<bool> runCheckInInBackground({
   CheckInNotify? notify,
   CheckInSyncReminders? syncReminders,
   CheckInSyncTimers? syncTimers,
+  CheckInSyncOnline? syncOnline,
 }) async {
   final ownsDb = db == null;
   final database = db ?? AuroraDatabase.open();
@@ -173,6 +186,11 @@ Future<bool> runCheckInInBackground({
     ensureTimeZonesInitialized();
     final clock = ctx ?? await deviceAppClock();
     final show = notify ?? _showDefault;
+    // First a short online sync, at most a minute. A failed sync must never
+    // cost a reminder or a check-in.
+    try {
+      await (syncOnline ?? _syncOnline)(database, clock);
+    } catch (_) {}
     // First and on its own: a failed check-in must not cost a reminder, and a
     // failed sync must not cost the check-in.
     var remindersFailed = false;

@@ -9,6 +9,7 @@ import 'package:aurora/agent/checkins/checkin_scheduler.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/data/data.dart';
+import 'package:aurora/online/online_ports.dart';
 import 'package:aurora/platform/calendar/calendar.dart';
 import 'package:aurora/platform/reminders/reminders.dart';
 import 'package:aurora/platform/steps/steps.dart';
@@ -314,6 +315,7 @@ ShellEnv buildShellEnv(
   Duration calendarEvery = const Duration(minutes: 5),
   DeviceZone? deviceZone,
   OwnServiceStore? ownServices,
+  OnlineAccount? online,
 }) {
   final AppClock clock = data.ctx;
   final StreamController<void> zoneChanges = StreamController<void>.broadcast();
@@ -369,6 +371,7 @@ ShellEnv buildShellEnv(
     updates: port,
     calendars: AuroraCalendarsPort(db: data.db, ctx: clock, sync: calendarSync),
     reminders: AuroraRemindersPort(permissions: perms, gateway: alarms),
+    online: online,
     data: AuroraDataPort(
       db: data.db,
       ctx: clock,

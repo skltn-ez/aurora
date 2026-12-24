@@ -12,6 +12,7 @@ class MainActivity : FlutterActivity() {
         StepsChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
         RingerChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
         ComputerChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
+        OnlineChannel().register(flutterEngine.dartExecutor.binaryMessenger)
     }
 
     // The "Show code" notification opens Aurora at Settings > Use on your
