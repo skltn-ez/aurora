@@ -141,6 +141,18 @@ class ReminderSync {
   }
 
   Future<SyncReport> _syncNow() async {
+    try {
+      return await _syncOnce();
+    } catch (_) {
+      // Loading, planning or reading the pending alarms failed: the plan is
+      // not on the phone either, so this is just as bad as an alarm the OS
+      // refused. Rethrow so the caller still sees the error.
+      remindersFailed.value = true;
+      rethrow;
+    }
+  }
+
+  Future<SyncReport> _syncOnce() async {
     await initialize();
     final inputs = await _loadInputs();
     final plan = planReminders(
@@ -219,9 +231,20 @@ class ReminderSync {
 
   void _debounceSync() {
     _watchDebounce = Timer(const Duration(milliseconds: 400), () {
-      unawaited(sync());
+      // A background sync may fail; remindersFailed already says so and the
+      // next change retries. Swallow it so no error goes uncaught.
+      unawaited(sync().catchError((Object _) => _emptyReport));
     });
   }
+
+  static SyncReport get _emptyReport => const SyncReport(
+    kept: 0,
+    scheduled: 0,
+    rescheduled: 0,
+    cancelled: 0,
+    dropped: 0,
+    exactAllowed: false,
+  );
 
   Future<void> stopWatching() async {
     _watchDebounce?.cancel();

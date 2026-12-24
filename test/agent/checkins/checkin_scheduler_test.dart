@@ -1,9 +1,29 @@
 import 'package:aurora/agent/checkins/checkin_notify.dart';
 import 'package:aurora/agent/checkins/checkin_scheduler.dart';
+import 'package:aurora/platform/reminders/reminders.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:workmanager/workmanager.dart';
 
 import 'support.dart';
+
+const SyncReport _okReport = SyncReport(
+  kept: 0,
+  scheduled: 0,
+  rescheduled: 0,
+  cancelled: 0,
+  dropped: 0,
+  exactAllowed: true,
+);
+
+const SyncReport _failedReport = SyncReport(
+  kept: 0,
+  scheduled: 0,
+  rescheduled: 0,
+  cancelled: 0,
+  dropped: 0,
+  failed: 1,
+  exactAllowed: true,
+);
 
 /// Records what the scheduler asks WorkManager to do.
 class FakeHost implements CheckInJobHost {
@@ -67,6 +87,7 @@ void main() {
       db: env.db,
       ctx: env.clock.ctx,
       notify: (text) async => texts.add(text),
+      syncReminders: (db, ctx) async => _okReport,
     );
 
     expect(ok, isTrue);
@@ -83,6 +104,7 @@ void main() {
       db: env.db,
       ctx: env.clock.ctx,
       notify: (text) async => texts.add(text),
+      syncReminders: (db, ctx) async => _okReport,
     );
     expect(ok, isTrue);
     expect(texts, isEmpty);
@@ -116,6 +138,7 @@ void main() {
         synced++;
         expect(db, same(env.db));
         if (fails) throw StateError('no plugin');
+        return _okReport;
       },
     );
     expect(await run(), isTrue);
@@ -123,6 +146,81 @@ void main() {
     // A failed sync never costs the check-in.
     expect(await run(fails: true), isTrue);
     expect(synced, 2);
+  });
+
+  test('a failed reminder sync warns once a day', () async {
+    final env = envAt();
+    addTearDown(env.close);
+    final texts = <String>[];
+    Future<bool> run() => runCheckInInBackground(
+      db: env.db,
+      ctx: env.clock.ctx,
+      notify: (text) async => texts.add(text),
+      syncReminders: (db, ctx) async => throw StateError('no plugin'),
+    );
+
+    expect(await run(), isTrue);
+    expect(texts, contains(kRemindersWarning));
+    expect(await env.settings.getString(kRemindersWarnedDayKey), '2025-12-22');
+    // A note the app keeps for itself, never a line in History.
+    final rows = await env.db.select(env.db.changeLogs).get();
+    expect(
+      rows.where((r) => r.visible && r.summary.contains('remindersWarned')),
+      isEmpty,
+    );
+
+    texts.clear();
+    expect(await run(), isTrue);
+    expect(texts, isEmpty);
+
+    env.clock.now = env.clock.now.add(const Duration(days: 1));
+    expect(await run(), isTrue);
+    expect(texts, [kRemindersWarning]);
+  });
+
+  test('a sync report with failed alarms also warns', () async {
+    final env = envAt();
+    addTearDown(env.close);
+    final texts = <String>[];
+    final ok = await runCheckInInBackground(
+      db: env.db,
+      ctx: env.clock.ctx,
+      notify: (text) async => texts.add(text),
+      syncReminders: (db, ctx) async => _failedReport,
+    );
+    expect(ok, isTrue);
+    expect(texts, [kRemindersWarning]);
+  });
+
+  test('the warning stays quiet during quiet hours', () async {
+    final env = envAt(atDay('2025-12-22', 23, 30));
+    addTearDown(env.close);
+    final texts = <String>[];
+    Future<bool> run() => runCheckInInBackground(
+      db: env.db,
+      ctx: env.clock.ctx,
+      notify: (text) async => texts.add(text),
+      syncReminders: (db, ctx) async => throw StateError('no plugin'),
+    );
+
+    expect(await run(), isTrue);
+    expect(texts, isEmpty);
+
+    await env.settings.setBool('quietHours', false);
+    expect(await run(), isTrue);
+    expect(texts, [kRemindersWarning]);
+  });
+
+  test('a failing warning does not fail the run', () async {
+    final env = envAt();
+    addTearDown(env.close);
+    final ok = await runCheckInInBackground(
+      db: env.db,
+      ctx: env.clock.ctx,
+      notify: (text) async => throw StateError('no notification'),
+      syncReminders: (db, ctx) async => throw StateError('no plugin'),
+    );
+    expect(ok, isTrue);
   });
 
   test('the default notifier never throws in a test isolate', () async {

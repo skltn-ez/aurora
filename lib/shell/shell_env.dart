@@ -248,7 +248,7 @@ final class OwnServicesDataPort implements DataPort {
   bool get isAvailable => inner.isAvailable;
 
   @override
-  Future<String?> exportFile() => inner.exportFile();
+  Future<ExportOutcome> exportFile() => inner.exportFile();
 
   @override
   Future<String?> pickCopy() => inner.pickCopy();

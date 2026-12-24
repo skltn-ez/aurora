@@ -512,15 +512,27 @@ class UnavailableCalendarsPort implements CalendarsPort {
   Future<bool> syncNow() async => false;
 }
 
+/// What happened when the export file was shared.
+enum ExportOutcome {
+  /// The share sheet finished and the file went somewhere.
+  saved,
+
+  /// The person closed the share sheet without choosing anything.
+  closed,
+
+  /// Writing the file or the share failed.
+  failed,
+}
+
 /// Export, put a copy back and delete-everything, as the Your data pane
 /// needs them.
 abstract class DataPort {
   /// False until export/delete is wired in.
   bool get isAvailable;
 
-  /// Write the export file and return where it was saved, or null when it
-  /// could not be written.
-  Future<String?> exportFile();
+  /// Write the export file and share it. Says whether it was saved, the
+  /// share sheet was closed, or it failed.
+  Future<ExportOutcome> exportFile();
 
   /// The text of the copy the person chose, or null when the picker closed.
   /// Throws [RestoreException] when the file cannot be read as a copy.
@@ -544,7 +556,7 @@ class UnavailableDataPort implements DataPort {
   bool get isAvailable => false;
 
   @override
-  Future<String?> exportFile() async => null;
+  Future<ExportOutcome> exportFile() async => ExportOutcome.failed;
 
   @override
   Future<String?> pickCopy() async => null;

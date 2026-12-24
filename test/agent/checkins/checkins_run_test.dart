@@ -230,6 +230,21 @@ void main() {
       expect(result.notification, isNotNull);
     });
 
+    test(
+      'quiet hours use the device zone and equal ends never silence',
+      () async {
+        final offset = StepZone([(DateTime.utc(2000), -300)]);
+        final now = DateTime.utc(2025, 12, 22, 11, 30);
+        final env = Env(now: now, zone: 'America/New_York', zones: offset);
+        addTearDown(env.close);
+        // 06:30 local is inside the default 22:00 to 07:00 window.
+        expect(await inQuietHours(env.settings, env.db, env.ctx, now), isTrue);
+        await env.settings.setInt(SettingKeys.quietFromMinutes, 600);
+        await env.settings.setInt(SettingKeys.quietToMinutes, 600);
+        expect(await inQuietHours(env.settings, env.db, env.ctx, now), isFalse);
+      },
+    );
+
     test('no notification when the app was open in the last hour', () async {
       final env = envAt();
       addTearDown(env.close);

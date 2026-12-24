@@ -187,8 +187,13 @@ class SettingsRepository {
           summary: _summary(key, type, value),
           before: before,
           after: after,
-          // The tracking toggle itself is always visible in history.
-          visible: key == SettingKeys.trackChanges ? true : null,
+          // The tracking toggle itself is always visible in history. Notes
+          // the app keeps for itself about this phone never are.
+          visible: key == SettingKeys.trackChanges
+              ? true
+              : phoneOnlySettings.contains(key)
+              ? false
+              : null,
         );
       });
 }

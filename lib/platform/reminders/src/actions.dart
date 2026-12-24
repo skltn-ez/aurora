@@ -37,28 +37,82 @@ Future<void> handleReminderAction(
 }) async {
   final payload = decodeReminderPayload(response.payload);
   if (payload == null) return;
+  final bool done = response.actionId == ReminderActions.done;
+  final bool snooze = response.actionId == ReminderActions.snooze;
+  if (!done && !snooze) return;
 
   final ownsDb = db == null;
-  final database = db ?? AuroraDatabase.open();
+  AuroraDatabase? database = db;
+  AppClock? clock = ctx;
+  final alarms =
+      gateway ??
+      FlutterAlarmGateway(plugin ?? FlutterLocalNotificationsPlugin());
   try {
+    database ??= AuroraDatabase.open();
+    final AuroraDatabase openDb = database;
     ensureTimeZonesInitialized();
-    final clock = ctx ?? await deviceAppClock();
-    final alarms =
-        gateway ??
-        FlutterAlarmGateway(plugin ?? FlutterLocalNotificationsPlugin());
+    clock ??= await deviceAppClock();
+    final AppClock nowClock = clock;
 
     // Deleted while its notification was still on screen: nothing to mark and
     // nothing to ring again.
-    if (await _isGone(database, payload)) return;
+    if (await _isGone(openDb, payload)) return;
 
-    if (response.actionId == ReminderActions.done) {
-      await _markDone(database, clock, payload);
-    } else if (response.actionId == ReminderActions.snooze) {
-      await _snooze(database, clock, alarms, payload);
+    if (done) {
+      await _markDone(openDb, nowClock, payload);
+    } else {
+      await _snooze(openDb, nowClock, alarms, payload);
     }
+  } catch (_) {
+    // The notification is gone already. Show a new one so the failure is not
+    // silent; if even that fails, swallow it.
+    await _warnActionFailed(
+      alarms,
+      payload,
+      response.payload!,
+      done: done,
+      db: database,
+      clock: clock,
+    );
   } finally {
-    if (ownsDb) await database.close();
+    if (ownsDb) await database?.close();
   }
+}
+
+Future<void> _warnActionFailed(
+  AlarmGateway alarms,
+  ReminderPayload payload,
+  String rawPayload, {
+  required bool done,
+  required AuroraDatabase? db,
+  required AppClock? clock,
+}) async {
+  try {
+    await alarms.showNow(
+      id: ReminderScheduler.stableId(payload.key),
+      title: done ? "Couldn't mark this done" : "Couldn't snooze this",
+      body: payload.title,
+      payload: rawPayload,
+      snoozeLabel: await _snoozeLabelFor(db, clock),
+    );
+  } catch (_) {
+    // Nothing more can be done.
+  }
+}
+
+Future<String> _snoozeLabelFor(AuroraDatabase? db, AppClock? clock) async {
+  var minutes = 10;
+  if (db != null && clock != null) {
+    try {
+      minutes = await SettingsRepository(
+        db,
+        clock,
+      ).getInt(SettingKeys.snoozeMinutes, fallback: 10);
+    } catch (_) {
+      minutes = 10;
+    }
+  }
+  return snoozeLabel(minutes);
 }
 
 /// True when the thing a payload points at no longer exists (deleted while its

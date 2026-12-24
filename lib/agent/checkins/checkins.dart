@@ -16,6 +16,35 @@ export 'checkin_action.dart';
 export 'checkin_facts.dart' show checkInWindowDays;
 export 'suggestion_rules.dart' show checkInMaxOpen, checkInDeclineDays;
 
+/// Whether [now] falls inside the user's quiet hours.
+///
+/// Quiet hours are off when the setting is off. A start equal to the end
+/// means there is no quiet window. Otherwise the window may cross midnight,
+/// and both ends are minutes of the day in the device zone.
+Future<bool> inQuietHours(
+  SettingsRepository settings,
+  AuroraDatabase db,
+  AppClock ctx,
+  DateTime now,
+) async {
+  if (!await settings.getBool(SettingKeys.quietHours, fallback: true)) {
+    return false;
+  }
+  final int from = await settings.getInt(
+    SettingKeys.quietFromMinutes,
+    fallback: 1320,
+  );
+  final int to = await settings.getInt(
+    SettingKeys.quietToMinutes,
+    fallback: 420,
+  );
+  if (from == to) return false;
+  final String zone = await CheckInFacts.zoneFor(db, ctx);
+  final int minute = minuteOfDayInZone(now.toUtc(), zone, ctx.zones);
+  if (from < to) return minute >= from && minute < to;
+  return minute >= from || minute < to;
+}
+
 /// A check-in run: what was stored and the one notification text, if any.
 class CheckInRun {
   const CheckInRun({
@@ -173,24 +202,8 @@ class CheckIns {
     return now.toUtc().difference(opened) < const Duration(hours: 1);
   }
 
-  Future<bool> _inQuietHours(DateTime now) async {
-    if (!await _settings.getBool(SettingKeys.quietHours, fallback: true)) {
-      return false;
-    }
-    final from = await _settings.getInt(
-      SettingKeys.quietFromMinutes,
-      fallback: 1320,
-    );
-    final to = await _settings.getInt(
-      SettingKeys.quietToMinutes,
-      fallback: 420,
-    );
-    if (from == to) return false;
-    final zone = await CheckInFacts.zoneFor(db, ctx);
-    final m = minuteOfDayInZone(now.toUtc(), zone, ctx.zones);
-    // A window that crosses midnight, e.g. 22:00 to 07:00.
-    return from < to ? (m >= from && m < to) : (m >= from || m < to);
-  }
+  Future<bool> _inQuietHours(DateTime now) =>
+      inQuietHours(_settings, db, ctx, now);
 
   /// Apply a suggestion's action. Does nothing and says why when the thing
   /// changed since, or when the suggestion was already answered.

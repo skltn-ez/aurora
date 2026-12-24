@@ -49,7 +49,7 @@ final class _InnerData implements DataPort {
   bool get isAvailable => true;
 
   @override
-  Future<String?> exportFile() async => null;
+  Future<ExportOutcome> exportFile() async => ExportOutcome.saved;
 
   @override
   Future<String?> pickCopy() async => picked;
@@ -175,7 +175,7 @@ void main() {
     );
 
     expect(port.isAvailable, isTrue);
-    expect(await port.exportFile(), isNull);
+    expect(await port.exportFile(), ExportOutcome.saved);
     expect(await port.pickCopy(), '{"app":"aurora"}');
     expect(port.previewCopy('{"copy":1}'), same(inner.preview));
     await port.putBack('{"copy":1}');

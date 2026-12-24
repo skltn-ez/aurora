@@ -209,7 +209,7 @@ class HabitRepository {
   }) async {
     final habit = await _byId(habitId);
     if (habit == null) throw StateError('habit $habitId is gone');
-    final before = {'habit:$habitId': await _snap.habit(habitId)};
+    final before = {'habit:$habitId': await _snap.habitDay(habitId, day)};
     final existing = await entryOn(habitId, day);
     final doneCsv = doneSteps == null
         ? existing?.doneSteps
@@ -238,7 +238,7 @@ class HabitRepository {
           ).toCompanion(false),
         );
     final summary = _entrySummary(habit, v, doneSteps, day);
-    final after = {'habit:$habitId': await _snap.habit(habitId)};
+    final after = {'habit:$habitId': await _snap.habitDay(habitId, day)};
     await _recorder.record(
       who: who,
       kind: 'habit',

@@ -54,6 +54,16 @@ class HistoryRepository {
     return rows.map(_entry).toList();
   });
 
+  /// The live state of [target], scoped to [day] when the change was a
+  /// compact habit-day log, so a later log on another day is not "a change
+  /// after this".
+  Future<Map<String, Object?>?> _live(String target, String? day) {
+    if (day == null || !target.startsWith('habit:')) {
+      return _snap.capture(target);
+    }
+    return _snap.habitDay(target.substring(target.indexOf(':') + 1), day);
+  }
+
   /// Undo a change-log row. Safe to call twice ([UndoAlreadyDone]) and
   /// refuses with [UndoConflict] when the entity changed again later.
   Future<UndoResult> undo(String changeId) => db.transaction(() async {
@@ -76,7 +86,9 @@ class HistoryRepository {
     final currents = <String, Map<String, Object?>?>{};
     for (final t in targets) {
       final expected = snapshotAtTarget(after, t.target);
-      final current = await _snap.capture(t.target);
+      final prior = snapshotAtTarget(before, t.target);
+      final String? day = _habitDayOf(expected) ?? _habitDayOf(prior);
+      final current = await _live(t.target, day);
       currents[t.target] = current;
       final isFact = t.target.startsWith('memory:');
       if (!jsonEquals(
@@ -103,7 +115,7 @@ class HistoryRepository {
             _staleSnapshot(t.target, prior),
             currents[t.target],
           ),
-          expected,
+          _staleSnapshot(t.target, expected),
           prior == null
               ? _Phase.delete
               : expected == null
@@ -259,6 +271,12 @@ class HistoryRepository {
     await db.delete(db.changeTargets).go();
     await db.delete(db.changeLogs).go();
   });
+}
+
+/// The `entriesDay` of a compact habit snapshot, or null for a full one.
+String? _habitDayOf(Map<String, Object?>? snap) {
+  final day = snap?['entriesDay'];
+  return day is String ? day : null;
 }
 
 /// Snapshot copy without a memory fact's lastUsedAtUtc, for the undo

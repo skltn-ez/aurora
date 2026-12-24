@@ -52,6 +52,32 @@ class Snapshots {
     };
   }
 
+  /// Like [habit], but only the entry of [day] (or none), plus
+  /// `entriesDay`. Logging one day's entry must not copy every other day into
+  /// the change log: that made history and the export grow with the square of
+  /// the days.
+  Future<Map<String, Object?>?> habitDay(String id, String day) async {
+    final row = await (db.select(
+      db.habits,
+    )..where((h) => h.id.equals(id))).getSingleOrNull();
+    if (row == null) return null;
+    final steps =
+        await (db.select(db.habitSteps)
+              ..where((s) => s.habitId.equals(id))
+              ..orderBy([(s) => OrderingTerm.asc(s.position)]))
+            .get();
+    final entry =
+        await (db.select(db.habitEntries)
+              ..where((e) => e.habitId.equals(id) & e.day.equals(day)))
+            .getSingleOrNull();
+    return {
+      'data': row.toJson(),
+      'steps': steps.map((s) => s.toJson()).toList(),
+      'entries': entry == null ? <Object?>[] : [entry.toJson()],
+      'entriesDay': day,
+    };
+  }
+
   Future<Map<String, Object?>?> meal(String id) async {
     final row = await (db.select(
       db.meals,

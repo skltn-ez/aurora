@@ -70,4 +70,5 @@ abstract final class SettingKeys {
 const Set<String> phoneOnlySettings = <String>{
   'notificationsAsked',
   'reminderExactAlarms',
+  'remindersWarnedDay',
 };

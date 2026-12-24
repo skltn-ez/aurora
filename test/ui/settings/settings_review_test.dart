@@ -22,7 +22,7 @@ class _FakeDataPort implements DataPort {
   bool get isAvailable => true;
 
   @override
-  Future<String?> exportFile() async => null;
+  Future<ExportOutcome> exportFile() async => ExportOutcome.saved;
 
   @override
   Future<String?> pickCopy() async => null;

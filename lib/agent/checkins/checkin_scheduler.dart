@@ -9,12 +9,26 @@ library;
 import 'package:workmanager/workmanager.dart';
 
 import '../../data/data.dart';
-import '../../platform/reminders/reminders.dart';
+import '../../platform/reminders/reminders.dart' hide inQuietHours;
 import 'checkin_notify.dart';
 import 'checkins.dart';
 
-/// Shows one check-in notification text.
+/// Shows one notification text, for a check-in or a reminders warning.
 typedef CheckInNotify = Future<void> Function(String text);
+
+/// Runs the reminder sync again and returns what it did.
+typedef CheckInSyncReminders = Future<SyncReport> Function(
+  AuroraDatabase db,
+  AppClock ctx,
+);
+
+/// The settings key remembering the last day a reminder-sync warning was
+/// shown, so the background run does not warn twice in one day.
+const String kRemindersWarnedDayKey = 'remindersWarnedDay';
+
+/// The warning shown when the background run could not set reminders.
+const String kRemindersWarning =
+    "Aurora couldn't set your reminders. Open Aurora to set them again.";
 
 /// The part of WorkManager the scheduler uses, so tests can fake it.
 abstract class CheckInJobHost {
@@ -87,12 +101,31 @@ Future<void> _showDefault(String text) async {
 /// Sets the alarms again without the app being open, so reminders keep coming
 /// when the app is not opened for weeks and move to the new local time after
 /// the phone changes its time zone.
-Future<void> _syncReminders(AuroraDatabase db, AppClock ctx) async {
+Future<SyncReport> _syncReminders(AuroraDatabase db, AppClock ctx) async {
   final reminders = ReminderSync(db: db, ctx: ctx);
   try {
-    await reminders.sync();
+    return await reminders.sync();
   } finally {
     await reminders.dispose();
+  }
+}
+
+/// Warn that reminders could not be set, at most once a day and never during
+/// quiet hours. A failure here never fails the background run.
+Future<void> _warnReminders(
+  AuroraDatabase db,
+  AppClock clock,
+  CheckInNotify notify,
+) async {
+  try {
+    final settings = SettingsRepository(db, clock);
+    final String today = clock.today();
+    if (await settings.getString(kRemindersWarnedDayKey) == today) return;
+    if (await inQuietHours(settings, db, clock, clock.now())) return;
+    await notify(kRemindersWarning);
+    await settings.setString(kRemindersWarnedDayKey, today, who: 'aurora');
+  } catch (_) {
+    // A warning must never cost the check-in.
   }
 }
 
@@ -113,24 +146,32 @@ Future<bool> runCheckInInBackground({
   AuroraDatabase? db,
   AppClock? ctx,
   CheckInNotify? notify,
-  Future<void> Function(AuroraDatabase db, AppClock ctx)? syncReminders,
+  CheckInSyncReminders? syncReminders,
 }) async {
   final ownsDb = db == null;
   final database = db ?? AuroraDatabase.open();
   try {
     ensureTimeZonesInitialized();
     final clock = ctx ?? await deviceAppClock();
+    final show = notify ?? _showDefault;
     // First and on its own: a failed check-in must not cost a reminder, and a
     // failed sync must not cost the check-in.
+    var remindersFailed = false;
     try {
-      await (syncReminders ?? _syncReminders)(database, clock);
-    } catch (_) {}
+      final report = await (syncReminders ?? _syncReminders)(database, clock);
+      remindersFailed = report.failed > 0;
+    } catch (_) {
+      remindersFailed = true;
+    }
+    if (remindersFailed) {
+      await _warnReminders(database, clock, show);
+    }
     final run = await CheckIns(db: database, ctx: clock).run(clock.now());
     final text = run.notification;
     if (text != null) {
       // A failed notification must not fail the run.
       try {
-        await (notify ?? _showDefault)(text);
+        await show(text);
       } catch (_) {}
     }
     return true;

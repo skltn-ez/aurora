@@ -212,9 +212,40 @@ class ChangeApplier {
   // through `toCompanion(false)`: absent means "not in this update", null
   // means "clear the column".
 
+  /// Replace one habit day from a compact snapshot: the habit row and that
+  /// day's entry, leaving the steps and every other day untouched. Logging a
+  /// day once wrote the whole habit, so undo of such a row used to rewind
+  /// other days too; new rows carry `entriesDay` and only move their own day.
+  Future<void> _updateHabitDay(String id, Map<String, Object?> snap) async {
+    final day = snap['entriesDay']! as String;
+    final habit = await (db.select(
+      db.habits,
+    )..where((h) => h.id.equals(id))).getSingleOrNull();
+    // The undo safety check normally catches a deleted habit first. If a
+    // caller reaches here anyway, leave the missing row alone rather than
+    // writing an entry that points at nothing.
+    if (habit == null) return;
+    await (db.update(db.habits)..where((h) => h.id.equals(id))).write(
+      Habit.fromJson(_data(snap)).toCompanion(false),
+    );
+    final entries = _children(snap, 'entries');
+    await (db.delete(
+      db.habitEntries,
+    )..where((e) => e.habitId.equals(id) & e.day.equals(day))).go();
+    for (final e in entries) {
+      final entry = HabitEntry.fromJson(e);
+      if (entry.day != day || entry.habitId != id) continue;
+      await db.into(db.habitEntries).insert(entry);
+    }
+  }
+
   /// Update an entity's row in place (keeps rowid, so foreign keys pointing
   /// at it survive) and replace its children from the snapshot.
   Future<void> update(String kind, String id, Map<String, Object?> snap) async {
+    if (kind == 'habit' && snap['entriesDay'] != null) {
+      await _updateHabitDay(id, snap);
+      return;
+    }
     switch (kind) {
       case 'task':
         await (db.update(db.tasks)..where((t) => t.id.equals(id))).write(

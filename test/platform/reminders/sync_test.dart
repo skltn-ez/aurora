@@ -11,13 +11,31 @@ class FakeGateway implements AlarmGateway {
   final pending = <PendingAlarm>[];
   final scheduled = <AlarmRequest>[];
   final cancelled = <int>[];
+  final shown =
+      <
+        ({
+          int id,
+          String title,
+          String body,
+          String payload,
+          String snoozeLabel,
+        })
+      >[];
   var exact = true;
+  Object? pendingError;
+  Object? scheduleError;
+  Object? showError;
+  Object? exactError;
 
   @override
-  Future<List<PendingAlarm>> pendingAlarms() async => List.of(pending);
+  Future<List<PendingAlarm>> pendingAlarms() async {
+    if (pendingError != null) throw pendingError!;
+    return List.of(pending);
+  }
 
   @override
   Future<void> scheduleAlarm(AlarmRequest request) async {
+    if (scheduleError != null) throw scheduleError!;
     pending.removeWhere((p) => p.id == request.id);
     pending.add(
       PendingAlarm(
@@ -36,7 +54,10 @@ class FakeGateway implements AlarmGateway {
   }
 
   @override
-  Future<bool> canScheduleExact() async => exact;
+  Future<bool> canScheduleExact() async {
+    if (exactError != null) throw exactError!;
+    return exact;
+  }
 
   @override
   Future<void> showNow({
@@ -45,7 +66,16 @@ class FakeGateway implements AlarmGateway {
     required String body,
     required String payload,
     required String snoozeLabel,
-  }) async {}
+  }) async {
+    if (showError != null) throw showError!;
+    shown.add((
+      id: id,
+      title: title,
+      body: body,
+      payload: payload,
+      snoozeLabel: snoozeLabel,
+    ));
+  }
 }
 
 String _payload({
@@ -82,6 +112,7 @@ void main() {
   late ReminderSync sync;
 
   setUp(() {
+    remindersFailed.value = false;
     db = AuroraDatabase.memory();
     ctx = AppClock(clock: () => now);
     gateway = FakeGateway();
@@ -340,6 +371,147 @@ void main() {
       final third = await rebooted.sync();
       expect(third.rescheduled, 1);
       expect(gateway.scheduled.last.exact, isTrue);
+    });
+  });
+
+  group('sync failures', () {
+    test('a sync error sets remindersFailed and rethrows', () async {
+      gateway.exactError = StateError('cannot read permission');
+      await expectLater(sync.sync(), throwsA(isA<StateError>()));
+      expect(remindersFailed.value, isTrue);
+
+      gateway.exactError = null;
+      await sync.sync();
+      expect(remindersFailed.value, isFalse);
+    });
+
+    test('an alarm failure sets remindersFailed until a good sync', () async {
+      await TaskRepository(
+        db,
+        ctx,
+      ).createTask(title: 'Tea', day: day, timeMinutes: 13 * 60);
+      gateway.scheduleError = StateError('refused');
+      final report = await sync.sync();
+      expect(report.failed, greaterThan(0));
+      expect(remindersFailed.value, isTrue);
+
+      gateway.scheduleError = null;
+      await sync.sync();
+      expect(remindersFailed.value, isFalse);
+    });
+
+    test('the debounced watcher swallows a failed sync', () async {
+      sync.startWatching();
+      gateway.exactError = StateError('broken');
+      await SettingsRepository(db, ctx).setString('testKey', 'one');
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(remindersFailed.value, isTrue);
+    });
+  });
+
+  group('failed notification actions', () {
+    test('a failed Done shows a warning with the same details', () async {
+      final tasks = TaskRepository(db, ctx);
+      final task = await tasks.createTask(
+        title: 'Tea',
+        day: day,
+        timeMinutes: 13 * 60,
+      );
+      final payload = _payload(
+        key: 'task:${task.id}:$day',
+        kind: 't',
+        refId: task.id,
+        day: day,
+      );
+      final badClock = AppClock(clock: () => throw StateError('no clock'));
+      await handleReminderAction(
+        _response(payload, actionId: ReminderActions.done),
+        db: db,
+        ctx: badClock,
+        gateway: gateway,
+      );
+
+      expect(gateway.shown, hasLength(1));
+      final shown = gateway.shown.single;
+      expect(shown.title, "Couldn't mark this done");
+      expect(shown.body, 'Tea');
+      expect(shown.payload, payload);
+      expect(shown.snoozeLabel, 'Snooze 10 min');
+      expect(shown.id, ReminderScheduler.stableId('task:${task.id}:$day'));
+    });
+
+    test('a failed Snooze shows a warning with the snooze label', () async {
+      final tasks = TaskRepository(db, ctx);
+      final task = await tasks.createTask(
+        title: 'Tea',
+        day: day,
+        timeMinutes: 13 * 60,
+      );
+      await SettingsRepository(db, ctx).setInt(SettingKeys.snoozeMinutes, 15);
+      gateway.scheduleError = StateError('refused');
+      final payload = _payload(
+        key: 'task:${task.id}:$day',
+        kind: 't',
+        refId: task.id,
+        day: day,
+      );
+      await handleReminderAction(
+        _response(payload, actionId: ReminderActions.snooze),
+        db: db,
+        ctx: ctx,
+        gateway: gateway,
+      );
+
+      expect(gateway.shown, hasLength(1));
+      final shown = gateway.shown.single;
+      expect(shown.title, "Couldn't snooze this");
+      expect(shown.body, 'Tea');
+      expect(shown.payload, payload);
+      expect(shown.snoozeLabel, 'Snooze 15 min');
+    });
+
+    test('a failing warning notification is swallowed', () async {
+      final task = await TaskRepository(
+        db,
+        ctx,
+      ).createTask(title: 'Tea', day: day, timeMinutes: 13 * 60);
+      final payload = _payload(
+        key: 'task:${task.id}:$day',
+        kind: 't',
+        refId: task.id,
+        day: day,
+      );
+      gateway.scheduleError = StateError('refused');
+      gateway.showError = StateError('no notification');
+      await expectLater(
+        handleReminderAction(
+          _response(payload, actionId: ReminderActions.snooze),
+          db: db,
+          ctx: ctx,
+          gateway: gateway,
+        ),
+        completes,
+      );
+    });
+
+    test('a database failure counts too', () async {
+      final broken = AuroraDatabase.memory();
+      addTearDown(broken.close);
+      await broken.customStatement('DROP TABLE tasks');
+      final payload = _payload(
+        key: 'task:a:$day',
+        kind: 't',
+        refId: 'a',
+        day: day,
+      );
+      await handleReminderAction(
+        _response(payload, actionId: ReminderActions.done),
+        db: broken,
+        ctx: ctx,
+        gateway: gateway,
+      );
+      expect(gateway.shown, hasLength(1));
+      expect(gateway.shown.single.title, "Couldn't mark this done");
     });
   });
 }

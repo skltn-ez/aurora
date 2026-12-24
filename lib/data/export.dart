@@ -45,7 +45,9 @@ class ExportService {
       'exportedAtUtc': ctx.clock().toUtc().toIso8601String(),
       'data': _rowsToJson(data),
     };
-    return const JsonEncoder.withIndent('  ').convert(doc);
+    // Compact, not pretty-printed: the change log carries a snapshot per
+    // change, so indentation would multiply the file size for no one.
+    return jsonEncode(doc);
   }
 
   Map<String, Object?> _rowsToJson(Map<String, Object?> tables) => {

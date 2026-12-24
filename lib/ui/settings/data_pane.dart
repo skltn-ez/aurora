@@ -98,13 +98,15 @@ class _DataPaneState extends ConsumerState<DataPane> {
               final ScaffoldMessengerState messenger = ScaffoldMessenger.of(
                 context,
               );
-              final String? path = await port.exportFile();
-              showSettingsToast(
-                messenger,
-                path == null
-                    ? "Exporting isn't available yet."
-                    : 'Export saved.',
-              );
+              final ExportOutcome outcome = await port.exportFile();
+              showSettingsToast(messenger, switch (outcome) {
+                ExportOutcome.saved => 'Export saved.',
+                ExportOutcome.closed => 'Nothing was exported.',
+                ExportOutcome.failed =>
+                  port.isAvailable
+                      ? "Couldn't export. Try again."
+                      : "Exporting isn't available yet.",
+              });
             },
           ),
           SettingsActionRow(

@@ -17,6 +17,9 @@ import 'package:share_plus/share_plus.dart';
 /// Opens the picker and returns the chosen file, or null when it is closed.
 typedef RestoreFilePicker = Future<XFile?> Function();
 
+/// Shares the export file and says how the share sheet ended.
+typedef ExportFileSharer = Future<ShareResultStatus> Function(String path);
+
 /// [DataPort] over the database and the phone.
 final class AuroraDataPort implements DataPort {
   AuroraDataPort({
@@ -26,6 +29,7 @@ final class AuroraDataPort implements DataPort {
     this.cancelAlarms,
     this.afterRestore,
     this.pickFile,
+    this.shareFile,
   });
 
   final AuroraDatabase db;
@@ -41,6 +45,10 @@ final class AuroraDataPort implements DataPort {
 
   final RestoreFilePicker? pickFile;
 
+  /// Opens the system share sheet for the export file. Defaults to
+  /// share_plus; tests pass a scripted one.
+  final ExportFileSharer? shareFile;
+
   late final RestoreService _restore = RestoreService(db);
 
   /// 50 MB: larger files are refused before they are read into memory.
@@ -50,20 +58,29 @@ final class AuroraDataPort implements DataPort {
   bool get isAvailable => true;
 
   @override
-  Future<String?> exportFile() async {
+  Future<ExportOutcome> exportFile() async {
     try {
       final String json = await ExportService(db, ctx).exportJson();
       final Directory dir = await getApplicationDocumentsDirectory();
       final String day = ctx.today();
       final File file = File('${dir.path}/aurora-export-$day.json');
       await file.writeAsString(json, flush: true);
-      await SharePlus.instance.share(
-        ShareParams(files: <XFile>[XFile(file.path)], subject: 'Aurora export'),
-      );
-      return file.path;
+      final ShareResultStatus status = await (shareFile ?? _share)(file.path);
+      // Closing the sheet means nothing was sent, so the pane must not say
+      // the export was saved.
+      return status == ShareResultStatus.dismissed
+          ? ExportOutcome.closed
+          : ExportOutcome.saved;
     } catch (_) {
-      return null;
+      return ExportOutcome.failed;
     }
+  }
+
+  static Future<ShareResultStatus> _share(String path) async {
+    final ShareResult result = await SharePlus.instance.share(
+      ShareParams(files: <XFile>[XFile(path)], subject: 'Aurora export'),
+    );
+    return result.status;
   }
 
   @override
