@@ -1,0 +1,1 @@
+These files hold the release notes for one version of Aurora, named `<version>.md`, matching the version in `pubspec.yaml`. When the file exists in the tagged commit, the release workflow uses it as the release text and puts a shortened copy in `aurora-update.json` for the app.

@@ -4,6 +4,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../app_providers.dart';
 import '../../data/data.dart';
@@ -18,14 +19,31 @@ import 'settings_values.dart';
 
 String _mb(int bytes) => '${(bytes / (1024 * 1024)).round()}';
 
+const String _releasePageUrl =
+    'https://github.com/skltn-ez/aurora/releases/latest';
+
+/// Opens an address outside the app. Injectable so widget tests can record
+/// taps without touching the platform.
+typedef ReleasePageLauncher = Future<bool> Function(Uri uri);
+
+Future<bool> _openExternally(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
+
 /// Settings > Updates.
 class UpdatesPane extends ConsumerWidget {
-  const UpdatesPane({super.key, required this.v, this.onLeave});
+  const UpdatesPane({
+    super.key,
+    required this.v,
+    this.onLeave,
+    this.openReleasePage = _openExternally,
+  });
 
   final SettingsValues v;
 
   /// "Not now" leaves Settings the way the design's `go('today')` does.
   final VoidCallback? onLeave;
+
+  final ReleasePageLauncher openReleasePage;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -72,8 +90,18 @@ class UpdatesPane extends ConsumerWidget {
     VoidCallback? mainGo;
     String? stopText;
     VoidCallback? stopGo;
+    String? linkCta;
+    VoidCallback? linkGo;
 
     void check() => port.checkForUpdates();
+
+    Future<void> openRelease() async {
+      try {
+        await openReleasePage(Uri.parse(_releasePageUrl));
+      } catch (_) {
+        // No browser on this phone: the button just does nothing.
+      }
+    }
 
     switch (state) {
       case UpdateChecking():
@@ -146,22 +174,33 @@ class UpdatesPane extends ConsumerWidget {
             sub =
                 'Check your internet and try again. Version $current '
                 'keeps working.';
-          case UpdateRateLimited():
-            head = 'GitHub asked us to slow down';
-            sub =
-                'Try again in a little while. Version $current keeps '
-                'working.';
+          case UpdateRateLimited(:final retryAt):
+            head = 'GitHub is busy right now';
+            final DateTime? when = retryAt;
+            if (when != null && when.isAfter(clock.now())) {
+              final DateTime local = when.toLocal();
+              final String time = clockText(local.hour * 60 + local.minute);
+              sub = 'Try again after $time. Version $current keeps working.';
+            } else {
+              sub =
+                  'Try again in about an hour. Version $current keeps '
+                  'working.';
+            }
           default:
             head = "The update check didn't work";
             sub = 'Version $current keeps working.';
         }
         mainCta = 'Try again';
         mainGo = port.retry;
+        linkCta = 'Open the release page';
+        linkGo = openRelease;
       case UpdateUnsafe():
         head = "This download didn't pass the safety check";
         sub =
             'It was deleted and nothing was installed. Version $current '
             'keeps working.';
+        // No release page here: a file that failed the check should not be
+        // installed by hand either.
         mainCta = 'Download again';
         mainGo = port.retry;
         stopText = 'Not now';
@@ -190,6 +229,7 @@ class UpdatesPane extends ConsumerWidget {
           progress: progress,
           news: news,
           main: mainCta == null ? null : (mainCta, mainGo),
+          link: linkCta == null ? null : (linkCta, linkGo),
           stop: stopText == null ? null : (stopText, stopGo),
         ),
         const SizedBox(height: 14),
@@ -229,6 +269,7 @@ Widget _statusCard(
   double? progress,
   List<String> news = const <String>[],
   (String, VoidCallback?)? main,
+  (String, VoidCallback?)? link,
   (String, VoidCallback?)? stop,
 }) {
   final AuroraTheme theme = AuroraTheme.of(context);
@@ -295,6 +336,18 @@ Widget _statusCard(
             expanded: true,
             minHeight: 52,
             onPressed: main.$2,
+          ),
+        ],
+        if (link != null) ...<Widget>[
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: AuroraPillButton(
+              label: link.$1,
+              kind: AuroraPillButtonKind.soft,
+              minHeight: 48,
+              onPressed: link.$2,
+            ),
           ),
         ],
         if (stop != null) ...<Widget>[

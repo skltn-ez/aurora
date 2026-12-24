@@ -1,6 +1,6 @@
 # Which coding agent does what best
 
-Who gets a task: external agents only (Agentastic, OpenCode, Devin, Antigravity, Freepi), several at once where possible. Claude Haiku is no longer used, since 24 Dec.
+Who gets a task: external agents first (Agentastic, OpenCode, Devin, Antigravity, Freepi), several at once where possible. Claude Haiku may help alongside them or as the fallback (allowed again on 24 Dec).
 Claude reviews every piece and fills in this file from what the review found, not from the agent's own report.
 
 **Best so far**

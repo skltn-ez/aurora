@@ -27,9 +27,12 @@ void main() {
   }) {
     http.handler = (request) async {
       final path = request.url.path;
-      if (path.endsWith('/releases/latest')) {
+      if (path.endsWith('/aurora-update.json')) {
         if (status != 200) return streamResponse(status, []);
-        return jsonResponse(release ?? releaseJson(version: '1.1.0'));
+        return jsonResponse(release ?? updateJson(version: '1.1.0'));
+      }
+      if (path.endsWith('/releases/latest')) {
+        return streamResponse(status, []);
       }
       if (path.endsWith('.sha256')) {
         return streamResponse(
@@ -180,8 +183,8 @@ void main() {
     // Slow the apk body down so cancel lands mid-download.
     http.handler = (request) async {
       final path = request.url.path;
-      if (path.endsWith('/releases/latest')) {
-        return jsonResponse(releaseJson(version: '1.1.0'));
+      if (path.endsWith('/aurora-update.json')) {
+        return jsonResponse(updateJson(version: '1.1.0'));
       }
       if (path.endsWith('.sha256')) {
         return streamResponse(200, utf8.encode('$apkHash  aurora-1.1.0.apk\n'));

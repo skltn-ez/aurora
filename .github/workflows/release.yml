@@ -166,6 +166,18 @@ jobs:
           (cd "$RUNNER_TEMP/out" && sha256sum "aurora-$NAME.apk" > "aurora-$NAME.apk.sha256")
           cat "$RUNNER_TEMP/out/aurora-$NAME.apk.sha256"
 
+      - name: Collect the release notes for this version
+        env:
+          NAME: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          NOTES="$RUNNER_TEMP/out/aurora-notes.md"
+          if [ -f "docs/whats-new/$NAME.md" ]; then
+            cp "docs/whats-new/$NAME.md" "$NOTES"
+          else
+            : > "$NOTES"
+          fi
+
       - name: Remove the keystore from the runner
         if: always()
         run: rm -rf "$RUNNER_TEMP/aurora-signing"
@@ -177,6 +189,7 @@ jobs:
           path: |
             ${{ runner.temp }}/out/aurora-${{ steps.version.outputs.name }}.apk
             ${{ runner.temp }}/out/aurora-${{ steps.version.outputs.name }}.apk.sha256
+            ${{ runner.temp }}/out/aurora-notes.md
           if-no-files-found: error
           retention-days: 14
 
@@ -202,16 +215,76 @@ jobs:
           name: aurora-release
           path: release
 
+      - name: Write the update file
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          APK="release/aurora-$VERSION.apk"
+          SHA="release/aurora-$VERSION.apk.sha256"
+          NOTES="release/aurora-notes.md"
+          SIZE=$(stat -c %s "$APK")
+          jq -n \
+            --arg version "$VERSION" \
+            --arg apk "aurora-$VERSION.apk" \
+            --arg sha256 "aurora-$VERSION.apk.sha256" \
+            --argjson size "$SIZE" \
+            --rawfile notes "$NOTES" \
+            '{schema: 1, version: $version, apk: $apk, sha256: $sha256, size: $size, notes: ($notes | .[0:4000])}' \
+            > release/aurora-update.json
+
+      - name: Check the update file before publishing
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          FILE="release/aurora-update.json"
+          jq -e '
+            .schema == 1 and
+            (.version | type == "string" and length > 0) and
+            (.apk | type == "string") and
+            (.sha256 | type == "string") and
+            (.size | type == "number" and . > 0 and floor == .) and
+            (.notes | type == "string")
+          ' "$FILE" > /dev/null
+          APK=$(jq -r '.apk' "$FILE")
+          SHA=$(jq -r '.sha256' "$FILE")
+          if [ "$APK" != "aurora-$VERSION.apk" ]; then
+            echo "::error::The update file names the wrong APK: $APK"
+            exit 1
+          fi
+          if [ "$SHA" != "aurora-$VERSION.apk.sha256" ]; then
+            echo "::error::The update file names the wrong checksum: $SHA"
+            exit 1
+          fi
+          if [ ! -f "release/$APK" ] || [ ! -f "release/$SHA" ]; then
+            echo "::error::The update file names a file that is not in the release."
+            exit 1
+          fi
+          ACTUAL_SIZE=$(stat -c %s "release/$APK")
+          if [ "$(jq -r '.size' "$FILE")" != "$ACTUAL_SIZE" ]; then
+            echo "::error::The update file has the wrong APK size."
+            exit 1
+          fi
+
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          VERSION="${TAG#v}"
+          NOTES_ARGS=(--generate-notes)
+          if [ -s release/aurora-notes.md ]; then
+            NOTES_ARGS=(--notes-file release/aurora-notes.md)
+          fi
           gh release create "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
-            --title "Aurora ${TAG#v}" \
-            --generate-notes \
-            release/aurora-*.apk \
-            release/aurora-*.apk.sha256
+            --title "Aurora $VERSION" \
+            "${NOTES_ARGS[@]}" \
+            "release/aurora-$VERSION.apk" \
+            "release/aurora-$VERSION.apk.sha256" \
+            release/aurora-update.json

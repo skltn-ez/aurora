@@ -79,7 +79,12 @@ class ApkDownloader {
     final apk = File('${directory.path}/aurora-${info.versionName}.apk');
     final sha = File('${directory.path}/aurora-${info.versionName}.apk.sha256');
 
-    await _fetch(Uri.parse(info.sha256Url), sha, cancel: token);
+    await _fetch(
+      Uri.parse(info.sha256Url),
+      sha,
+      cancel: token,
+      missingChecksum: true,
+    );
     await _fetch(
       Uri.parse(info.apkUrl),
       apk,
@@ -94,6 +99,7 @@ class ApkDownloader {
     Uri uri,
     File target, {
     required DownloadCancel cancel,
+    bool missingChecksum = false,
     int? maxBytes,
     void Function(int receivedBytes, int? totalBytes)? onProgress,
   }) async {
@@ -101,6 +107,9 @@ class ApkDownloader {
     final response = await guardedStream(client, uri, allowHost: isGitHubHost);
     if (response.statusCode != 200) {
       await _close(response.stream);
+      if (missingChecksum && response.statusCode == 404) {
+        throw const UpdateMissingFiles();
+      }
       throw UpdateDownloadFailed('HTTP ${response.statusCode} for $uri');
     }
     final total = int.tryParse(response.headers['content-length'] ?? '');

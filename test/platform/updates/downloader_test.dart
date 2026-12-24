@@ -200,13 +200,28 @@ void main() {
     expect(await File('${dir.path}/aurora-1.1.0.apk.part').exists(), isFalse);
   });
 
-  test('non-200 asset status is a download failure', () async {
+  test('non-200 apk status is a download failure', () async {
+    final dir = await tempDir();
+    addTearDown(() => deleteDir(dir));
+    final client = FakeHttpClient((request) async {
+      if (request.url.path.endsWith('.sha256')) {
+        return streamResponse(200, shaText.codeUnits);
+      }
+      return streamResponse(404, []);
+    });
+    await expectLater(
+      downloaderFor(client, dir).download(info()),
+      throwsA(isA<UpdateDownloadFailed>()),
+    );
+  });
+
+  test('a missing checksum file is UpdateMissingFiles', () async {
     final dir = await tempDir();
     addTearDown(() => deleteDir(dir));
     final client = FakeHttpClient((_) async => streamResponse(404, []));
     await expectLater(
       downloaderFor(client, dir).download(info()),
-      throwsA(isA<UpdateDownloadFailed>()),
+      throwsA(isA<UpdateMissingFiles>()),
     );
   });
 

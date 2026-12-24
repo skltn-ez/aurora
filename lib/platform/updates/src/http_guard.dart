@@ -3,10 +3,21 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
 import 'states.dart';
+
+/// A buffered reply grew past the caller's size limit.
+final class ResponseTooLarge implements Exception {
+  const ResponseTooLarge(this.maxBytes);
+
+  final int maxBytes;
+
+  @override
+  String toString() => 'response body is over $maxBytes bytes';
+}
 
 /// True for `github.com` and any of its subdomains, plus
 /// `githubusercontent.com` — where GitHub serves release assets from.
@@ -68,20 +79,46 @@ Future<http.StreamedResponse> guardedStream(
 }
 
 /// Like [guardedStream] but buffers the whole body into a
-/// [http.Response]. Used for the small GitHub API reply.
+/// [http.Response]. Used for the small update metadata reply.
+///
+/// When [maxBytes] is set, a reply whose body is larger throws
+/// [ResponseTooLarge] without reading the rest.
 Future<http.Response> guardedGet(
   http.Client client,
   Uri uri, {
   required bool Function(String host) allowHost,
   Map<String, String>? headers,
   Duration? timeout,
+  int? maxBytes,
 }) async {
+  final effectiveTimeout = timeout ?? const Duration(seconds: 30);
   final streamed = await guardedStream(
     client,
     uri,
     allowHost: allowHost,
     headers: headers,
-  ).timeout(timeout ?? const Duration(seconds: 30));
-  return http.Response.fromStream(streamed)
-      .timeout(timeout ?? const Duration(seconds: 30));
+  ).timeout(effectiveTimeout);
+  final declared = streamed.contentLength;
+  if (maxBytes != null && declared != null && declared > maxBytes) {
+    await streamed.stream.listen((_) {}).cancel();
+    throw ResponseTooLarge(maxBytes);
+  }
+  final bytes = BytesBuilder(copy: false);
+  await for (final chunk in streamed.stream.timeout(effectiveTimeout)) {
+    bytes.add(chunk);
+    if (maxBytes != null && bytes.length > maxBytes) {
+      // Leaving the loop cancels the subscription and releases the
+      // connection.
+      throw ResponseTooLarge(maxBytes);
+    }
+  }
+  return http.Response.bytes(
+    bytes.takeBytes(),
+    streamed.statusCode,
+    headers: streamed.headers,
+    isRedirect: streamed.isRedirect,
+    persistentConnection: streamed.persistentConnection,
+    reasonPhrase: streamed.reasonPhrase,
+    request: streamed.request,
+  );
 }

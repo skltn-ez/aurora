@@ -81,9 +81,12 @@ final class UpdateNoInternet extends UpdateFailure {
   const UpdateNoInternet();
 }
 
-/// GitHub's API rate limit (or abuse detection) answered instead.
+/// GitHub answered that requests must wait (a rate limit or a short
+/// throttle). [retryAt] is when it should be fine to try again, when known.
 final class UpdateRateLimited extends UpdateFailure {
-  const UpdateRateLimited();
+  const UpdateRateLimited({this.retryAt});
+
+  final DateTime? retryAt;
 }
 
 /// GitHub answered with an unexpected status.

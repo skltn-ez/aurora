@@ -58,6 +58,33 @@ http.StreamedResponse chunkedResponse(
 
 String sha256Hex(List<int> bytes) => sha256.convert(bytes).toString();
 
+/// An `aurora-update.json` body published beside a release.
+Map<String, dynamic> updateJson({
+  String version = '1.1.0',
+  int? size = 1024,
+  String notes = 'Dark mode\nFaster today',
+}) => {
+  'schema': 1,
+  'version': version,
+  'apk': 'aurora-$version.apk',
+  'sha256': 'aurora-$version.apk.sha256',
+  'size': ?size,
+  'notes': notes,
+};
+
+/// A redirect to the release page for [version].
+http.StreamedResponse releaseRedirect(
+  String version, {
+  String repo = 'skltn-ez/aurora',
+  String? location,
+}) => streamResponse(
+  302,
+  [],
+  headers: {
+    'location': location ?? 'https://github.com/$repo/releases/tag/v$version',
+  },
+);
+
 /// A GitHub `releases/latest` JSON body.
 Map<String, dynamic> releaseJson({
   String version = '1.1.0',
