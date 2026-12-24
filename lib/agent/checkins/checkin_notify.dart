@@ -43,6 +43,7 @@ Future<bool> showCheckInNotification(
         android: AndroidNotificationDetails(
           kCheckInChannelId,
           'Suggestions',
+          color: kNotificationColor,
           channelDescription: 'Quiet check-ins from Aurora',
           importance: Importance.low,
           priority: Priority.low,

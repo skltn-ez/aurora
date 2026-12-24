@@ -8,7 +8,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../reminders/src/local_notifications.dart'
-    show initializeReminderPlugin;
+    show initializeReminderPlugin, kNotificationColor;
 import '../../reminders/src/actions.dart' show reminderBackgroundHandler;
 import 'gateway.dart';
 import 'payload.dart';
@@ -75,6 +75,7 @@ AndroidNotificationDetails runningDetails(TimerNotificationRequest r) {
     return AndroidNotificationDetails(
       kTimerRunningChannelId,
       'Timers',
+      color: kNotificationColor,
       channelDescription: 'Countdown timers that are running',
       importance: Importance.low,
       priority: Priority.low,
@@ -91,6 +92,7 @@ AndroidNotificationDetails runningDetails(TimerNotificationRequest r) {
   return AndroidNotificationDetails(
     kTimerRunningChannelId,
     'Timers',
+    color: kNotificationColor,
     channelDescription: 'Countdown timers that are running',
     importance: Importance.low,
     priority: Priority.low,
@@ -113,6 +115,7 @@ AndroidNotificationDetails runningDetails(TimerNotificationRequest r) {
 AndroidNotificationDetails ringDetails() => AndroidNotificationDetails(
   kTimerDoneChannelId,
   'Timer finished',
+  color: kNotificationColor,
   channelDescription: 'Timers that reached zero',
   importance: Importance.max,
   priority: Priority.max,
@@ -129,6 +132,7 @@ AndroidNotificationDetails ringDetails() => AndroidNotificationDetails(
 AndroidNotificationDetails lateDetails() => AndroidNotificationDetails(
   kTimerRunningChannelId,
   'Timers',
+  color: kNotificationColor,
   channelDescription: 'Countdown timers that are running',
   importance: Importance.low,
   priority: Priority.low,
@@ -141,6 +145,7 @@ AndroidNotificationDetails lateDetails() => AndroidNotificationDetails(
 AndroidNotificationDetails failureDetails() => const AndroidNotificationDetails(
   kTimerRunningChannelId,
   'Timers',
+  color: kNotificationColor,
   channelDescription: 'Countdown timers that are running',
   importance: Importance.low,
   priority: Priority.low,

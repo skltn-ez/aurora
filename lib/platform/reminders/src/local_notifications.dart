@@ -3,6 +3,8 @@
 /// lock-screen visibility).
 library;
 
+import 'dart:ui' show Color;
+
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
@@ -10,10 +12,13 @@ import 'alarms.dart';
 import 'payload.dart';
 import 'time_zones.dart';
 
-/// The Android drawable used as the status-bar icon: a white bell on
-/// transparent (`res/drawable/ic_notification.xml`, kept alive for the
+/// The Android drawable used as the status-bar icon: Aurora's white
+/// face on transparent (`res/drawable/ic_notification.xml`, kept alive for the
 /// resource shrinker by `res/raw/keep.xml`).
 const String kAndroidNotificationIcon = 'ic_notification';
+
+/// The blue Android tints that icon with.
+const Color kNotificationColor = Color(0xFF1F6BFF);
 
 /// The reminders notification channel.
 const String kReminderChannelId = 'aurora_reminders';
@@ -24,6 +29,7 @@ NotificationDetails reminderNotificationDetails(String snoozeLabel) {
     android: AndroidNotificationDetails(
       kReminderChannelId,
       'Reminders',
+      color: kNotificationColor,
       channelDescription: 'Reminders for tasks, events and habits',
       importance: Importance.high,
       priority: Priority.high,
