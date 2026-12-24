@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app_providers.dart';
 import '../../data/data.dart';
+import '../../platform/reminders/reminders.dart';
 import '../../platform/updates/updates.dart';
 import 'settings_services.dart';
 
@@ -69,3 +70,19 @@ final calendarLastSyncProvider = StreamProvider<DateTime?>(
 final updateStateProvider = StreamProvider<UpdateState>(
   (ref) => ref.watch(updatesPortProvider).watchState(),
 );
+
+/// Whether Aurora may post notifications. Null when the answer cannot be
+/// read, so the list and the Reminders pane show nothing rather than a wrong
+/// warning. Tests replace this provider to stand in for the phone.
+final notificationAccessProvider = FutureProvider<NotificationAccess?>((
+  ref,
+) async {
+  try {
+    final NotificationAccess access = await ref
+        .watch(remindersPortProvider)
+        .notificationAccess();
+    return access == NotificationAccess.unknown ? null : access;
+  } catch (_) {
+    return null;
+  }
+});

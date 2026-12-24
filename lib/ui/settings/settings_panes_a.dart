@@ -12,6 +12,7 @@ import '../shared/shared.dart';
 import 'look_previews.dart';
 import 'settings_format.dart';
 import 'settings_lead_row.dart';
+import 'settings_providers.dart';
 import 'settings_rows.dart';
 import 'settings_services.dart';
 import 'settings_undo.dart';
@@ -189,7 +190,6 @@ class RemindersPaneRows extends ConsumerStatefulWidget {
 }
 
 class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
-  NotificationAccess _notifications = NotificationAccess.unknown;
   bool? _exact;
   bool _busy = false;
 
@@ -198,30 +198,37 @@ class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadExact();
   }
 
-  Future<void> _load() async {
-    final RemindersPort port = _port;
-    final NotificationAccess n = await port.notificationAccess();
-    final bool? e = await port.exactAlarmsAllowed();
-    if (mounted) {
-      setState(() {
-        _notifications = n;
-        _exact = e;
-      });
-    }
+  Future<void> _loadExact() async {
+    final bool? e = await _port.exactAlarmsAllowed();
+    if (mounted) setState(() => _exact = e);
   }
 
-  Future<void> _askNotifications() async {
+  Future<void> _allow() async {
+    if (_busy) return;
     setState(() => _busy = true);
-    final NotificationAccess n = await _port.requestNotifications();
+    final RemindersPort port = _port;
+    try {
+      final NotificationAccess current =
+          ref.read(notificationAccessProvider).value ??
+          NotificationAccess.unknown;
+      if (current == NotificationAccess.permanentlyDenied) {
+        await port.openSettings();
+      } else {
+        final NotificationAccess now = await port.requestNotifications();
+        // Android no longer shows its question after two refusals.
+        if (now == NotificationAccess.permanentlyDenied) {
+          await port.openSettings();
+        }
+      }
+    } catch (_) {
+      // The row stays, so the user can try again.
+    }
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _notifications = n;
-    });
-    _load();
+    setState(() => _busy = false);
+    ref.invalidate(notificationAccessProvider);
   }
 
   Future<void> _askExact() async {
@@ -229,21 +236,28 @@ class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
     await _port.requestExactAlarms();
     if (!mounted) return;
     setState(() => _busy = false);
-    _load();
+    _loadExact();
   }
-
-  String _notificationText() => switch (_notifications) {
-    NotificationAccess.granted => 'On',
-    NotificationAccess.denied => 'Off',
-    NotificationAccess.permanentlyDenied => 'Off in system settings',
-    NotificationAccess.unknown => "Can't tell yet",
-  };
 
   @override
   Widget build(BuildContext context) {
     final SettingsValues v = widget.v;
+    final NotificationAccess? access = ref
+        .watch(notificationAccessProvider)
+        .value;
+    final bool notificationsOff =
+        access == NotificationAccess.denied ||
+        access == NotificationAccess.permanentlyDenied;
+    final bool notificationsKnown = access != null;
     final bool quiet = v.boolOf(SettingKeys.quietHours);
     final List<Widget> rows = <Widget>[
+      if (notificationsOff)
+        SettingsActionRow(
+          label: 'Notifications are off',
+          sub: "I can't ring until your phone allows it",
+          cta: 'Allow',
+          onTap: _busy ? null : _allow,
+        ),
       SettingsStepperRow(
         label: 'If you give no time',
         value: settingsClock(
@@ -318,25 +332,19 @@ class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
           ),
         ),
       ],
-      SettingsActionRow(
-        label: 'Notifications',
-        sub: _notificationText(),
-        cta: switch (_notifications) {
-          NotificationAccess.granted => 'Open settings',
-          NotificationAccess.permanentlyDenied => 'Open settings',
-          NotificationAccess.denied => 'Allow',
-          _ => 'Check',
-        },
-        onTap: _busy
-            ? null
-            : () {
-                if (_notifications == NotificationAccess.denied) {
-                  _askNotifications();
-                } else {
-                  _port.openSettings().then((_) => _load());
-                }
-              },
-      ),
+      if (notificationsKnown && !notificationsOff)
+        SettingsActionRow(
+          label: 'Notifications',
+          sub: 'On',
+          cta: 'Open settings',
+          onTap: _busy
+              ? null
+              : () {
+                  _port.openSettings().then((_) {
+                    if (mounted) ref.invalidate(notificationAccessProvider);
+                  });
+                },
+        ),
       if (_exact != null)
         SettingsActionRow(
           label: 'Exact alarms',
@@ -346,7 +354,7 @@ class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
               ? null
               : () {
                   if (_exact == true) {
-                    _port.openSettings().then((_) => _load());
+                    _port.openSettings().then((_) => _loadExact());
                   } else {
                     _askExact();
                   }
@@ -372,10 +380,8 @@ class _RemindersPaneRowsState extends ConsumerState<RemindersPaneRows> {
                     access == NotificationAccess.permanentlyDenied;
                 final bool ok = !off && await _port.testReminder();
                 if (!mounted) return;
-                setState(() {
-                  _busy = false;
-                  _notifications = access;
-                });
+                setState(() => _busy = false);
+                ref.invalidate(notificationAccessProvider);
                 showSettingsToast(
                   messenger,
                   off

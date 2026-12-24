@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../agent/remote/remote_agent.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
+import '../../platform/reminders/reminders.dart' show NotificationAccess;
 import '../../platform/updates/updates.dart';
 import '../money/money_format.dart';
 import '../money/money_providers.dart';
@@ -26,6 +27,7 @@ import 'memory/memory_pane.dart';
 import 'money_pane.dart';
 import 'own_service_rows.dart';
 import 'settings_format.dart';
+import 'settings_icons.dart';
 import 'settings_list.dart';
 import 'settings_panes_a.dart';
 import 'settings_providers.dart';
@@ -74,14 +76,30 @@ class SettingsPage extends ConsumerStatefulWidget {
   ConsumerState<SettingsPage> createState() => _SettingsPageState();
 }
 
-class _SettingsPageState extends ConsumerState<SettingsPage> {
+class _SettingsPageState extends ConsumerState<SettingsPage>
+    with WidgetsBindingObserver {
   String? _pane;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final String? p = widget.initialPane;
     _pane = p != null && settingsPaneTitles.containsKey(p) ? p : null;
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // The system prompt and the settings screen both end in a resume.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(notificationAccessProvider);
+    }
   }
 
   void _back() {
@@ -166,35 +184,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     SettingsValues v,
     Map<String, Setting>? all,
   ) {
-    final Map<String, String> nows = _nowLabels(ref, v);
+    final Map<String, SettingsNow> nows = _nowLabels(ref, v);
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         SettingsNameCard(all: all, v: v),
-        const SizedBox(height: 14),
-        AuroraCard(
-          padding: const EdgeInsets.fromLTRB(20, 8, 16, 8),
-          radius: 28,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+        for (final SettingsSection section in settingsSections) ...<Widget>[
+          const SizedBox(height: 14),
+          SettingsSectionGroup(
+            title: section.title,
             children: <Widget>[
-              for (final MapEntry<String, String> e
-                  in settingsPaneTitles.entries) ...<Widget>[
+              for (final String id in section.paneIds)
                 SettingsPaneRow(
-                  title: e.value,
-                  now: nows[e.key] ?? '',
-                  onTap: () => setState(() => _pane = e.key),
+                  title: settingsPaneTitles[id]!,
+                  now: nows[id] ?? const SettingsNow(''),
+                  icon: settingsIconPaths[id]!,
+                  onTap: () => setState(() => _pane = id),
                 ),
-              ],
             ],
           ),
-        ),
+        ],
       ],
     );
   }
 
   /// The "now" subtitle for each pane in the list.
-  Map<String, String> _nowLabels(WidgetRef ref, SettingsValues v) {
+  Map<String, SettingsNow> _nowLabels(WidgetRef ref, SettingsValues v) {
     final SettingsValues vv = v;
 
     // Calendar.
@@ -228,7 +244,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
       if (aiInUse != null) '$aiInUse agent',
       if (voiceInUse != null) '$voiceInUse voice',
     ];
-    final String keysNow = own.isEmpty ? 'Not using any' : own.join(', ');
+    final String keysNow = own.isEmpty
+        ? 'Add one to use your own AI'
+        : own.join(', ');
 
     // Goals.
     final String goalsNow =
@@ -246,24 +264,28 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         '${formatWhole(budget, currency: currency)} a month';
 
     // Reminders.
-    final bool quiet = vv.boolOf(SettingKeys.quietHours);
-    final String remindersNow = quiet
-        ? 'Quiet from ${settingsClock(vv.intOf(SettingKeys.quietFromMinutes, fallback: 1320))}'
-        : 'No quiet hours';
+    final NotificationAccess? access = ref
+        .watch(notificationAccessProvider)
+        .value;
+    final bool notificationsOff =
+        access == NotificationAccess.denied ||
+        access == NotificationAccess.permanentlyDenied;
+    final SettingsNow remindersNow = notificationsOff
+        ? const SettingsNow('Notifications are off', tone: SettingsTone.bad)
+        : SettingsNow(
+            settingsQuietHoursLabel(
+              vv.boolOf(SettingKeys.quietHours),
+              vv.intOf(SettingKeys.quietFromMinutes, fallback: 1320),
+              vv.intOf(SettingKeys.quietToMinutes, fallback: 420),
+            ),
+          );
 
     // Appearance.
     final String theme = vv.stringOf(SettingKeys.theme, fallback: 'auto');
-    final String themeLabel = switch (theme) {
-      'dark' => 'Dark',
-      'light' => 'Light',
-      _ => 'Match phone',
-    };
-    final String view = vv.stringOf(SettingKeys.habitView, fallback: 'stack');
     final AuroraLook look = AuroraLook.fromId(
       vv.stringOf(SettingKeys.colourLook, fallback: 'aurora'),
     );
-    final String appearanceNow =
-        '${look.name}, ${themeLabel.toLowerCase()}, ${view == 'stack' ? 'stacked habits' : 'habits side by side'}';
+    final String appearanceNow = settingsAppearanceLabel(look.name, theme);
 
     // Suggestions.
     int sugOn(String k) => vv.boolOf(k) ? 1 : 0;
@@ -293,48 +315,60 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     // Memory.
     final bool memOn = vv.boolOf(SettingKeys.useMemory);
     final int memCount = ref.watch(memoryFactsProvider).value?.length ?? 0;
-    final String memNow = !memOn
-        ? 'Off'
-        : memCount == 1
-        ? '1 thing about you'
-        : '$memCount things about you';
+    final String memNow = settingsMemoryLabel(on: memOn, count: memCount);
 
     // Analytics.
+    final bool tracking = vv.boolOf(SettingKeys.trackChanges, fallback: true);
     final int logTotal = ref.watch(analyticsTotalProvider).value ?? 0;
-    final String logNow = '$logTotal changes in the last 7 days';
+    final String logNow = settingsAnalyticsLabel(
+      tracking: tracking,
+      total: logTotal,
+    );
 
     // Updates.
     final UpdateState? upd = ref.watch(updateStateProvider).value;
     final UpdatesPort port = ref.watch(updatesPortProvider);
-    final String updNow = switch (upd) {
-      UpdateFound(:final info) => '${info.versionName} is out',
-      UpdateDownloading(:final info) => 'Downloading ${info.versionName}',
-      UpdateReadyToInstall(:final info) =>
-        '${info.versionName} is ready to install',
-      UpdateNeedsPermission(:final info) =>
-        '${info.versionName} is ready to install',
-      _ => 'Version ${port.currentVersion}',
+    final DateTime now = ref.watch(appClockProvider).now();
+    final SettingsNow updNow = switch (upd) {
+      UpdateFound(:final info) => SettingsNow(
+        'Update available, ${info.versionName}',
+        tone: SettingsTone.link,
+      ),
+      UpdateReadyToInstall(:final info) => SettingsNow(
+        'Update available, ${info.versionName}',
+        tone: SettingsTone.link,
+      ),
+      UpdateNeedsPermission(:final info) => SettingsNow(
+        'Update available, ${info.versionName}',
+        tone: SettingsTone.link,
+      ),
+      UpdateDownloading(:final info) => SettingsNow(
+        'Downloading ${info.versionName}',
+      ),
+      _ => SettingsNow(
+        settingsVersionLabel(port.currentVersion, port.lastCheckedAt, now),
+      ),
     };
 
     // Your data.
     final int tasks = ref.watch(taskCountProvider).value ?? 0;
     final int habits = ref.watch(habitCountProvider).value ?? 0;
-    final String dataNow = '$tasks tasks, $habits habits';
+    final String dataNow = settingsDataLabel(tasks, habits);
 
-    return <String, String>{
-      'cal': calNow,
-      'keys': keysNow,
-      'goals': goalsNow,
-      'money': moneyNow,
+    return <String, SettingsNow>{
+      'cal': SettingsNow(calNow),
+      'keys': SettingsNow(keysNow),
+      'goals': SettingsNow(goalsNow),
+      'money': SettingsNow(moneyNow),
       'reminders': remindersNow,
-      'today': appearanceNow,
-      'suggestions': suggestionsNow,
-      'talk': talkNow,
-      'groups': groupsNow,
-      'mem': memNow,
-      'log': logNow,
+      'today': SettingsNow(appearanceNow),
+      'suggestions': SettingsNow(suggestionsNow),
+      'talk': SettingsNow(talkNow),
+      'groups': SettingsNow(groupsNow),
+      'mem': SettingsNow(memNow),
+      'log': SettingsNow(logNow),
       'upd': updNow,
-      'data': dataNow,
+      'data': SettingsNow(dataNow),
     };
   }
 
