@@ -45,6 +45,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   final ScrollController _scroll = ScrollController();
   final TextEditingController _draft = TextEditingController();
   final FocusNode _focus = FocusNode();
+  final ScrollController _draftScroll = ScrollController();
 
   // Read once in initState: ref must not be used in dispose.
   late final Assistant _assistant;
@@ -140,6 +141,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     unawaited(_voice.stopSpeaking());
     _scroll.dispose();
     _draft.dispose();
+    _draftScroll.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -383,6 +385,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
       _voiceApplied = _voiceApplied || words.isNotEmpty;
       _setDraftLocked(_combined(words));
     });
+    _revealDraftEnd();
   }
 
   String _combined(String words) {
@@ -398,6 +401,14 @@ class _TalkPageState extends ConsumerState<TalkPage>
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+  }
+
+  /// Keeps the end of the text in view when speech fills the box.
+  void _revealDraftEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_draftScroll.hasClients) return;
+      _draftScroll.jumpTo(_draftScroll.position.maxScrollExtent);
+    });
   }
 
   void _onDraftChanged() {
@@ -459,6 +470,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
       _send(combined, heard: true);
       return;
     }
+    _revealDraftEnd();
     _focusFieldEnd();
   }
 
@@ -695,6 +707,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
               level: _level,
               draft: _draft,
               focusNode: _focus,
+              scrollController: _draftScroll,
               onDraftChanged: _onDraftChanged,
               onSend: (String text) => _send(text, heard: _heardInBox),
               onHint: _sendHint,

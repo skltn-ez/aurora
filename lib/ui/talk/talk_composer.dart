@@ -26,6 +26,7 @@ class TalkComposer extends StatelessWidget {
     this.fixHintText,
     this.onCancelFix,
     this.focusNode,
+    this.scrollController,
   });
 
   final List<String> hints;
@@ -56,6 +57,7 @@ class TalkComposer extends StatelessWidget {
   final String? fixHintText;
   final VoidCallback? onCancelFix;
   final FocusNode? focusNode;
+  final ScrollController? scrollController;
 
   @override
   Widget build(BuildContext context) {
@@ -125,6 +127,7 @@ class TalkComposer extends StatelessWidget {
                   child: TextField(
                     controller: draft,
                     focusNode: focusNode,
+                    scrollController: scrollController,
                     onChanged: (_) => onDraftChanged(),
                     onSubmitted: onSend,
                     textInputAction: TextInputAction.send,

@@ -271,6 +271,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('long spoken words keep the end of the box in view', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    h.voice.emit(PartialWords(List<String>.filled(40, 'word').join(' ')));
+    await tester.pump();
+    await tester.pump();
+    final ScrollController scroll = tester
+        .widget<TextField>(find.byType(TextField))
+        .scrollController!;
+    expect(scroll.hasClients, isTrue);
+    expect(scroll.offset, closeTo(scroll.position.maxScrollExtent, 0.5));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('stop replaces partials with final words and waits to send', (
     WidgetTester tester,
   ) async {
