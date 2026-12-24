@@ -312,6 +312,132 @@ class FakeVoiceFiles implements VoiceFiles {
   }
 }
 
+class FakeStreamRecorder implements VoiceStreamRecorder {
+  StreamController<Uint8List>? _samples;
+  final StreamController<double> _levels = StreamController<double>.broadcast();
+  bool throwOnStart = false;
+  bool throwOnStop = false;
+  int startCalls = 0;
+  int stopCalls = 0;
+  int cancelCalls = 0;
+  bool recording = false;
+
+  /// Test driver: raw PCM bytes arriving from the microphone.
+  void emitSamples(List<int> bytes) {
+    final controller = _samples;
+    if (controller != null && !controller.isClosed) {
+      controller.add(Uint8List.fromList(bytes));
+    }
+  }
+
+  /// Test driver: a loudness sample while recording.
+  void emitLevel(double level) {
+    if (!_levels.isClosed) _levels.add(level);
+  }
+
+  @override
+  Future<Stream<Uint8List>> start() async {
+    if (throwOnStart) throw StateError('no microphone');
+    startCalls++;
+    recording = true;
+    _samples = StreamController<Uint8List>();
+    return _samples!.stream;
+  }
+
+  @override
+  Future<void> stop() async {
+    if (throwOnStop) throw StateError('stop failed');
+    stopCalls++;
+    recording = false;
+    final controller = _samples;
+    _samples = null;
+    if (controller != null && !controller.isClosed) await controller.close();
+  }
+
+  @override
+  Future<void> cancel() async {
+    cancelCalls++;
+    recording = false;
+    final controller = _samples;
+    _samples = null;
+    if (controller != null && !controller.isClosed) await controller.close();
+  }
+
+  @override
+  Stream<double> get levels => _levels.stream;
+
+  @override
+  bool get isRecording => recording;
+}
+
+/// A scripted live socket: records what was sent and lets tests answer.
+class FakeLiveSocket implements VoiceLiveSocket {
+  final StreamController<Object> _messages = StreamController<Object>();
+  final List<Uint8List> binary = <Uint8List>[];
+  final List<String> text = <String>[];
+  Uri? uri;
+  Map<String, String>? headers;
+  int connectCalls = 0;
+  int closeCalls = 0;
+  bool connected = false;
+  bool closed = false;
+  Object? connectError;
+
+  /// When set, [connect] waits until it completes.
+  Completer<void>? connectGate;
+
+  void emitText(String message) {
+    if (!_messages.isClosed) _messages.add(message);
+  }
+
+  void emitBytes(List<int> bytes) {
+    if (!_messages.isClosed) {
+      _messages.add(Uint8List.fromList(bytes));
+    }
+  }
+
+  void emitError(Object error) {
+    if (!_messages.isClosed) _messages.addError(error);
+  }
+
+  /// The server ends the connection on its own.
+  Future<void> drop() async {
+    if (!_messages.isClosed) await _messages.close();
+  }
+
+  @override
+  Future<void> connect(Uri uri, Map<String, String> headers) async {
+    connectCalls++;
+    this.uri = uri;
+    this.headers = Map<String, String>.of(headers);
+    final gate = connectGate;
+    if (gate != null) await gate.future;
+    final error = connectError;
+    if (error != null) throw error;
+    connected = true;
+  }
+
+  @override
+  Future<void> sendBytes(Uint8List bytes) async {
+    binary.add(Uint8List.fromList(bytes));
+  }
+
+  @override
+  Future<void> sendText(String text) async {
+    this.text.add(text);
+  }
+
+  @override
+  Stream<Object> get messages => _messages.stream;
+
+  @override
+  Future<void> close() async {
+    closeCalls++;
+    closed = true;
+    if (!_messages.isClosed) await _messages.close();
+  }
+}
+
 /// A [KeyedVoiceService] that records calls and returns canned results.
 class FakeKeyedService implements KeyedVoiceService {
   FakeKeyedService(this._service);
@@ -381,11 +507,15 @@ PhoneVoice buildPhone({
 NativeVoicePorts buildPorts({
   FakePermissions? permissions,
   FakeRecorder? recorder,
+  FakeStreamRecorder? streamRecorder,
+  VoiceLiveSocket Function()? liveSocket,
   FakeClipPlayer? player,
   FakeVoiceFiles? files,
 }) => NativeVoicePorts(
   permissions: permissions ?? FakePermissions(),
   recorder: recorder ?? FakeRecorder(),
+  streamRecorder: streamRecorder ?? FakeStreamRecorder(),
+  liveSocket: liveSocket ?? FakeLiveSocket.new,
   clipPlayer: player ?? FakeClipPlayer(),
   files: files ?? FakeVoiceFiles(),
   recognizer: FakeRecognizer(),

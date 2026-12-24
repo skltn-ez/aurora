@@ -5,6 +5,7 @@ library;
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' show PlatformDispatcher;
 
@@ -15,6 +16,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
+import 'http.dart';
 import 'ports.dart';
 
 /// Everything [PhoneVoice] and [KeyedVoice] need from the platform, in one
@@ -25,6 +27,8 @@ final class NativeVoicePorts {
     SpeechRecognizer? recognizer,
     PhoneSpeaker? speaker,
     VoiceRecorder? recorder,
+    VoiceStreamRecorder? streamRecorder,
+    VoiceLiveSocket Function()? liveSocket,
     ClipPlayer? clipPlayer,
     VoiceFiles? files,
     String Function()? deviceLocale,
@@ -32,6 +36,8 @@ final class NativeVoicePorts {
        recognizer = recognizer ?? SpeechToTextRecognizer(),
        speaker = speaker ?? FlutterTtsSpeaker(),
        recorder = recorder ?? PackageRecorder(),
+       _streamRecorderPort = streamRecorder,
+       _liveSocketFactory = liveSocket,
        clipPlayer = clipPlayer ?? AudioplayersClip(),
        files = files ?? PathVoiceFiles(),
        deviceLocale = deviceLocale ?? _platformLocale;
@@ -40,9 +46,21 @@ final class NativeVoicePorts {
   final SpeechRecognizer recognizer;
   final PhoneSpeaker speaker;
   final VoiceRecorder recorder;
+  final VoiceStreamRecorder? _streamRecorderPort;
+  final VoiceLiveSocket Function()? _liveSocketFactory;
   final ClipPlayer clipPlayer;
   final VoiceFiles files;
   final String Function() deviceLocale;
+
+  /// Built lazily: only a Deepgram live listen needs one.
+  VoiceStreamRecorder get streamRecorder =>
+      _streamRecorderPort ??
+      (_defaultStreamRecorder ??= PackageStreamRecorder());
+  PackageStreamRecorder? _defaultStreamRecorder;
+
+  /// Builds a fresh live socket for each listen; built lazily.
+  VoiceLiveSocket Function() get liveSocket =>
+      _liveSocketFactory ?? IoVoiceLiveSocket.new;
 }
 
 String _platformLocale() {
@@ -126,6 +144,205 @@ final class PackageRecorder implements VoiceRecorder {
     await _levelsSub?.cancel();
     _levelsSub = null;
     await _recorder.cancel();
+  }
+}
+
+/// package:record streaming 16 kHz mono 16 bit PCM samples.
+final class PackageStreamRecorder implements VoiceStreamRecorder {
+  PackageStreamRecorder([AudioRecorder? recorder])
+    : _recorder = recorder ?? AudioRecorder();
+
+  final AudioRecorder _recorder;
+  final StreamController<double> _levels = StreamController<double>.broadcast();
+  StreamSubscription<Uint8List>? _sub;
+  StreamController<Uint8List>? _out;
+  Completer<void>? _ended;
+  bool _recording = false;
+
+  static const RecordConfig _config = RecordConfig(
+    encoder: AudioEncoder.pcm16bits,
+    sampleRate: 16000,
+    numChannels: 1,
+    autoGain: true,
+    echoCancel: true,
+    noiseSuppress: true,
+  );
+
+  @override
+  bool get isRecording => _recording;
+
+  @override
+  Stream<double> get levels => _levels.stream;
+
+  @override
+  Future<Stream<Uint8List>> start() async {
+    final Stream<Uint8List> source = await _recorder.startStream(_config);
+    final StreamController<Uint8List> out = StreamController<Uint8List>();
+    final Completer<void> ended = Completer<void>();
+    _out = out;
+    _ended = ended;
+    _recording = true;
+    _sub = source.listen(
+      (Uint8List bytes) {
+        if (bytes.isEmpty) return;
+        if (!out.isClosed) out.add(bytes);
+        _emitLevel(bytes);
+      },
+      onError: (Object error, StackTrace stack) {
+        if (!out.isClosed) out.addError(error, stack);
+      },
+      onDone: () {
+        _recording = false;
+        if (!ended.isCompleted) ended.complete();
+        if (!out.isClosed) out.close();
+      },
+    );
+    return out.stream;
+  }
+
+  /// Level as the WAV recorder's amplitude reported it: 0 at -60 dBFS, 1 at
+  /// full scale, computed from the raw samples.
+  void _emitLevel(Uint8List bytes) {
+    final int count = bytes.length ~/ 2;
+    if (count == 0 || _levels.isClosed) return;
+    final ByteData view = ByteData.sublistView(bytes);
+    var sum = 0.0;
+    for (var i = 0; i < count; i++) {
+      final double sample = view.getInt16(i * 2, Endian.little) / 32768.0;
+      sum += sample * sample;
+    }
+    final double rms = math.sqrt(sum / count);
+    final double db = rms <= 0.000001 ? -60.0 : 20 * math.log(rms) / math.ln10;
+    _levels.add(((db + 60) / 60).clamp(0.0, 1.0));
+  }
+
+  @override
+  Future<void> stop() async {
+    if (!_recording) return;
+    _recording = false;
+    try {
+      await _recorder.stop();
+    } finally {
+      final Completer<void>? ended = _ended;
+      if (ended != null) {
+        await ended.future.timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
+      }
+      await _sub?.cancel();
+      _sub = null;
+      final StreamController<Uint8List>? out = _out;
+      _out = null;
+      _ended = null;
+      if (out != null && !out.isClosed) await out.close();
+    }
+  }
+
+  @override
+  Future<void> cancel() async {
+    _recording = false;
+    await _sub?.cancel();
+    _sub = null;
+    final StreamController<Uint8List>? out = _out;
+    _out = null;
+    _ended = null;
+    if (out != null && !out.isClosed) await out.close();
+    await _recorder.cancel();
+  }
+}
+
+/// dart:io WebSocket for Deepgram live listening. The key travels only in the
+/// Authorization header; failures become sanitized [VoiceCallError]s.
+final class IoVoiceLiveSocket implements VoiceLiveSocket {
+  final StreamController<Object> _messages =
+      StreamController<Object>.broadcast();
+  WebSocket? _socket;
+  StreamSubscription<dynamic>? _sub;
+
+  @override
+  Stream<Object> get messages => _messages.stream;
+
+  @override
+  Future<void> connect(Uri uri, Map<String, String> headers) async {
+    try {
+      final WebSocket socket = await WebSocket.connect(
+        uri.toString(),
+        headers: headers,
+      ).timeout(const Duration(seconds: 5));
+      _socket = socket;
+      _sub = socket.listen(
+        (Object? data) {
+          if (_messages.isClosed) return;
+          if (data is String) {
+            _messages.add(data);
+          } else if (data is List<int>) {
+            _messages.add(Uint8List.fromList(data));
+          }
+        },
+        onError: (Object _, StackTrace _) {
+          if (!_messages.isClosed) {
+            _messages.addError(
+              const VoiceCallError(VoiceCallErrorKind.offline),
+            );
+          }
+        },
+        onDone: () {
+          _socket = null;
+          if (!_messages.isClosed) _messages.close();
+        },
+      );
+    } on WebSocketException catch (error) {
+      throw VoiceCallError(
+        error.httpStatusCode == 401 || error.httpStatusCode == 403
+            ? VoiceCallErrorKind.badKey
+            : VoiceCallErrorKind.offline,
+      );
+    } on SocketException {
+      throw const VoiceCallError(VoiceCallErrorKind.offline);
+    } on TimeoutException {
+      throw const VoiceCallError(VoiceCallErrorKind.offline);
+    } on HandshakeException {
+      throw const VoiceCallError(VoiceCallErrorKind.offline);
+    } catch (_) {
+      throw const VoiceCallError(VoiceCallErrorKind.failed);
+    }
+  }
+
+  @override
+  Future<void> sendBytes(Uint8List bytes) async {
+    final WebSocket? socket = _socket;
+    if (socket == null || bytes.isEmpty) return;
+    try {
+      socket.add(bytes);
+    } catch (_) {
+      throw const VoiceCallError(VoiceCallErrorKind.offline);
+    }
+  }
+
+  @override
+  Future<void> sendText(String text) async {
+    final WebSocket? socket = _socket;
+    if (socket == null) return;
+    try {
+      socket.add(text);
+    } catch (_) {
+      throw const VoiceCallError(VoiceCallErrorKind.offline);
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    final WebSocket? socket = _socket;
+    _socket = null;
+    await _sub?.cancel();
+    _sub = null;
+    try {
+      await socket?.close();
+    } catch (_) {
+      // Closing a dropped socket is already done.
+    }
+    if (!_messages.isClosed) await _messages.close();
   }
 }
 

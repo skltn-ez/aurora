@@ -52,6 +52,45 @@ abstract interface class VoiceRecorder {
   bool get isRecording;
 }
 
+/// Records the microphone as a live stream of raw PCM samples: 16 kHz, mono,
+/// 16 bit little endian, with no file header.
+abstract interface class VoiceStreamRecorder {
+  /// Starts recording and returns the samples as they arrive. Throws when the
+  /// microphone is unavailable.
+  Future<Stream<Uint8List>> start();
+
+  /// Stops recording. The sample stream ends once the last bytes have arrived.
+  Future<void> stop();
+
+  /// Stops and drops the recording.
+  Future<void> cancel();
+
+  /// Loudness while recording, 0 to 1. May be empty on platforms that cannot
+  /// report it; silence timing still applies.
+  Stream<double> get levels;
+
+  bool get isRecording;
+}
+
+/// A live speech socket. Text arrives as [String], binary as [Uint8List].
+/// A key travels only in [connect]'s headers, never in the address.
+abstract interface class VoiceLiveSocket {
+  /// Opens the connection. Throws [VoiceCallError] on failure.
+  Future<void> connect(Uri uri, Map<String, String> headers);
+
+  /// Sends one binary message. Callers never send an empty message.
+  Future<void> sendBytes(Uint8List bytes);
+
+  /// Sends one text message.
+  Future<void> sendText(String text);
+
+  /// Messages from the server: text as [String], binary as [Uint8List].
+  Stream<Object> get messages;
+
+  /// Closes the connection and releases the message stream.
+  Future<void> close();
+}
+
 /// One guess from the recognizer. [confidence] is null when the platform does
 /// not report one.
 final class SpeechGuess {

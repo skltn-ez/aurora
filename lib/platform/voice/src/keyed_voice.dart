@@ -6,8 +6,10 @@ library;
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:aurora/platform/voice/src/deepgram_live.dart';
 import 'package:aurora/platform/voice/src/http.dart';
 import 'package:aurora/platform/voice/src/keyed_services.dart';
+import 'package:aurora/platform/voice/src/listen_session.dart';
 import 'package:aurora/platform/voice/src/native.dart';
 import 'package:aurora/platform/voice/src/phone_voice.dart';
 import 'package:aurora/platform/voice/src/ports.dart';
@@ -32,6 +34,8 @@ final class KeyedVoice implements Voice {
     this.requestTimeout = const Duration(seconds: 45),
     this.silenceDuration = kVoiceSilenceDuration,
     this.maxRecordDuration = kVoiceMaxListenDuration,
+    this.deepgramFinishWait = kDeepgramFinishWait,
+    this.deepgramKeepAlive = kDeepgramKeepAlive,
   });
 
   /// Name for notices, such as "My server". Null uses the service's name.
@@ -73,11 +77,18 @@ final class KeyedVoice implements Voice {
   /// Longest one keyed recording may run.
   final Duration maxRecordDuration;
 
+  /// How long a Deepgram live listen waits after CloseStream for the last
+  /// final results.
+  final Duration deepgramFinishWait;
+
+  /// How often a quiet Deepgram live connection gets a KeepAlive message.
+  final Duration deepgramKeepAlive;
+
   /// The service's name for messages, like `OpenAI`.
   String get _serviceName =>
       serviceLabel ?? choice.displayName.replaceAll(' voice', '');
 
-  _KeyedListen? _session;
+  KeyedListenSession? _session;
   bool _fallbackNoticed = false;
 
   NativeVoicePorts get _ports => native ??= NativeVoicePorts();
@@ -99,15 +110,81 @@ final class KeyedVoice implements Voice {
     _session?.supersede();
     _session = null;
 
-    late final _KeyedListen session;
+    late final KeyedListenSession session;
     final controller = StreamController<VoiceEvent>(
       onListen: () => unawaited(session.start()),
       onCancel: () => session.cancel(),
     );
-    session = _KeyedListen(this, controller);
+    if (choice == VoiceService.deepgram) {
+      late final DeepgramLiveListen live;
+      live = DeepgramLiveListen(
+        _deepgramSetup(controller, () {
+          if (identical(_session, live)) _session = null;
+        }),
+        controller,
+      );
+      session = live;
+    } else {
+      session = _KeyedListen(this, controller);
+    }
     _session = session;
     return controller.stream;
   }
+
+  DeepgramLiveSetup _deepgramSetup(
+    StreamController<VoiceEvent> controller,
+    void Function() clearSession,
+  ) => DeepgramLiveSetup(
+    keyReader: () => readKey(choice),
+    missingKeyProblem: () => VoiceProblem(
+      VoiceProblemKind.badKey,
+      'No $_serviceName key is saved. Add it in Settings or '
+      "pick the phone's own voice.",
+    ),
+    micAccess: _micAccess,
+    problemFor: _problemFor,
+    recorder: _ports.streamRecorder,
+    newSocket: _ports.liveSocket,
+    transcribe: (String key, Uint8List wav) => _service.transcribe(
+      client: transport,
+      apiKey: key,
+      audio: wav,
+      fileName: 'recording.wav',
+      timeout: requestTimeout,
+    ),
+    phoneStream: phone.listen,
+    phoneFinish: phone.finish,
+    notice: _notice,
+    clearSession: clearSession,
+    silenceDuration: silenceDuration,
+    maxDuration: maxRecordDuration,
+    finishWait: deepgramFinishWait,
+    keepAlive: deepgramKeepAlive,
+  );
+
+  /// Reads then asks for the microphone, mapping the result to a problem.
+  Future<MicAccess> _micAccess() async {
+    MicAccess access = await _perm.status();
+    if (access == MicAccess.unknown || access == MicAccess.denied) {
+      access = await _perm.request();
+    }
+    return access;
+  }
+
+  static VoiceProblem _problemFor(MicAccess access) => switch (access) {
+    MicAccess.permanentlyDenied => const VoiceProblem(
+      VoiceProblemKind.permanentlyDenied,
+      'Microphone access is off. Turn it on for Aurora in system settings.',
+    ),
+    MicAccess.restricted => const VoiceProblem(
+      VoiceProblemKind.unavailable,
+      'Microphone access is restricted on this phone.',
+    ),
+    _ => const VoiceProblem(
+      VoiceProblemKind.noPermission,
+      'Aurora needs the microphone to hear you.',
+    ),
+  };
 
   @override
   Future<void> finish() => _session?.finish() ?? phone.finish();
@@ -180,7 +257,7 @@ final class KeyedVoice implements Voice {
 }
 
 /// One keyed listen: record, transcribe, with phone fallback on failure.
-final class _KeyedListen {
+final class _KeyedListen implements KeyedListenSession {
   _KeyedListen(this._voice, this._controller);
 
   final KeyedVoice _voice;
@@ -209,11 +286,12 @@ final class _KeyedListen {
     if (!_controller.isClosed) unawaited(_controller.close());
   }
 
+  @override
   Future<void> start() async {
     try {
-      final MicAccess access = await _micAccess();
+      final MicAccess access = await _voice._micAccess();
       if (access != MicAccess.granted) {
-        _emit(_problemFor(access));
+        _emit(KeyedVoice._problemFor(access));
         _finishNow();
         return;
       }
@@ -236,29 +314,6 @@ final class _KeyedListen {
     }
   }
 
-  Future<MicAccess> _micAccess() async {
-    MicAccess access = await _voice._perm.status();
-    if (access == MicAccess.unknown || access == MicAccess.denied) {
-      access = await _voice._perm.request();
-    }
-    return access;
-  }
-
-  VoiceProblem _problemFor(MicAccess access) => switch (access) {
-    MicAccess.permanentlyDenied => const VoiceProblem(
-      VoiceProblemKind.permanentlyDenied,
-      'Microphone access is off. Turn it on for Aurora in system settings.',
-    ),
-    MicAccess.restricted => const VoiceProblem(
-      VoiceProblemKind.unavailable,
-      'Microphone access is restricted on this phone.',
-    ),
-    _ => const VoiceProblem(
-      VoiceProblemKind.noPermission,
-      'Aurora needs the microphone to hear you.',
-    ),
-  };
-
   void _onLevel(double level) {
     if (!_open) return;
     _emit(VoiceLevel(level));
@@ -278,6 +333,7 @@ final class _KeyedListen {
 
   /// Stop recording and send it. Ends the stream with [Heard] or falls back
   /// to the phone voice.
+  @override
   Future<void> finish() async {
     if (_fellBack) {
       // The phone voice is listening now; its finish ends this stream.
@@ -377,6 +433,7 @@ final class _KeyedListen {
 
   /// A newer listen took over: end this stream with what was heard so far.
   /// Works while recording, during the service call and during fallback.
+  @override
   void supersede() {
     if (_cancelled || _controller.isClosed) return;
     _silenceTimer?.cancel();
@@ -397,6 +454,7 @@ final class _KeyedListen {
 
   /// The subscription was cancelled: drop the recording, no parting event.
   /// Works at every stage, including while the service call is in flight.
+  @override
   void cancel() {
     if (_cancelled) return;
     _cancelled = true;

@@ -30,6 +30,7 @@ class _Rig {
        maxRecord = maxRecord {
     permissions = FakePermissions();
     recorder = FakeRecorder();
+    streamRecorder = FakeStreamRecorder();
     player = FakeClipPlayer();
     files = FakeVoiceFiles();
     phoneRecognizer = FakeRecognizer();
@@ -44,6 +45,12 @@ class _Rig {
     ports = buildPorts(
       permissions: permissions,
       recorder: recorder,
+      streamRecorder: streamRecorder,
+      liveSocket: () {
+        final FakeLiveSocket socket = FakeLiveSocket();
+        liveSockets.add(socket);
+        return socket;
+      },
       player: player,
       files: files,
     );
@@ -72,6 +79,8 @@ class _Rig {
 
   late final FakePermissions permissions;
   late final FakeRecorder recorder;
+  late final FakeStreamRecorder streamRecorder;
+  final List<FakeLiveSocket> liveSockets = <FakeLiveSocket>[];
   late final FakeClipPlayer player;
   late final FakeVoiceFiles files;
   late final FakeRecognizer phoneRecognizer;
@@ -128,6 +137,9 @@ void main() {
       expect(rig.files.files, isEmpty);
       expect(rig.files.deleted, isNotEmpty);
       expect(rig.notices, isEmpty);
+      // Other services keep the file recorder and never open a live socket.
+      expect(rig.streamRecorder.startCalls, 0);
+      expect(rig.liveSockets, isEmpty);
     });
 
     test('reads the key only when a keyed listen runs', () async {
