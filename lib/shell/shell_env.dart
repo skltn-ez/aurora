@@ -10,8 +10,11 @@ import 'package:aurora/app_providers.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/engine.dart';
 import 'package:aurora/data/data.dart';
+import 'package:aurora/link/link_ports.dart';
+import 'package:aurora/platform/computer_service/computer_service.dart';
 import 'package:aurora/platform/voice/voice.dart';
 import 'package:aurora/platform/voice/src/voice_service.dart';
+import 'package:aurora/shell/computer_link.dart';
 import 'package:aurora/shell/ports/calendars_port.dart';
 import 'package:aurora/shell/ports/data_port.dart';
 import 'package:aurora/shell/ports/key_store_port.dart';
@@ -45,6 +48,8 @@ final class ShellEnv {
     this.clients = const <http.Client>[],
     this.switchingVoice,
     this.ownServices,
+    this.computerLink,
+    this.computerKeeper,
     OwnServicesPort? ownServicesPort,
   }) : _zoneChanges = zoneChanges ?? StreamController<void>.broadcast(),
        ownServicesPort = ownServicesPort ?? const UnavailableOwnServicesPort();
@@ -61,6 +66,10 @@ final class ShellEnv {
   final CalendarsPort calendars;
   final RemindersPort reminders;
   final DataPort data;
+
+  /// "Use on your computer". Null when this build has no browser version.
+  final ComputerLink? computerLink;
+  final ComputerServiceKeeper? computerKeeper;
 
   final StreamController<void> _zoneChanges;
   final List<http.Client> clients;
@@ -79,6 +88,9 @@ final class ShellEnv {
   Future<void> dispose() async {
     if (_disposed) return;
     _disposed = true;
+    // First, so no browser writes to a database that is closing.
+    await computerLink?.turnOff();
+    await computerKeeper?.close();
     await services.dispose();
     final Assistant engine = assistant;
     if (engine is AssistantEngine) await engine.dispose();
@@ -151,6 +163,17 @@ final class ShellEnv {
       ),
       settings: settings,
     );
+    final AuroraCalendarsPort calendars = AuroraCalendarsPort(
+      db: db,
+      ctx: clock,
+      sync: services.calendar,
+    );
+    final ComputerLink? computerLink = await openComputerLink(
+      db: db,
+      settings: settings,
+      ai: remote,
+      calendars: calendars,
+    );
     return ShellEnv(
       db: db,
       clock: clock,
@@ -159,11 +182,11 @@ final class ShellEnv {
       voice: voice,
       assistant: assistant,
       updates: updates,
-      calendars: AuroraCalendarsPort(
-        db: db,
-        ctx: clock,
-        sync: services.calendar,
-      ),
+      calendars: calendars,
+      computerLink: computerLink,
+      computerKeeper: computerLink == null
+          ? null
+          : (ComputerServiceKeeper(link: computerLink)..start()),
       reminders: AuroraRemindersPort(),
       data: OwnServicesDataPort(
         inner: AuroraDataPort(
@@ -321,6 +344,7 @@ Widget shellScope({required ShellEnv env, required Widget child}) =>
           ),
         ),
         dataPortProvider.overrideWithValue(env.data),
+        computerLinkProvider.overrideWithValue(env.computerLink),
         shellEnvProvider.overrideWithValue(env),
       ],
       child: child,

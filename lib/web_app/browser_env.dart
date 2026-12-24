@@ -21,6 +21,12 @@ import 'package:material_ui/material_ui.dart';
 import 'session.dart';
 import 'web_photo_picker.dart';
 
+/// The live session. It is swapped for a new one after every reconnect, and
+/// everything that watches it (or the database) then reads again.
+final browserSessionProvider = Provider<BrowserSession>(
+  (Ref ref) => throw UnimplementedError('override browserSessionProvider'),
+);
+
 /// No microphone or reading aloud in a browser tab.
 final class BrowserVoice implements Voice {
   const BrowserVoice();
@@ -70,6 +76,7 @@ final class BrowserEnv {
   /// Puts the screens under a scope with every provider the browser has.
   Widget scope({required Widget child}) => ProviderScope(
     overrides: [
+      browserSessionProvider.overrideWithValue(session),
       databaseProvider.overrideWithValue(session.db),
       appClockProvider.overrideWithValue(session.clock),
       assistantProvider.overrideWithValue(session.assistant),
@@ -81,19 +88,25 @@ final class BrowserEnv {
       calendarsPortProvider.overrideWithValue(calendars),
       calendarWritesEnabledProvider.overrideWithValue(false),
       calendarNamesProvider.overrideWith(
-        (Ref ref) => session.calendars.map(
-          (List<SessionCalendar> list) => <String, String>{
-            for (final SessionCalendar c in list) c.id: c.name,
-          },
-        ),
+        (Ref ref) => ref
+            .watch(browserSessionProvider)
+            .calendars
+            .map(
+              (List<SessionCalendar> list) => <String, String>{
+                for (final SessionCalendar c in list) c.id: c.name,
+              },
+            ),
       ),
       calendarColorsProvider.overrideWith(
-        (Ref ref) => session.calendars.map(
-          (List<SessionCalendar> list) => <String, int>{
-            for (final SessionCalendar c in list)
-              if (c.color != null) c.id: c.color!,
-          },
-        ),
+        (Ref ref) => ref
+            .watch(browserSessionProvider)
+            .calendars
+            .map(
+              (List<SessionCalendar> list) => <String, int>{
+                for (final SessionCalendar c in list)
+                  if (c.color != null) c.id: c.color!,
+              },
+            ),
       ),
       dataPortProvider.overrideWithValue(data),
       photoPickerProvider.overrideWithValue(picker),

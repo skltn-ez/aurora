@@ -43,9 +43,6 @@ abstract interface class BrowserSession {
   /// phone sends a new list.
   Stream<List<SessionCalendar>> get calendars;
 
-  /// Called after the phone is reachable again so live reads can catch up.
-  Future<void> refresh();
-
   /// Closes the browser's side of the session. The phone keeps its data.
   Future<void> close();
 }

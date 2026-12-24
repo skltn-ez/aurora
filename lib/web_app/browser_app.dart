@@ -51,6 +51,11 @@ class _BrowserAppState extends State<BrowserApp> {
   late BrowserHistory _history;
   StreamSubscription<BrowserLinkState>? _sub;
   BrowserSession? _session;
+  BrowserEnv? _env;
+
+  /// The link dropped since [_session] was opened. Its database is dead, so
+  /// the next connection needs a new session. The pages stay as they were.
+  bool _stale = false;
   bool _opening = false;
   bool _closed = false;
 
@@ -74,19 +79,23 @@ class _BrowserAppState extends State<BrowserApp> {
 
   void _onLink(BrowserLinkState next) {
     if (!mounted) return;
+    if (next.stage != BrowserLinkStage.connected) _stale = true;
     setState(() => _state = next);
     _syncSession();
   }
 
   Future<void> _syncSession() async {
     if (_state.stage == BrowserLinkStage.connected) {
-      if (_session != null || _opening) return;
+      if ((_session != null && !_stale) || _opening) return;
       _opening = true;
+      _stale = false;
       final BrowserSession? session;
       try {
         session = await widget.openSession(widget.link);
       } catch (_) {
-        if (!_closed) _opening = false;
+        _opening = false;
+        // The link may have dropped and come back while this one opened.
+        if (mounted && _stale) unawaited(_syncSession());
         return;
       }
       if (!mounted || _closed) {
@@ -94,18 +103,32 @@ class _BrowserAppState extends State<BrowserApp> {
         return;
       }
       _opening = false;
-      if (session == null || _state.stage != BrowserLinkStage.connected) {
+      if (session == null || _stale) {
         if (session != null) unawaited(session.close());
+        if (_stale) unawaited(_syncSession());
         return;
       }
-      setState(() => _session = session);
+      final BrowserSession? old = _session;
+      setState(() => _setSession(session));
+      if (old != null) unawaited(old.close());
       return;
     }
     if (_state.stage != BrowserLinkStage.lost && _session != null) {
       final BrowserSession old = _session!;
-      _session = null;
+      _setSession(null);
       unawaited(old.close());
     }
+  }
+
+  void _setSession(BrowserSession? session) {
+    _session = session;
+    _env = session == null
+        ? null
+        : BrowserEnv(
+            session: session,
+            link: widget.link,
+            picker: widget.photoPicker,
+          );
   }
 
   Brightness get _platformBrightness =>
@@ -134,11 +157,7 @@ class _BrowserAppState extends State<BrowserApp> {
         home: GatePage(link: widget.link, state: shown),
       );
     }
-    final BrowserEnv env = BrowserEnv(
-      session: session,
-      link: widget.link,
-      picker: widget.photoPicker,
-    );
+    final BrowserEnv env = _env!;
     return env.scope(
       child: _ConnectedRoot(
         link: widget.link,

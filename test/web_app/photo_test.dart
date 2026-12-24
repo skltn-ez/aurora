@@ -49,7 +49,7 @@ void main() {
       },
     );
     await pumpConnected(tester, hash: '#/money', picker: picker);
-    await tester.tap(find.text('Scan a receipt'));
+    await tester.tap(find.text('Add a receipt'));
     await flush(tester);
     expect(asked, 1);
     expect(find.byType(Dialog), findsOneWidget);

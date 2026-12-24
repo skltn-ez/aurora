@@ -22,7 +22,7 @@ class PhotoFlow {
     required this.food,
   });
 
-  final RemoteAgent remote;
+  final AiAgent remote;
   final SettingsRepository settings;
   final AppClock ctx;
   final ActionRunner runner;

@@ -108,7 +108,7 @@ class AssistantEngine implements Assistant {
 
   final AuroraDatabase db;
   final AppClock ctx;
-  final RemoteAgent remote;
+  final AiAgent remote;
   final SettingsRepository settings;
   final ChatRepository chat;
   final TaskRepository tasks;

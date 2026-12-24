@@ -189,18 +189,12 @@ class FakeSession implements BrowserSession {
   final List<SessionCalendar> _calendars;
   final StreamController<List<SessionCalendar>> _calendarChanges =
       StreamController<List<SessionCalendar>>.broadcast();
-  int refreshes = 0;
   bool closed = false;
 
   @override
   Stream<List<SessionCalendar>> get calendars async* {
     yield _calendars;
     yield* _calendarChanges.stream;
-  }
-
-  @override
-  Future<void> refresh() async {
-    refreshes++;
   }
 
   @override
@@ -250,13 +244,16 @@ Future<void> pumpBrowser(
   WidgetTester tester, {
   required FakeBrowserLink link,
   required FakeSession session,
+  List<FakeSession> later = const <FakeSession>[],
   MemoryBrowserHistory? history,
   BrowserPhotoPicker? picker,
 }) async {
+  final List<FakeSession> next = <FakeSession>[session, ...later];
   await tester.pumpWidget(
     BrowserApp(
       link: link,
-      openSession: (BrowserLink _) => session,
+      openSession: (BrowserLink _) =>
+          next.length > 1 ? next.removeAt(0) : next.first,
       history: history,
       photoPicker: picker,
     ),
@@ -276,6 +273,7 @@ pumpConnected(
   double textScale = 1.0,
   Brightness brightness = Brightness.light,
   BrowserPhotoPicker? picker,
+  List<FakeSession> later = const <FakeSession>[],
 }) async {
   useDesktop(tester, size: size, textScale: textScale, brightness: brightness);
   final FakeBrowserLink link = FakeBrowserLink(
@@ -287,6 +285,7 @@ pumpConnected(
     tester,
     link: link,
     session: session,
+    later: later,
     history: history,
     picker: picker,
   );

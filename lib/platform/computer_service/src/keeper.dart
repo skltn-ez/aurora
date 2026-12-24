@@ -110,6 +110,15 @@ class ComputerServiceKeeper {
     return null;
   }
 
+  /// Stops watching after the service has caught up with the link, so a link
+  /// that was just turned off leaves no notification behind.
+  Future<void> close() async {
+    if (_disposed) return;
+    _onState(link.state);
+    await _tail;
+    dispose();
+  }
+
   /// Stops watching. The service itself ends with the app task.
   void dispose() {
     _disposed = true;

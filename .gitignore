@@ -15,3 +15,7 @@ android/key.properties
 
 # Test APKs built on this PC
 /test-builds/
+
+# The browser version, made by tool/build_web_bundle.dart
+/assets/web/aurora_web.bin
+/assets/web/version.txt

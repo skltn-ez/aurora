@@ -4,7 +4,6 @@ library;
 
 import 'dart:async';
 
-import 'package:aurora/app_providers.dart';
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/data/data.dart';
 import 'package:aurora/link/link_ports.dart';
@@ -20,7 +19,6 @@ import 'package:aurora/ui/today/today_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../ui/today/agenda_data.dart' show groupsProvider;
 import '../ui/shared/shared.dart';
 import 'browser_env.dart';
 import 'browser_history.dart';
@@ -97,18 +95,6 @@ class _WebShellState extends ConsumerState<WebShell> {
   }
 
   @override
-  void didUpdateWidget(covariant WebShell oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.state.stage == BrowserLinkStage.lost &&
-        widget.state.stage == BrowserLinkStage.connected) {
-      unawaited(widget.env.session.refresh());
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _refreshStreams();
-      });
-    }
-  }
-
-  @override
   void dispose() {
     unawaited(_historySub?.cancel());
     _talkFocus.dispose();
@@ -117,21 +103,6 @@ class _WebShellState extends ConsumerState<WebShell> {
   }
 
   bool get _linked => widget.state.stage == BrowserLinkStage.connected;
-
-  void _refreshStreams() {
-    ref.invalidate(settingsProvider);
-    ref.invalidate(taskRepositoryProvider);
-    ref.invalidate(habitRepositoryProvider);
-    ref.invalidate(foodRepositoryProvider);
-    ref.invalidate(moneyRepositoryProvider);
-    ref.invalidate(wishRepositoryProvider);
-    ref.invalidate(calendarRepositoryProvider);
-    ref.invalidate(chatRepositoryProvider);
-    ref.invalidate(suggestionRepositoryProvider);
-    ref.invalidate(historyRepositoryProvider);
-    ref.invalidate(memoryRepositoryProvider);
-    ref.invalidate(groupsProvider);
-  }
 
   void _onHash(String hash) {
     final ({String page, String? pane}) next = parseWebHash(hash);

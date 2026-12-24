@@ -1,9 +1,11 @@
+import 'package:aurora/app_providers.dart';
 import 'package:aurora/link/link_ports.dart';
 import 'package:aurora/ui/money/money_page.dart';
 import 'package:aurora/ui/talk/talk_page.dart';
 import 'package:aurora/web_app/side_menu.dart';
 import 'package:aurora/web_app/web_buttons.dart';
 import 'package:aurora/web_app/web_shell.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,8 +15,14 @@ void main() {
   testWidgets('lost dims the page and Talk, keeps opened pages and retries', (
     WidgetTester tester,
   ) async {
+    final FakeSession second = FakeSession();
+    addTearDown(() => tester.runAsync(second.dispose));
     final ({FakeBrowserLink link, FakeSession session, dynamic history}) app =
-        await pumpConnected(tester, hash: '#/money');
+        await pumpConnected(
+          tester,
+          hash: '#/money',
+          later: <FakeSession>[second],
+        );
     expect(find.byType(MoneyPage), findsOneWidget);
 
     final Finder box = find.descendant(
@@ -68,7 +76,13 @@ void main() {
 
     app.link.emit(const BrowserLinkState(BrowserLinkStage.connected));
     await flush(tester);
-    expect(app.session.refreshes, 1);
+    // The old database is dead after a drop: the pages read the new one.
+    expect(app.session.closed, isTrue);
+    expect(second.closed, isFalse);
+    final ProviderContainer container = ProviderScope.containerOf(
+      tester.element(find.byType(MoneyPage)),
+    );
+    expect(container.read(databaseProvider), same(second.db));
     expect(find.byType(MoneyPage), findsOneWidget);
     expect(find.text("I can't reach your phone"), findsNothing);
     final TextField field = tester.widget<TextField>(box);

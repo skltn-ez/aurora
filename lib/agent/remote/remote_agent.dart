@@ -2,6 +2,7 @@
 /// Gemini. No server. Falls back to the built-in parser when it cannot answer.
 library;
 
+export 'src/ai_agent.dart';
 export 'src/ai_common.dart';
 export 'src/key_vault.dart';
 export 'src/output_parsing.dart'
