@@ -314,7 +314,8 @@ extension _ServiceAnswers on AssistantEngine {
 
     add(s.title, MarkKind.title);
     add(s.time, MarkKind.time);
-    add(s.amount, MarkKind.amount);
+    // Counts such as "8 glasses" stay peach. Only money gets its own colour.
+    add(s.amount, r is MoneyResult ? MarkKind.money : MarkKind.amount);
     found.sort((a, b) => a.start.compareTo(b.start));
     final out = <TextMark>[];
     var last = 0;

@@ -106,4 +106,42 @@ void main() {
     expect(_plain('1. '), '1.');
     expect(_plain('**a **b** c**'), 'a b c');
   });
+
+  group('money amounts', () {
+    List<String> found(String text, String currency) => findMoneySpans(
+      text,
+      currency,
+    ).map((MoneySpan s) => s.textIn(text)).toList();
+
+    test('finds currency before and after the number', () {
+      expect(found('Rs 2,000 left this month', 'Rs'), <String>['Rs 2,000']);
+      expect(found('Rs2,000 left', 'Rs'), <String>['Rs2,000']);
+      expect(found('Rs. 1,250.50 left', 'Rs'), <String>['Rs. 1,250.50']);
+      expect(found('2,000 Rs left', 'Rs'), <String>['2,000 Rs']);
+      expect(found('20.50 USD left', 'USD'), <String>['20.50 USD']);
+      expect(found('USD 1,000 left', 'USD'), <String>['USD 1,000']);
+      expect(found('\$12.50 left', '\$'), <String>['\$12.50']);
+      expect(found('about €1,234.56 left', '€'), <String>['€1,234.56']);
+    });
+
+    test('never plain numbers, dates, times, phones or calories', () {
+      expect(found('2,000 left this month', 'Rs'), isEmpty);
+      expect(found('2026-12-24 and 24/12/2026', 'Rs'), isEmpty);
+      expect(found('at 2:00 pm on 24 Dec', 'Rs'), isEmpty);
+      expect(found('call 98765 43210', 'Rs'), isEmpty);
+      expect(found('2,000 kcal and 20 min', 'Rs'), isEmpty);
+      expect(found('Rs 2,0000', 'Rs'), isEmpty);
+      expect(found('Mars 2,000', 'Rs'), isEmpty);
+    });
+
+    test('counts each amount once and keeps its position', () {
+      const String text = 'Rs 2,000 left and Rs 500 spent';
+      final List<MoneySpan> spans = findMoneySpans(text, 'Rs');
+      expect(spans, hasLength(2));
+      expect(spans[0].textIn(text), 'Rs 2,000');
+      expect(spans[1].textIn(text), 'Rs 500');
+      expect(spans[0].start, text.indexOf('Rs 2,000'));
+      expect(spans[1].start, text.indexOf('Rs 500'));
+    });
+  });
 }

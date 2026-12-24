@@ -25,6 +25,8 @@ class AuroraColors {
     required this.track,
     required this.blue,
     required this.peach,
+    required this.money,
+    required this.moneyInk,
     required this.redsoft,
     required this.redink,
     required this.red,
@@ -73,6 +75,10 @@ class AuroraColors {
   final Color track;
   final Color blue;
   final Color peach;
+
+  /// The soft highlight behind amounts of money, and the ink on it.
+  final Color money;
+  final Color moneyInk;
   final Color redsoft;
   final Color redink;
   final Color red;
@@ -131,6 +137,8 @@ class AuroraColors {
     track: Color(0xFFE4E6EA),
     blue: Color(0xFFCFE0FF),
     peach: Color(0xFFFFD9AE),
+    money: Color(0xFFE4F6B5),
+    moneyInk: Color(0xFF243300),
     redsoft: Color(0xFFFBE3DD),
     redink: Color(0xFF8A2410),
     red: Color(0xFFA32A12),
@@ -181,6 +189,8 @@ class AuroraColors {
     track: Color(0xFF34383E),
     blue: Color(0xFF22355C),
     peach: Color(0xFF5C3B14),
+    money: Color(0xFF2E3D12),
+    moneyInk: Color(0xFFD6F0A4),
     redsoft: Color(0xFF4A231B),
     redink: Color(0xFFFFB4A3),
     red: Color(0xFFFF8E75),
@@ -232,6 +242,8 @@ class AuroraColors {
       track: c(a.track, b.track),
       blue: c(a.blue, b.blue),
       peach: c(a.peach, b.peach),
+      money: c(a.money, b.money),
+      moneyInk: c(a.moneyInk, b.moneyInk),
       redsoft: c(a.redsoft, b.redsoft),
       redink: c(a.redink, b.redink),
       red: c(a.red, b.red),
@@ -284,6 +296,8 @@ class AuroraColors {
     Color? track,
     Color? blue,
     Color? peach,
+    Color? money,
+    Color? moneyInk,
     Color? redsoft,
     Color? redink,
     Color? red,
@@ -332,6 +346,8 @@ class AuroraColors {
       track: track ?? this.track,
       blue: blue ?? this.blue,
       peach: peach ?? this.peach,
+      money: money ?? this.money,
+      moneyInk: moneyInk ?? this.moneyInk,
       redsoft: redsoft ?? this.redsoft,
       redink: redink ?? this.redink,
       red: red ?? this.red,
@@ -647,6 +663,8 @@ class AuroraTheme extends ThemeExtension<AuroraTheme> {
   Color get track => colors.track;
   Color get blue => colors.blue;
   Color get peach => colors.peach;
+  Color get money => colors.money;
+  Color get moneyInk => colors.moneyInk;
   Color get redsoft => colors.redsoft;
   Color get redink => colors.redink;
   Color get red => colors.red;

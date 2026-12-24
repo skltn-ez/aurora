@@ -9,14 +9,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app_providers.dart';
 import '../../assistant/assistant.dart';
+import '../../assistant/cards.dart' show formatMinor;
 import '../../assistant/timer_state.dart';
 import '../../data/data.dart';
 import '../../platform/reminders/reminders.dart' show NotificationAccess;
+import '../money/money_providers.dart';
 import '../settings/settings_services.dart';
 import '../shared/shared.dart';
+import 'talk_money.dart';
+
+final _billsProvider = StreamProvider<List<Bill>>(
+  (ref) => ref.watch(moneyRepositoryProvider).watchBills(),
+);
 
 /// Something Aurora added or wants to add.
-class TalkCardView extends StatelessWidget {
+class TalkCardView extends ConsumerWidget {
   const TalkCardView({
     super.key,
     required this.entry,
@@ -36,14 +43,31 @@ class TalkCardView extends StatelessWidget {
 
   static const double _width = 300;
 
+  Bill? _billFor(WidgetRef ref) {
+    final String? taskId = entry.targetId;
+    if (taskId == null) return null;
+    if (entry.kind != CardKind.task && entry.kind != CardKind.change) {
+      return null;
+    }
+    final List<Bill>? bills = ref.watch(_billsProvider).value;
+    if (bills == null) return null;
+    for (final Bill bill in bills) {
+      if (bill.taskId == taskId) return bill;
+    }
+    return null;
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
     final CardState state = faded ? CardState.undone : entry.state;
     final bool live = state == CardState.added;
     final bool asking = state == CardState.asking;
     final bool gone = state == CardState.undone || state == CardState.declined;
+    final String currency = ref.watch(currencyProvider);
+    final Bill? bill = _billFor(ref);
+    final String title = _billTitle(entry.title, bill);
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -72,30 +96,31 @@ class TalkCardView extends StatelessWidget {
                 style: theme.text.body15.copyWith(color: c.mute),
               ),
               const SizedBox(height: 10),
-              Text.rich(
-                TextSpan(
-                  style: theme.text.title18.copyWith(color: c.ink),
-                  children: <InlineSpan>[
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.baseline,
-                      baseline: TextBaseline.alphabetic,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: c.blue,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          entry.title,
-                          style: theme.text.title18.copyWith(color: c.ink),
-                        ),
-                      ),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: <Widget>[
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
                     ),
-                  ],
-                ),
+                    decoration: BoxDecoration(
+                      color: c.blue,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      title,
+                      style: theme.text.title18.copyWith(color: c.ink),
+                    ),
+                  ),
+                  if (bill != null)
+                    TalkMoneyChip(
+                      text: formatMinor(bill.amountMinor, currency),
+                      style: theme.text.title18,
+                    ),
+                ],
               ),
               const SizedBox(height: 4),
               Row(
@@ -115,15 +140,27 @@ class TalkCardView extends StatelessWidget {
                                 : c.peach,
                             borderRadius: BorderRadius.circular(6),
                           ),
-                          child: Text(
-                            entry.detail,
-                            style: theme.text.body15Medium.copyWith(
-                              color: entry.kind == CardKind.meal
-                                  ? c.mute2
-                                  : c.ink,
-                            ),
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
+                          child: Semantics(
+                            label: entry.detail,
+                            excludeSemantics: true,
+                            child: entry.kind == CardKind.meal
+                                ? Text(
+                                    entry.detail,
+                                    style: theme.text.body15Medium.copyWith(
+                                      color: c.mute2,
+                                    ),
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
+                                  )
+                                : TalkMoneyText(
+                                    text: entry.detail,
+                                    style: theme.text.body15Medium.copyWith(
+                                      color: c.ink,
+                                    ),
+                                    currency: currency,
+                                    maxLines: 4,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                           ),
                         ),
                       ),
@@ -504,6 +541,24 @@ class _TalkTimerCardState extends ConsumerState<TalkTimerCard>
       ),
     ];
   }
+}
+
+/// The card title without a trailing bracketed number that is the bill's own
+/// amount. The stored title is never changed.
+String _billTitle(String title, Bill? bill) {
+  if (bill == null) return title;
+  final RegExpMatch? match = RegExp(r'^(.*?)\s*\(\s*([^()]*?)\s*\)\s*$')
+      .firstMatch(title);
+  if (match == null) return title;
+  final RegExpMatch? number = RegExp(r'([0-9][0-9,]*(?:\.[0-9]+)?)')
+      .firstMatch(match.group(2)!);
+  if (number == null) return title;
+  final double? value = double.tryParse(number.group(1)!.replaceAll(',', ''));
+  if (value == null || (value * 100).round() != bill.amountMinor) {
+    return title;
+  }
+  final String head = match.group(1)!.trim();
+  return head.isEmpty ? title : head;
 }
 
 class _TimerButton extends StatelessWidget {

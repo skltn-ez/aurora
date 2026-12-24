@@ -601,6 +601,7 @@ List<TextMark> _marks(Object? raw, int length) {
       'title' => MarkKind.title,
       'time' => MarkKind.time,
       'amount' => MarkKind.amount,
+      'money' => MarkKind.money,
       _ => null,
     };
     if (kind == null) return const [];

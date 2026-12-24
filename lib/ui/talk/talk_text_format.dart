@@ -24,6 +24,73 @@ final class TalkBlock {
   String get plainText => spans.map((TalkSpan s) => s.text).join();
 }
 
+/// A half-open range of an amount written with a currency.
+final class MoneySpan {
+  const MoneySpan(this.start, this.end);
+
+  final int start;
+  final int end;
+
+  String textIn(String source) => source.substring(start, end);
+
+  @override
+  bool operator ==(Object other) =>
+      other is MoneySpan && other.start == start && other.end == end;
+
+  @override
+  int get hashCode => Object.hash(start, end);
+
+  @override
+  String toString() => 'MoneySpan($start, $end)';
+}
+
+/// Finds amounts written with [currency] in [text], before or after the
+/// number, with thousands separators and decimals.
+///
+/// A plain number, date, time, phone number or calorie count never matches,
+/// because the currency has to sit right next to the number.
+List<MoneySpan> findMoneySpans(String text, String currency) {
+  final String cur = currency.trim();
+  if (text.isEmpty || cur.isEmpty) return const <MoneySpan>[];
+  final String token =
+      RegExp.escape(cur) + (RegExp(r'^[A-Za-z]+$').hasMatch(cur) ? r'\.?' : '');
+  const String number = r'(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?';
+  final List<MoneySpan> found = <MoneySpan>[];
+  void collect(RegExp pattern) {
+    for (final RegExpMatch m in pattern.allMatches(text)) {
+      found.add(MoneySpan(m.start, m.end));
+    }
+  }
+
+  collect(
+    RegExp(
+      '(?<![A-Za-z0-9])$token[ \\t]*$number(?!\\d|,\\d|\\.\\d|:\\d)',
+      caseSensitive: false,
+    ),
+  );
+  collect(
+    RegExp(
+      '(?<![\\d.,:/-])$number(?!\\d|,\\d|\\.\\d|:\\d)[ \\t]*$token(?!'
+      '[A-Za-z0-9])',
+      caseSensitive: false,
+    ),
+  );
+  if (found.isEmpty) return const <MoneySpan>[];
+  found.sort((MoneySpan a, MoneySpan b) {
+    final int byStart = a.start.compareTo(b.start);
+    if (byStart != 0) return byStart;
+    return b.end.compareTo(a.end);
+  });
+  final List<MoneySpan> out = <MoneySpan>[];
+  var last = -1;
+  for (final MoneySpan span in found) {
+    if (span.start < last) continue;
+    out.add(span);
+    last = span.end;
+  }
+  return out;
+}
+
 final RegExp _tableSeparator = RegExp(r'^\|?[\s:|-]*-{2,}[\s:|-]*\|?$');
 
 /// Reads the light formatting of an answer into blocks.

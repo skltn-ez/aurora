@@ -109,7 +109,7 @@ final class UserEntry extends ChatEntry {
   final bool canFix;
 }
 
-enum MarkKind { title, time, amount }
+enum MarkKind { title, time, amount, money }
 
 /// A half-open range in [UserEntry.text]. Marks never overlap.
 final class TextMark {

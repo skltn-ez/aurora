@@ -24,6 +24,8 @@ final Map<String, Color Function(AuroraColors)> _fixed =
       'redink': (AuroraColors c) => c.redink,
       'blue': (AuroraColors c) => c.blue,
       'peach': (AuroraColors c) => c.peach,
+      'money': (AuroraColors c) => c.money,
+      'moneyInk': (AuroraColors c) => c.moneyInk,
       'alertBlue': (AuroraColors c) => c.alertBlue,
       'alertBlueDeep': (AuroraColors c) => c.alertBlueDeep,
       'white': (AuroraColors c) => c.white,
@@ -62,10 +64,47 @@ void main() {
             greaterThanOrEqualTo(4.5),
             reason: 'white on accent',
           );
+          expect(
+            _contrast(c.moneyInk, c.money),
+            greaterThanOrEqualTo(4.5),
+            reason: 'moneyInk on money',
+          );
         });
       }
     }
   });
+
+  test('money is clearly different from the habit green in every look', () {
+    for (final Brightness brightness in Brightness.values) {
+      for (final AuroraLook look in AuroraLook.values) {
+        final AuroraColors c = look.colors(brightness);
+        expect(c.money, isNot(c.pale), reason: '${look.name} money bg');
+        expect(c.money, isNot(c.green), reason: '${look.name} money bg');
+        expect(c.moneyInk, isNot(c.gtext), reason: '${look.name} money ink');
+        expect(c.moneyInk, isNot(c.green), reason: '${look.name} money ink');
+        final double moneyHue = HSVColor.fromColor(c.money).hue;
+        final double habitHue = HSVColor.fromColor(c.pale).hue;
+        final double apart = (moneyHue - habitHue).abs();
+        expect(
+          apart > 180 ? 360 - apart : apart,
+          greaterThan(30),
+          reason: '${look.name} ${brightness.name} hue',
+        );
+      }
+    }
+  });
+
+  test(
+    'money is pale with dark ink in light and deep with light ink in dark',
+    () {
+      final AuroraColors light = AuroraColors.light;
+      final AuroraColors dark = AuroraColors.dark;
+      expect(light.money.computeLuminance(), greaterThan(0.5));
+      expect(light.moneyInk.computeLuminance(), lessThan(0.2));
+      expect(dark.money.computeLuminance(), lessThan(0.2));
+      expect(dark.moneyInk.computeLuminance(), greaterThan(0.5));
+    },
+  );
 
   test('fixed colours are the same in every look of one brightness', () {
     for (final Brightness brightness in Brightness.values) {

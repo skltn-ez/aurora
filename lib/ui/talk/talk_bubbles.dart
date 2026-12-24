@@ -2,15 +2,18 @@
 /// Aurora's plain answers and the "Working on it" line.
 library;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../assistant/assistant.dart';
+import '../money/money_providers.dart';
 import '../shared/shared.dart';
 import 'talk_fix.dart';
+import 'talk_money.dart';
 import 'talk_text_format.dart';
 
 /// A user bubble: dark pill, right aligned, with the understood parts
-/// highlighted — titles blue, times and amounts peach.
+/// highlighted — titles blue, money green, and times and counts peach.
 class TalkUserBubble extends StatelessWidget {
   const TalkUserBubble({
     super.key,
@@ -46,7 +49,12 @@ class TalkUserBubble extends StatelessWidget {
       if (mark.start > i) {
         out.add(TextSpan(text: entry.text.substring(i, mark.start)));
       }
-      final Color bg = mark.kind == MarkKind.title ? c.blue : c.peach;
+      final Color bg = switch (mark.kind) {
+        MarkKind.title => c.blue,
+        MarkKind.money => c.money,
+        MarkKind.time || MarkKind.amount => c.peach,
+      };
+      final Color fg = mark.kind == MarkKind.money ? c.moneyInk : c.ink;
       out.add(
         WidgetSpan(
           alignment: PlaceholderAlignment.baseline,
@@ -59,7 +67,7 @@ class TalkUserBubble extends StatelessWidget {
             ),
             child: Text(
               entry.text.substring(mark.start, end),
-              style: base.copyWith(color: c.ink),
+              style: base.copyWith(color: fg),
             ),
           ),
         ),
@@ -91,10 +99,14 @@ class TalkUserBubble extends StatelessWidget {
             bottomRight: Radius.circular(6),
           ),
         ),
-        child: Text.rich(
-          TextSpan(
-            style: theme.text.talkBubble.copyWith(color: c.onpill),
-            children: _spans(context),
+        child: Semantics(
+          label: entry.text,
+          excludeSemantics: true,
+          child: Text.rich(
+            TextSpan(
+              style: theme.text.talkBubble.copyWith(color: c.onpill),
+              children: _spans(context),
+            ),
           ),
         ),
       ),
@@ -115,7 +127,7 @@ class TalkUserBubble extends StatelessWidget {
 }
 
 /// A plain Aurora answer, with an optional button underneath.
-class TalkTextBubble extends StatelessWidget {
+class TalkTextBubble extends ConsumerWidget {
   const TalkTextBubble({super.key, required this.entry, this.onAction});
 
   final TextEntry entry;
@@ -126,9 +138,10 @@ class TalkTextBubble extends StatelessWidget {
   static const double _maxWidth = 300;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final String currency = ref.watch(currencyProvider);
     final TextStyle base = theme.text.talkBubble.copyWith(color: c.ink);
     final List<TalkBlock> blocks = parseTalkText(entry.text);
     return Align(
@@ -163,7 +176,11 @@ class TalkTextBubble extends StatelessWidget {
                             ? 8
                             : 10,
                       ),
-                    _TalkBlockView(block: blocks[i], style: base),
+                    _TalkBlockView(
+                      block: blocks[i],
+                      style: base,
+                      currency: currency,
+                    ),
                   ],
                 ],
               ),
@@ -209,38 +226,100 @@ class TalkTextBubble extends StatelessWidget {
 /// One formatted block of an answer. List rows use a fixed marker column so
 /// wrapped lines hang under the words, not under the marker.
 class _TalkBlockView extends StatelessWidget {
-  const _TalkBlockView({required this.block, required this.style});
+  const _TalkBlockView({
+    required this.block,
+    required this.style,
+    required this.currency,
+  });
 
   final TalkBlock block;
   final TextStyle style;
+  final String currency;
 
-  List<InlineSpan> _spans() => <InlineSpan>[
-    for (final TalkSpan span in block.spans)
-      TextSpan(
-        text: span.text,
-        style: span.bold ? const TextStyle(fontWeight: FontWeight.w500) : null,
-      ),
-  ];
+  List<InlineSpan> _spans() {
+    final List<InlineSpan> out = <InlineSpan>[];
+    for (final TalkSpan span in block.spans) {
+      final TextStyle spanStyle = span.bold
+          ? style.copyWith(fontWeight: FontWeight.w500)
+          : style;
+      final List<MoneySpan> money = findMoneySpans(span.text, currency);
+      if (money.isEmpty) {
+        out.add(
+          TextSpan(
+            text: span.text,
+            style: span.bold
+                ? const TextStyle(fontWeight: FontWeight.w500)
+                : null,
+          ),
+        );
+        continue;
+      }
+      var i = 0;
+      for (final MoneySpan part in money) {
+        if (part.start > i) {
+          out.add(
+            TextSpan(
+              text: span.text.substring(i, part.start),
+              style: span.bold
+                  ? const TextStyle(fontWeight: FontWeight.w500)
+                  : null,
+            ),
+          );
+        }
+        out.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: TalkMoneyChip(
+              text: span.text.substring(part.start, part.end),
+              style: spanStyle,
+            ),
+          ),
+        );
+        i = part.end;
+      }
+      if (i < span.text.length) {
+        out.add(
+          TextSpan(
+            text: span.text.substring(i),
+            style: span.bold
+                ? const TextStyle(fontWeight: FontWeight.w500)
+                : null,
+          ),
+        );
+      }
+    }
+    return out;
+  }
 
   @override
   Widget build(BuildContext context) {
     if (block.kind == TalkBlockKind.listItem) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          SizedBox(width: 22, child: Text(block.marker, style: style)),
-          Expanded(
-            child: Text.rich(TextSpan(style: style, children: _spans())),
-          ),
-        ],
+      return Semantics(
+        label: '${block.marker} ${block.plainText}',
+        excludeSemantics: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            SizedBox(width: 22, child: Text(block.marker, style: style)),
+            Expanded(
+              child: Text.rich(TextSpan(style: style, children: _spans())),
+            ),
+          ],
+        ),
       );
     }
-    return Text.rich(
-      TextSpan(
-        style: block.kind == TalkBlockKind.heading
-            ? style.copyWith(fontWeight: FontWeight.w500)
-            : style,
-        children: _spans(),
+    return Semantics(
+      header: block.kind == TalkBlockKind.heading,
+      label: block.plainText,
+      excludeSemantics: true,
+      child: Text.rich(
+        TextSpan(
+          style: block.kind == TalkBlockKind.heading
+              ? style.copyWith(fontWeight: FontWeight.w500)
+              : style,
+          children: _spans(),
+        ),
       ),
     );
   }

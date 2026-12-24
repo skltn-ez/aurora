@@ -8,8 +8,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_providers.dart';
 import '../../assistant/assistant.dart';
 import '../../data/data.dart';
+import '../money/money_providers.dart';
 import '../shared/shared.dart';
 import '../today/today_toast.dart';
+import 'talk_money.dart';
 
 final _tasksDayProvider = StreamProvider.family<List<TaskOccurrence>, String>(
   (ref, day) => ref.watch(taskRepositoryProvider).watchDay(day),
@@ -123,6 +125,7 @@ class _TalkListCardState extends ConsumerState<TalkListCard> {
     final AuroraColors c = theme.colors;
     final TalkList list = _list;
     final String day = list.day;
+    final String currency = ref.watch(currencyProvider);
 
     // Null until the first answer of a stream, so no row looks deleted while
     // it loads.
@@ -197,9 +200,12 @@ class _TalkListCardState extends ConsumerState<TalkListCard> {
           children: <Widget>[
             Semantics(
               header: true,
-              child: Text(
-                list.heading,
+              label: list.heading,
+              excludeSemantics: true,
+              child: TalkMoneyText(
+                text: list.heading,
                 style: theme.text.title18.copyWith(color: c.ink),
+                currency: currency,
               ),
             ),
             const SizedBox(height: 6),
@@ -302,6 +308,7 @@ class _TalkListCardState extends ConsumerState<TalkListCard> {
     final Widget content = _RowBody(
       title: row.title,
       right: right,
+      rightIsMoney: row.type == TalkListRowType.expense,
       done: done && row.type == TalkListRowType.task,
       struck: done && row.type == TalkListRowType.task,
     );
@@ -365,12 +372,14 @@ class _RowBody extends StatelessWidget {
   const _RowBody({
     required this.title,
     required this.right,
+    required this.rightIsMoney,
     required this.done,
     required this.struck,
   });
 
   final String title;
   final String? right;
+  final bool rightIsMoney;
   final bool done;
   final bool struck;
 
@@ -396,7 +405,7 @@ class _RowBody extends StatelessWidget {
         );
         final Widget? rightWidget = right == null || right!.isEmpty
             ? null
-            : _RightChip(text: right!);
+            : _RightChip(text: right!, money: rightIsMoney);
         if (stacked) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -431,9 +440,10 @@ class _RowBody extends StatelessWidget {
 }
 
 class _RightChip extends StatelessWidget {
-  const _RightChip({required this.text});
+  const _RightChip({required this.text, this.money = false});
 
   final String text;
+  final bool money;
 
   @override
   Widget build(BuildContext context) {
@@ -442,10 +452,15 @@ class _RightChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
-        color: c.peach,
+        color: money ? c.money : c.peach,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Text(text, style: theme.text.body15Medium.copyWith(color: c.ink)),
+      child: Text(
+        text,
+        style: theme.text.body15Medium.copyWith(
+          color: money ? c.moneyInk : c.ink,
+        ),
+      ),
     );
   }
 }
