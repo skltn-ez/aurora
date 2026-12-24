@@ -103,6 +103,11 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 24 Dec | 80b Talk opens in the box | Agentastic, Particle-1, high | screens | yes | late voice events can not touch the box; many tests | |
 | 24 Dec | 80c live Deepgram words | Agentastic, Particle-1, high | logic | yes, with a small fix | a connection that opened late stayed open | |
 | 24 Dec | 81 playful greetings | Agentastic, Particle-1, high | screens | yes | 38 more lines added afterwards | |
+| 24 Dec | 83 easier-to-read lists in Talk | Agentastic, Particle-1, high | logic and screens | yes, with fixes | totals counted only the first 30 rows, and a weekday for past meals meant the next one | |
+| 24 Dec | 84 see-through bars in Talk | Agentastic, Particle-1, high | screens | yes | measured the bars instead of guessing, kept the scroll place | |
+| 24 Dec | 85 suggestions that fit, "Did you mean" | Agentastic, Particle-1, high | logic | yes, with fixes | matching names by sound is careful; three suggestions got no useful answer without an AI key, though the brief ruled that out | |
+| 24 Dec | 86 money in green | Agentastic, Particle-1, high | screens | yes | finds amounts without marking dates, times or calories | |
+| 24 Dec | 87a Wishlist data and sums | Agentastic, Particle-1, high | logic | yes, with fixes | sums matched the worked example; indexes were missing for updated phones, and deleting a wish could change the budget wrongly | |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

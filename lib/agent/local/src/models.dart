@@ -555,6 +555,7 @@ enum QuestionKind {
   foodLeft,
   budgetLeft,
   weekSummary,
+  billsDue,
 }
 
 final class Question extends LocalAgentResult {

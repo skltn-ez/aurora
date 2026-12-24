@@ -53,19 +53,21 @@ class WishRepository {
   Future<Wish?> wishById(String id) =>
       (db.select(db.wishes)..where((w) => w.id.equals(id))).getSingleOrNull();
 
+  /// Oldest first. Two saved at the same moment keep the order they were
+  /// added in.
   Future<List<WishEntry>> entriesForWish(String wishId) =>
       (db.select(db.wishEntries)
             ..where((e) => e.wishId.equals(wishId))
             ..orderBy([
               (e) => OrderingTerm.asc(e.madeAtUtc),
-              (e) => OrderingTerm.asc(e.id),
+              (e) => OrderingTerm.asc(e.rowId),
             ]))
           .get();
 
   Future<List<WishEntry>> allEntries() =>
       (db.select(db.wishEntries)..orderBy([
             (e) => OrderingTerm.asc(e.madeAtUtc),
-            (e) => OrderingTerm.asc(e.id),
+            (e) => OrderingTerm.asc(e.rowId),
           ]))
           .get();
 

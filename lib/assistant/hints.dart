@@ -49,7 +49,14 @@ class HintSource {
         }
       }
     }
-    return fromData();
+    // What was just asked is not offered again.
+    final said =
+        await (db.select(db.chatMessages)
+              ..where((m) => m.who.equals('me'))
+              ..orderBy([(m) => OrderingTerm.desc(m.seq)])
+              ..limit(1))
+            .get();
+    return fromData(without: said.isEmpty ? null : said.single.body?.trim());
   }
 
   /// Answers a question Aurora asked, using simple rules for the questions
@@ -138,7 +145,7 @@ class HintSource {
   }
 
   /// Suggestions from the user's own data and the time of day.
-  Future<List<String>> fromData() async {
+  Future<List<String>> fromData({String? without}) async {
     final today = ctx.today();
     final hour = ctx.now().hour;
     final out = <String>[];
@@ -161,7 +168,7 @@ class HintSource {
       if (named.length <= maxHintLength) {
         out.add(named);
       } else {
-        out.add('Check off a habit today');
+        out.add('Which habits are left?');
       }
       break;
     }
@@ -206,7 +213,7 @@ class HintSource {
     // Evening: plan the next day.
     if (hour >= 21 || hour < 5) out.add('Plan tomorrow');
 
-    return _clean(out);
+    return _clean(out.where((s) => s != without));
   }
 
   /// The stored suggestions from a chat row's payload, or none when the

@@ -56,6 +56,15 @@ LocalAgentResult? parseQuestion(String text) {
     return const Question(kind: QuestionKind.weekSummary);
   }
 
+  // "What bills are due?", "show my bills".
+  if (RegExp(
+    r'^(?:(?:what|which)\s+bills?\b.{0,30}|(?:show|list|see)\s+(?:me\s+)?'
+    r'(?:my\s+|the\s+)?bills?|(?:my|the)\s+bills?|'
+    r'(?:do\s+i\s+have|are\s+there)\s+(?:any\s+)?bills?\b.{0,30})[?.!]*$',
+  ).hasMatch(low)) {
+    return const Question(kind: QuestionKind.billsDue);
+  }
+
   if (!_questionish(trimmed, low)) {
     return null;
   }

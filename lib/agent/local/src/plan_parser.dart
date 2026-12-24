@@ -42,6 +42,27 @@ final RegExp _planStart = RegExp(
   caseSensitive: false,
 );
 
+final RegExp _logMeal = RegExp(
+  r'^log\s+(?:your|my|a|the)?\s*(breakfast|lunch|dinner|meal|snack)$',
+  caseSensitive: false,
+);
+
+/// "log my lunch" with nothing eaten named: ask what it was. It is neither a
+/// habit nor a task.
+LocalAgentResult? parseMealRequest(String text) {
+  final RegExpMatch? match = _logMeal.firstMatch(
+    text.trim().replaceFirst(RegExp(r'[.!]+$'), ''),
+  );
+  if (match == null) return null;
+  final String meal = match.group(1)!.toLowerCase();
+  return NotUnderstood(
+    asks: true,
+    suggestion:
+        'What did you have? For example "I had rice and dal'
+        '${meal == 'meal' || meal == 'snack' ? '' : ' for $meal'}".',
+  );
+}
+
 /// "plan something for today", "plan my day", "make a plan for tomorrow":
 /// nothing was named, so ask what to plan. A request that names its own thing
 /// ("plan the trip to the lake tomorrow") is left for the task parser.

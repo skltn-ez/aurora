@@ -189,7 +189,7 @@ void main() {
         expect(text.length, lessThanOrEqualTo(40));
         expect(text, isNot(contains('Read a very long')));
       }
-      expect(list, contains('Check off a habit today'));
+      expect(list, contains('Which habits are left?'));
     });
 
     test('an open task today and a bill are offered', () async {
@@ -215,6 +215,35 @@ void main() {
       env.clock.now = DateTime.utc(2025, 12, 22, 12);
 
       expect(await hints(), contains('Log your lunch'));
+    });
+
+    test('every data suggestion gets a real answer without AI', () async {
+      env.clock.now = DateTime.utc(2025, 12, 22, 12);
+      await env.money.addBill(
+        title: 'Internet',
+        amountMinor: 80000,
+        dueDay: '2025-12-23',
+      );
+      final Rig rig = Rig(env);
+      addTearDown(rig.engine.dispose);
+      Future<String> ask(String text) async {
+        await rig.engine.send(text);
+        return textsOf(await rig.chat()).last;
+      }
+
+      expect(
+        await ask('What bills are due?'),
+        'Bills to pay:\n- **Internet**: Rs 800, tomorrow',
+      );
+      expect(await ask('Log your lunch'), contains('What did you have?'));
+      expect(
+        await ask('Which habits are left?'),
+        'No habits are planned today.',
+      );
+      expect(
+        await ask('Plan tomorrow'),
+        contains('What would you like to plan?'),
+      );
     });
 
     test('nothing useful means an empty list', () async {

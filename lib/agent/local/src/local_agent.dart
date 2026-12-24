@@ -143,6 +143,7 @@ class LocalAgent {
 
     final LocalAgentResult? result =
         parseMemory(trimmed) ??
+        parseMealRequest(trimmed) ??
         parseCompleteTask(trimmed) ??
         (_isMoneyRecord(trimmed)
             ? null

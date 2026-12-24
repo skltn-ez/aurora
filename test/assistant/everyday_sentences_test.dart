@@ -686,7 +686,7 @@ void main() {
         const SavedWant(),
       ]);
       await send('do i have any bills due', [
-        const TextWant("I didn't understand"),
+        const TextWant('No bills are due'),
         const SavedWant(),
       ]);
       await send('show me my spending this week', [

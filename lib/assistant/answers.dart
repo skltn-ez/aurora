@@ -35,7 +35,29 @@ class Answers {
     QuestionKind.foodLeft => _foodLeft(),
     QuestionKind.budgetLeft => _budgetLeft(),
     QuestionKind.weekSummary => _week(),
+    QuestionKind.billsDue => _billsDue(),
   };
+
+  /// Every unpaid bill, the earliest first, one line each.
+  Future<String> _billsDue() async {
+    final bills = await money.watchBills(unsettledOnly: true).first;
+    if (bills.isEmpty) return 'No bills are due.';
+    final today = ctx.today();
+    final lines = <String>[];
+    for (final bill in bills.take(8)) {
+      final when = bill.dueDay.compareTo(today) < 0
+          ? 'late, it was due ${_dayHeading(bill.dueDay)}'
+          : bill.dueDay == today
+          ? 'today'
+          : bill.dueDay == addDays(today, 1)
+          ? 'tomorrow'
+          : _dayHeading(bill.dueDay);
+      final cash = await money.cash(bill.amountMinor);
+      lines.add('- **${bill.title}**: $cash, $when');
+    }
+    if (bills.length > 8) lines.add('- And ${bills.length - 8} more in Money');
+    return 'Bills to pay:\n${lines.join('\n')}';
+  }
 
   Future<String> _tomorrow() async {
     final today = ctx.today();
@@ -219,17 +241,18 @@ class Answers {
     final totals = await food.totalsBetween(today, today);
     final eaten = totals.kcal.round();
     final proteinLeft = (proteinGoal - totals.proteinG).round();
+    final protein = proteinLeft > 0
+        ? '$proteinLeft g protein is left.'
+        : 'You have reached your protein goal.';
     if (eaten == 0) {
       return 'Nothing logged yet today, so $goal kcal is left. '
           '$proteinGoal g protein is left.';
     }
     final left = goal - eaten;
     if (left < 0) {
-      return "You are ${-left} kcal over today's goal of $goal. "
-          '$proteinLeft g protein is left.';
+      return "You are ${-left} kcal over today's goal of $goal. $protein";
     }
-    return '$left kcal left today ($eaten of $goal). '
-        '$proteinLeft g protein is left.';
+    return '$left kcal left today ($eaten of $goal). $protein';
   }
 
   Future<String> _budgetLeft() async {
