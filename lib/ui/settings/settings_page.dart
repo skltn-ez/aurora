@@ -14,6 +14,7 @@ import '../../agent/remote/remote_agent.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../../link/link_ports.dart';
+import '../../online/online_ports.dart';
 import '../../platform/reminders/reminders.dart' show NotificationAccess;
 import '../../platform/updates/updates.dart';
 import '../money/money_format.dart';
@@ -27,6 +28,9 @@ import 'groups_pane.dart';
 import 'keys_pane.dart';
 import 'memory/memory_pane.dart';
 import 'money_pane.dart';
+import 'online/online_pane.dart';
+import 'online/online_providers.dart';
+import 'online/online_text.dart';
 import 'own_service_rows.dart';
 import 'settings_format.dart';
 import 'settings_icons.dart';
@@ -88,7 +92,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final String? p = widget.initialPane;
-    _pane = p != null && settingsPaneTitles.containsKey(p) ? p : null;
+    _pane = p != null && (settingsPaneTitles.containsKey(p) || p == 'net')
+        ? p
+        : null;
   }
 
   @override
@@ -156,7 +162,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                 const SizedBox(width: 12),
                 Expanded(
                   child: AuroraScriptTitle(
-                    pane == null ? 'Settings' : settingsPaneTitles[pane]!,
+                    pane == null ? 'Settings' : _paneTitle(pane),
                     style: theme.text.script34,
                   ),
                 ),
@@ -179,6 +185,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     );
   }
 
+  String _paneTitle(String pane) =>
+      settingsPaneTitles[pane] ?? (pane == 'net' ? 'Aurora online' : '');
+
   // ---- the list ----
 
   Widget _root(
@@ -189,6 +198,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
   ) {
     final Map<String, SettingsNow> nows = _nowLabels(ref, v);
     final bool hasComputerLink = ref.watch(computerLinkProvider) != null;
+    final OnlineAccount? online = ref.watch(onlineAccountProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -199,7 +209,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           SettingsSectionGroup(
             title: section.title,
             children: <Widget>[
-              for (final String id in section.paneIds)
+              for (final String id in section.paneIds) ...<Widget>[
                 if (id != 'web' || hasComputerLink)
                   SettingsPaneRow(
                     title: settingsPaneTitles[id]!,
@@ -207,6 +217,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
                     icon: settingsIconPaths[id]!,
                     onTap: () => setState(() => _pane = id),
                   ),
+                if (id == 'web' && online != null)
+                  SettingsPaneRow(
+                    title: 'Aurora online',
+                    now: nows['net'] ?? const SettingsNow('Off'),
+                    icon: settingsOnlineIconPath,
+                    onTap: () => setState(() => _pane = 'net'),
+                  ),
+              ],
             ],
           ),
         ],
@@ -374,6 +392,12 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
           : '${webState.computers.first.name} connected';
     }
 
+    // Aurora online.
+    final OnlineAccount? online = ref.watch(onlineAccountProvider);
+    final OnlineState onlineState = online == null
+        ? const OnlineState()
+        : watchOnlineState(ref, online);
+
     return <String, SettingsNow>{
       'cal': SettingsNow(calNow),
       'keys': SettingsNow(keysNow),
@@ -389,6 +413,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       'upd': updNow,
       'data': SettingsNow(dataNow),
       'web': SettingsNow(webNow, tone: webTone),
+      'net': SettingsNow(
+        onlineStateLabel(onlineState),
+        tone: onlineStateTone(onlineState),
+      ),
     };
   }
 
@@ -446,6 +474,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       'upd' => UpdatesPane(v: v, onLeave: _leave),
       'data' => DataPane(v: v),
       'web' => ComputerPane(v: v),
+      'net' => const OnlinePane(),
       _ => const SizedBox.shrink(),
     };
   }

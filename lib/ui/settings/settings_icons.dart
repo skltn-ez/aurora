@@ -28,6 +28,12 @@ const Map<String, String> settingsIconPaths = <String, String>{
   'web': 'M4.500 4h11A1.500 1.500 0 0117 5.500V13H3V5.500A1.500 1.500 0 014.500 4M1.500 16h17',
 };
 
+/// The cloud for the "Aurora online" Settings row. It is kept beside the
+/// 13 list icons rather than inside [settingsIconPaths], which belongs to
+/// the list's own order.
+const String settingsOnlineIconPath =
+    'M6 15.500h8.500a3.300 3.300 0 00.6-6.500A5 5 0 005.600 8 3.800 3.800 0 006 15.500';
+
 /// The design's icon stroke: 1.7 on the 20 by 20 grid, round caps and joins.
 const double settingsIconStrokeWidth = 1.7;
 

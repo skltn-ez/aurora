@@ -9,7 +9,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app_providers.dart';
 import '../../../data/data.dart';
+import '../../../online/online_ports.dart';
 import '../../shared/shared.dart';
+import '../online/online_providers.dart';
+import '../online/online_text.dart';
 import '../settings_format.dart';
 import '../settings_panes_a.dart';
 import '../settings_providers.dart';
@@ -93,6 +96,10 @@ class MemoryPane extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final bool on = v.boolOf(SettingKeys.useMemory);
     final bool noticing = v.boolOf(SettingKeys.noticePatterns);
+    final OnlineAccount? onlineAccount = ref.watch(onlineAccountProvider);
+    final bool onlineOn =
+        onlineAccount != null &&
+        onlineInUse(watchOnlineState(ref, onlineAccount));
     final List<MemoryFact> facts =
         ref.watch(memoryFactsProvider).value ?? const <MemoryFact>[];
     final MemoryProposal? proposal = ref
@@ -173,9 +180,11 @@ class MemoryPane extends ConsumerWidget {
       const SizedBox(height: 4),
       settingsPaneNote(
         on
-            ? 'Memories are kept on this phone. When you ask me something, '
-                  'the ones I need go to the AI service that answers. I '
-                  'never keep passwords or card numbers.'
+            ? 'Memories are kept on this phone'
+                  '${onlineOn ? ' and, locked, in your online copy' : ''}. '
+                  'When you ask me something, the ones I need go to the AI '
+                  'service that answers. I never keep passwords or card '
+                  'numbers.'
             : 'Memory is off. I keep what is here but do not use it or '
                   'add to it.',
       ),
