@@ -19,6 +19,14 @@
     <!-- Calendar sync: read and write the user's calendars. -->
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
     <uses-permission android:name="android.permission.WRITE_CALENDAR"/>
+    <!-- Use on your computer: keep the link alive in the background, and hold
+         the phone awake only while a computer has Aurora open. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE"/>
     <!-- Step counter: physical activity recognition. The sensor itself is
          optional — many phones have none. -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
@@ -58,6 +66,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Use on your computer: a connected-device foreground service while
+             the phone is ready for a browser on the same Wi-Fi. It ends with
+             the task and never survives a swipe away. -->
+        <service
+            android:name=".ComputerLinkService"
+            android:exported="false"
+            android:foregroundServiceType="connectedDevice"
+            android:stopWithTask="true" />
         <!-- Reminders (flutter_local_notifications): fire scheduled
              notifications, re-arm them after reboot/app update, and route
              the Done/Snooze actions to the background isolate. -->

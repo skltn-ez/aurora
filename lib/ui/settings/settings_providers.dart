@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app_providers.dart';
 import '../../data/data.dart';
+import '../../link/link_ports.dart';
 import '../../platform/reminders/reminders.dart';
 import '../../platform/updates/updates.dart';
 import 'settings_services.dart';
@@ -70,6 +71,17 @@ final calendarLastSyncProvider = StreamProvider<DateTime?>(
 final updateStateProvider = StreamProvider<UpdateState>(
   (ref) => ref.watch(updatesPortProvider).watchState(),
 );
+
+/// The computer link's state, for the Settings row and pane. Empty where
+/// [computerLinkProvider] is null, such as in a browser.
+final computerLinkStateProvider = StreamProvider<ComputerLinkState>((
+  ref,
+) async* {
+  final ComputerLink? link = ref.watch(computerLinkProvider);
+  if (link == null) return;
+  yield link.state;
+  yield* link.watch();
+});
 
 /// Whether Aurora may post notifications. Null when the answer cannot be
 /// read, so the list and the Reminders pane show nothing rather than a wrong

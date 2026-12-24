@@ -28,7 +28,7 @@ class SettingsSection {
 const List<SettingsSection> settingsSections = <SettingsSection>[
   SettingsSection('You', <String>['goals', 'money', 'groups', 'mem']),
   SettingsSection('Aurora', <String>['keys', 'talk', 'suggestions']),
-  SettingsSection('Phone', <String>['cal', 'reminders', 'today']),
+  SettingsSection('Phone', <String>['cal', 'reminders', 'today', 'web']),
   SettingsSection('App', <String>['log', 'upd', 'data']),
 ];
 

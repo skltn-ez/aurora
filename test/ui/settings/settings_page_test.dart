@@ -143,13 +143,15 @@ void main() {
     expect(find.text('What I call you'), findsOneWidget);
 
     final Finder scrollable = find.byType(Scrollable).first;
-    for (final String title in settingsPaneTitles.values) {
+    for (final MapEntry<String, String> pane in settingsPaneTitles.entries) {
+      // Use on your computer has no link provider in this test.
+      if (pane.key == 'web') continue;
       await tester.scrollUntilVisible(
-        find.text(title),
+        find.text(pane.value),
         200,
         scrollable: scrollable,
       );
-      expect(find.text(title), findsOneWidget, reason: title);
+      expect(find.text(pane.value), findsOneWidget, reason: pane.value);
     }
     expect(tester.takeException(), isNull);
   });

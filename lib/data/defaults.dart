@@ -39,6 +39,7 @@ const Map<String, (String, String)> defaultSettings = {
   SettingKeys.noticePatterns: ('bool', 'true'),
   SettingKeys.updateAutoCheck: ('bool', 'true'),
   SettingKeys.updateWifiOnly: ('bool', 'true'),
+  SettingKeys.computerLinkIdleOff: ('bool', 'true'),
   // '' means "the device's zone", resolved at read time.
   SettingKeys.timeZone: ('string', ''),
 };

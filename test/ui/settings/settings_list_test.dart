@@ -192,7 +192,8 @@ void main() {
 
     final List<String> order = <String>[
       for (final SettingsSection section in settingsSections)
-        for (final String id in section.paneIds) settingsPaneTitles[id]!,
+        for (final String id in section.paneIds)
+          if (id != 'web') settingsPaneTitles[id]!,
     ];
     expect(order.length, 13);
     double previousTop = -1;

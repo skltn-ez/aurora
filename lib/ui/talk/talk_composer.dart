@@ -27,6 +27,9 @@ class TalkComposer extends StatelessWidget {
     this.onCancelFix,
     this.focusNode,
     this.scrollController,
+    this.voiceEnabled = true,
+    this.sendAlways = false,
+    this.cameraLabel = 'Take a food photo',
   });
 
   final List<String> hints;
@@ -58,6 +61,15 @@ class TalkComposer extends StatelessWidget {
   final VoidCallback? onCancelFix;
   final FocusNode? focusNode;
   final ScrollController? scrollController;
+
+  /// False on the web panel: no microphone and no speaking controls.
+  final bool voiceEnabled;
+
+  /// True on the web panel: Send is always offered.
+  final bool sendAlways;
+
+  /// The camera button's screen reader label and tooltip.
+  final String cameraLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +125,7 @@ class TalkComposer extends StatelessWidget {
                         size: 24,
                         color: c.ink,
                       ),
-                      semanticLabel: 'Take a food photo',
+                      semanticLabel: cameraLabel,
                       onPressed: onCamera,
                       backgroundColor: Colors.transparent,
                       foregroundColor: c.ink,
@@ -155,7 +167,16 @@ class TalkComposer extends StatelessWidget {
                   const SizedBox(width: 4),
                   if (listening)
                     TalkStopButton(onPressed: onStop)
-                  else if (hasDraft) ...<Widget>[
+                  else if (!voiceEnabled) ...<Widget>[
+                    if (sendAlways || hasDraft)
+                      _RoundAction(
+                        icon: Icons.arrow_upward,
+                        label: 'Send',
+                        color: c.accent,
+                        iconColor: c.white,
+                        onTap: () => onSend(draft.text),
+                      ),
+                  ] else if (hasDraft) ...<Widget>[
                     _PlainMic(onTap: onSpeak),
                     const SizedBox(width: 4),
                     _RoundAction(

@@ -63,6 +63,9 @@ abstract final class SettingKeys {
   static const updateAutoCheck = 'updateAutoCheck';
   static const updateWifiOnly = 'updateWifiOnly';
 
+  // Use on your computer.
+  static const computerLinkIdleOff = 'computerLinkIdleOff';
+
   /// What the user asked Aurora to call them (Welcome and Settings share it).
   static const userName = 'userName';
 

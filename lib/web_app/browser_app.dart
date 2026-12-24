@@ -1,0 +1,216 @@
+/// The browser app's root: connects to the phone, shows the code gate until
+/// it is linked, then runs the laptop shell over the phone's database.
+library;
+
+import 'dart:async';
+
+import 'package:aurora/app.dart';
+import 'package:aurora/app_providers.dart';
+import 'package:aurora/data/data.dart';
+import 'package:aurora/link/link_ports.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../ui/shared/shared.dart';
+import 'browser_env.dart';
+import 'browser_history.dart';
+import 'gate_page.dart';
+import 'session.dart';
+import 'web_photo_picker.dart';
+import 'web_scroll_behavior.dart';
+import 'web_shell.dart';
+
+class BrowserApp extends StatefulWidget {
+  const BrowserApp({
+    super.key,
+    required this.link,
+    required this.openSession,
+    this.history,
+    this.photoPicker,
+  });
+
+  /// The live link to the phone.
+  final BrowserLink link;
+
+  /// Builds the session for a connected link. Tests return a fake session.
+  final BrowserSessionOpener openSession;
+
+  /// The address bar. Null uses the browser's real history.
+  final BrowserHistory? history;
+
+  /// The file chooser for photos. Null uses the computer's file chooser.
+  final BrowserPhotoPicker? photoPicker;
+
+  @override
+  State<BrowserApp> createState() => _BrowserAppState();
+}
+
+class _BrowserAppState extends State<BrowserApp> {
+  late BrowserLinkState _state;
+  late BrowserHistory _history;
+  StreamSubscription<BrowserLinkState>? _sub;
+  BrowserSession? _session;
+  bool _opening = false;
+  bool _closed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _state = widget.link.state;
+    _history = widget.history ?? createBrowserHistory();
+    _sub = widget.link.watch().listen(_onLink, onError: (_) {});
+    _syncSession();
+  }
+
+  @override
+  void dispose() {
+    _closed = true;
+    unawaited(_sub?.cancel());
+    final BrowserSession? session = _session;
+    if (session != null) unawaited(session.close());
+    super.dispose();
+  }
+
+  void _onLink(BrowserLinkState next) {
+    if (!mounted) return;
+    setState(() => _state = next);
+    _syncSession();
+  }
+
+  Future<void> _syncSession() async {
+    if (_state.stage == BrowserLinkStage.connected) {
+      if (_session != null || _opening) return;
+      _opening = true;
+      final BrowserSession? session;
+      try {
+        session = await widget.openSession(widget.link);
+      } catch (_) {
+        if (!_closed) _opening = false;
+        return;
+      }
+      if (!mounted || _closed) {
+        if (session != null) unawaited(session.close());
+        return;
+      }
+      _opening = false;
+      if (session == null || _state.stage != BrowserLinkStage.connected) {
+        if (session != null) unawaited(session.close());
+        return;
+      }
+      setState(() => _session = session);
+      return;
+    }
+    if (_state.stage != BrowserLinkStage.lost && _session != null) {
+      final BrowserSession old = _session!;
+      _session = null;
+      unawaited(old.close());
+    }
+  }
+
+  Brightness get _platformBrightness =>
+      View.of(context).platformDispatcher.platformBrightness;
+
+  @override
+  Widget build(BuildContext context) {
+    final BrowserSession? session = _session;
+    final bool connected =
+        session != null &&
+        (_state.stage == BrowserLinkStage.connected ||
+            _state.stage == BrowserLinkStage.lost);
+    if (!connected) {
+      final Brightness brightness = _platformBrightness;
+      final ThemeData theme = brightness == Brightness.dark
+          ? AuroraThemeData.dark()
+          : AuroraThemeData.light();
+      final BrowserLinkState shown = _state.stage == BrowserLinkStage.connected
+          ? const BrowserLinkState(BrowserLinkStage.connecting)
+          : _state;
+      return MaterialApp(
+        title: 'Aurora',
+        debugShowCheckedModeBanner: false,
+        scrollBehavior: const WebScrollBehavior(),
+        theme: theme,
+        home: GatePage(link: widget.link, state: shown),
+      );
+    }
+    final BrowserEnv env = BrowserEnv(
+      session: session,
+      link: widget.link,
+      picker: widget.photoPicker,
+    );
+    return env.scope(
+      child: _ConnectedRoot(
+        link: widget.link,
+        state: _state,
+        env: env,
+        history: _history,
+      ),
+    );
+  }
+}
+
+class _ConnectedRoot extends ConsumerStatefulWidget {
+  const _ConnectedRoot({
+    required this.link,
+    required this.state,
+    required this.env,
+    required this.history,
+  });
+
+  final BrowserLink link;
+  final BrowserLinkState state;
+  final BrowserEnv env;
+  final BrowserHistory history;
+
+  @override
+  ConsumerState<_ConnectedRoot> createState() => _ConnectedRootState();
+}
+
+class _ConnectedRootState extends ConsumerState<_ConnectedRoot> {
+  final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
+  Map<String, Setting>? _lastSettings;
+
+  @override
+  Widget build(BuildContext context) {
+    final Map<String, Setting>? all =
+        ref.watch(settingsProvider).value ?? _lastSettings;
+    if (all != null) _lastSettings = all;
+    final ThemeMode mode = themeModeOf(all);
+    final AuroraLook look = lookOf(all);
+
+    return MaterialApp(
+      title: 'Aurora',
+      debugShowCheckedModeBanner: false,
+      scrollBehavior: const WebScrollBehavior(),
+      navigatorKey: _navigator,
+      themeMode: mode,
+      theme: AuroraThemeData.light(look: look),
+      darkTheme: AuroraThemeData.dark(look: look),
+      builder: (BuildContext context, Widget? child) {
+        return LaptopLayout(
+          child: CallbackShortcuts(
+            bindings: <ShortcutActivator, VoidCallback>{
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                final NavigatorState? navigator = _navigator.currentState;
+                if (navigator != null && navigator.canPop()) {
+                  navigator.maybePop();
+                }
+              },
+            },
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: kMaxTextScale,
+              child: child ?? const SizedBox.shrink(),
+            ),
+          ),
+        );
+      },
+      home: WebShell(
+        link: widget.link,
+        state: widget.state,
+        env: widget.env,
+        history: widget.history,
+      ),
+    );
+  }
+}

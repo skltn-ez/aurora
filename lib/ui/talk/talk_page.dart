@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -31,6 +32,10 @@ class TalkPage extends ConsumerStatefulWidget {
     this.onOpenKeys,
     this.onOpenMemory,
     this.onEdit,
+    this.showBack = true,
+    this.voice = true,
+    this.panel = false,
+    this.focusNode,
   });
 
   final VoidCallback onBack;
@@ -38,6 +43,19 @@ class TalkPage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenKeys;
   final VoidCallback? onOpenMemory;
   final void Function(CardEntry card)? onEdit;
+
+  /// False in the browser panel, which has no page to go back to.
+  final bool showBack;
+
+  /// False in the browser panel: no microphone and no reading aloud.
+  final bool voice;
+
+  /// True inside the laptop layout: a fixed panel with the "Talk" heading,
+  /// Send always shown and Enter sending.
+  final bool panel;
+
+  /// Lets the shell put the cursor in the box from elsewhere on the page.
+  final FocusNode? focusNode;
 
   @override
   ConsumerState<TalkPage> createState() => _TalkPageState();
@@ -47,7 +65,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     with WidgetsBindingObserver {
   final ScrollController _scroll = ScrollController();
   final TextEditingController _draft = TextEditingController();
-  final FocusNode _focus = FocusNode();
+  FocusNode? _ownedFocus;
   final ScrollController _draftScroll = ScrollController();
   final GlobalKey _topBarKey = GlobalKey();
   final GlobalKey _bottomBarKey = GlobalKey();
@@ -62,6 +80,8 @@ class _TalkPageState extends ConsumerState<TalkPage>
   late final Assistant _assistant;
   late final Voice _voice;
   late final RingerModeReader _ringer;
+
+  bool _keyRegistered = false;
 
   StreamSubscription<List<ChatEntry>>? _chatSub;
   StreamSubscription<bool>? _thinkingSub;
@@ -125,6 +145,12 @@ class _TalkPageState extends ConsumerState<TalkPage>
   bool _keptMissed = false;
   String _fixingOriginalText = '';
 
+  FocusNode get _focus {
+    final FocusNode? external = widget.focusNode;
+    if (external != null) return external;
+    return _ownedFocus ??= FocusNode();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -146,14 +172,52 @@ class _TalkPageState extends ConsumerState<TalkPage>
       if (mounted) setState(() => _hints = hints);
     });
     // Opening Talk starts in the box with the keyboard up. It never starts
-    // the microphone by itself.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
-    });
+    // the microphone by itself. The browser panel is focused only when the
+    // person opens Talk.
+    if (!widget.panel) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focus.requestFocus();
+      });
+    }
+    if (widget.panel) {
+      HardwareKeyboard.instance.addHandler(_onHardwareKey);
+      _keyRegistered = true;
+    }
+  }
+
+  /// In the browser panel Enter sends and Shift+Enter makes a new line.
+  bool _onHardwareKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+    if (event.logicalKey != LogicalKeyboardKey.enter &&
+        event.logicalKey != LogicalKeyboardKey.numpadEnter) {
+      return false;
+    }
+    if (!_focus.hasFocus) return false;
+    if (HardwareKeyboard.instance.isShiftPressed) {
+      _insertNewline();
+      return true;
+    }
+    final String text = _draft.text.trim();
+    if (text.isEmpty) return false;
+    _send(text, heard: false);
+    return true;
+  }
+
+  void _insertNewline() {
+    final TextSelection selection = _draft.selection;
+    final int start = selection.isValid ? selection.start : _draft.text.length;
+    final int end = selection.isValid ? selection.end : _draft.text.length;
+    final String text = _draft.text.replaceRange(start, end, '\n');
+    _draft.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: start + 1),
+    );
+    _onDraftChanged();
   }
 
   @override
   void dispose() {
+    if (_keyRegistered) HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _voiceEpoch++;
     // No rebuild from here on: the page is going away.
@@ -167,7 +231,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     _scroll.dispose();
     _draft.dispose();
     _draftScroll.dispose();
-    _focus.dispose();
+    _ownedFocus?.dispose();
     super.dispose();
   }
 
@@ -294,6 +358,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
 
   /// The words for a newly arrived entry, or null when it must stay quiet.
   String? _speechFor(List<ChatEntry> entries, int index, ChatEntry entry) {
+    if (!widget.voice) return null;
     if (_left || _appPaused || _screenReader || _listening) return null;
     // The camera or a sheet is open on top of Talk.
     if (ModalRoute.of(context)?.isCurrent == false) return null;
@@ -803,7 +868,9 @@ class _TalkPageState extends ConsumerState<TalkPage>
 
     final double keyboard = mq.viewInsets.bottom;
     final double topOffset = mq.padding.top + 12;
-    final double bottomSafe = math.max(26, mq.padding.bottom + 12);
+    final double bottomSafe = widget.panel
+        ? 16
+        : math.max(26, mq.padding.bottom + 12);
     // The list runs behind both bars, right to the screen edges.
     final EdgeInsets listPadding = EdgeInsets.only(
       top: topOffset + _topBarHeight + 12,
@@ -811,51 +878,49 @@ class _TalkPageState extends ConsumerState<TalkPage>
     );
     _scheduleMeasure();
 
-    return Scaffold(
-      backgroundColor: c.ground,
-      resizeToAvoidBottomInset: false,
-      body: BackdropGroup(
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
+    final Widget content = BackdropGroup(
+      child: Stack(
+        children: <Widget>[
+          Positioned.fill(
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              sortKey: const OrdinalSortKey(1),
+              child: TalkChatList(
+                padding: listPadding,
+                controller: _scroll,
+                entries: _entries,
+                thinking: _thinking,
+                faded: _faded,
+                actionFor: _actionFor,
+                onEdit: _editFor(),
+                onUndo: (CardEntry card) => unawaited(_undoCard(card)),
+                onConfirm: _confirm,
+                onReject: _reject,
+                fixingId: _fixingId,
+                onFix: _startFix,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 16,
+            top: topOffset,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: mq.size.width - 32),
               child: Semantics(
                 container: true,
                 explicitChildNodes: true,
-                sortKey: const OrdinalSortKey(1),
-                child: TalkChatList(
-                  padding: listPadding,
-                  controller: _scroll,
-                  entries: _entries,
-                  thinking: _thinking,
-                  faded: _faded,
-                  actionFor: _actionFor,
-                  onEdit: _editFor(),
-                  onUndo: (CardEntry card) => unawaited(_undoCard(card)),
-                  onConfirm: _confirm,
-                  onReject: _reject,
-                  fixingId: _fixingId,
-                  onFix: _startFix,
-                ),
-              ),
-            ),
-            Positioned(
-              left: 16,
-              top: topOffset,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: mq.size.width - 32),
-                child: Semantics(
-                  container: true,
-                  explicitChildNodes: true,
-                  sortKey: const OrdinalSortKey(0),
-                  child: AuroraGlassPill(
-                    key: _topBarKey,
-                    radius: 30,
-                    padding: const EdgeInsets.fromLTRB(6, 6, 24, 6),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
+                sortKey: const OrdinalSortKey(0),
+                child: AuroraGlassPill(
+                  key: _topBarKey,
+                  radius: 30,
+                  padding: const EdgeInsets.fromLTRB(6, 6, 24, 6),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        if (widget.showBack) ...<Widget>[
                           AuroraIconButton(
                             icon: Icon(
                               Icons.chevron_left,
@@ -872,72 +937,84 @@ class _TalkPageState extends ConsumerState<TalkPage>
                             foregroundColor: c.ink,
                           ),
                           const SizedBox(width: 10),
-                          AuroraFace(kind: face, size: 40, mood: mood),
-                          const SizedBox(width: 10),
-                          Flexible(
-                            child: AuroraScriptTitle(
-                              'Aurora',
-                              style: theme.text.script34,
-                            ),
+                        ] else
+                          const SizedBox(width: 4),
+                        AuroraFace(kind: face, size: 40, mood: mood),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: AuroraScriptTitle(
+                            widget.panel ? 'Talk' : 'Aurora',
+                            style: theme.text.script34,
                           ),
-                          if (_reading) ...<Widget>[
-                            const SizedBox(width: 4),
-                            AuroraIconButton(
-                              icon: Icon(
-                                Icons.volume_up_rounded,
-                                size: 20,
-                                color: c.ink,
-                              ),
-                              semanticLabel: 'Stop reading',
-                              onPressed: () => unawaited(_stopReading()),
-                              backgroundColor: Colors.transparent,
-                              foregroundColor: c.ink,
+                        ),
+                        if (_reading) ...<Widget>[
+                          const SizedBox(width: 4),
+                          AuroraIconButton(
+                            icon: Icon(
+                              Icons.volume_up_rounded,
+                              size: 20,
+                              color: c.ink,
                             ),
-                          ],
+                            semanticLabel: 'Stop reading',
+                            onPressed: () => unawaited(_stopReading()),
+                            backgroundColor: Colors.transparent,
+                            foregroundColor: c.ink,
+                          ),
                         ],
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: keyboard,
-              child: Semantics(
-                container: true,
-                explicitChildNodes: true,
-                sortKey: const OrdinalSortKey(2),
-                child: Padding(
-                  key: _bottomBarKey,
-                  padding: EdgeInsets.only(top: 6, bottom: bottomSafe),
-                  child: TalkComposer(
-                    hints: _hints,
-                    listening: _listening,
-                    missed: _missed,
-                    spoke: _spoke,
-                    level: _level,
-                    draft: _draft,
-                    focusNode: _focus,
-                    scrollController: _draftScroll,
-                    onDraftChanged: _onDraftChanged,
-                    onSend: (String text) => _send(text, heard: _heardInBox),
-                    onHint: _sendHint,
-                    onCamera: _leaveFor(widget.onOpenCamera),
-                    onSpeak: _startListening,
-                    onStop: _finishListening,
-                    fixHintText: _fixing
-                        ? talkFixHint(draftEmpty: _draft.text.trim().isEmpty)
-                        : null,
-                    onCancelFix: _fixing ? _cancelFix : null,
-                  ),
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: keyboard,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              sortKey: const OrdinalSortKey(2),
+              child: Padding(
+                key: _bottomBarKey,
+                padding: EdgeInsets.only(top: 6, bottom: bottomSafe),
+                child: TalkComposer(
+                  hints: _hints,
+                  listening: _listening,
+                  missed: _missed,
+                  spoke: _spoke,
+                  level: _level,
+                  draft: _draft,
+                  focusNode: _focus,
+                  scrollController: _draftScroll,
+                  onDraftChanged: _onDraftChanged,
+                  onSend: (String text) => _send(text, heard: _heardInBox),
+                  onHint: _sendHint,
+                  onCamera: _leaveFor(widget.onOpenCamera),
+                  onSpeak: _startListening,
+                  onStop: _finishListening,
+                  voiceEnabled: widget.voice,
+                  sendAlways: widget.panel,
+                  cameraLabel: widget.panel
+                      ? 'Add a photo'
+                      : 'Take a food photo',
+                  fixHintText: _fixing
+                      ? talkFixHint(draftEmpty: _draft.text.trim().isEmpty)
+                      : null,
+                  onCancelFix: _fixing ? _cancelFix : null,
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    );
+    if (widget.panel) return ColoredBox(color: c.ground, child: content);
+    return Scaffold(
+      backgroundColor: c.ground,
+      resizeToAvoidBottomInset: false,
+      body: content,
     );
   }
 }

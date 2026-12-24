@@ -13,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../agent/remote/remote_agent.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
+import '../../link/link_ports.dart';
 import '../../platform/reminders/reminders.dart' show NotificationAccess;
 import '../../platform/updates/updates.dart';
 import '../money/money_format.dart';
@@ -20,6 +21,7 @@ import '../money/money_providers.dart';
 import '../shared/shared.dart';
 import '../today/agenda_data.dart' show groupsProvider;
 import 'calendar_pane.dart';
+import 'computer_pane.dart';
 import 'data_pane.dart';
 import 'groups_pane.dart';
 import 'keys_pane.dart';
@@ -50,6 +52,7 @@ const Map<String, String> settingsPaneTitles = <String, String>{
   'log': 'Analytics',
   'upd': 'Updates',
   'data': 'Your data',
+  'web': 'Use on your computer',
 };
 
 /// The Settings page. [initialPane] opens straight into a pane; null (or an
@@ -185,6 +188,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     Map<String, Setting>? all,
   ) {
     final Map<String, SettingsNow> nows = _nowLabels(ref, v);
+    final bool hasComputerLink = ref.watch(computerLinkProvider) != null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -196,12 +200,13 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
             title: section.title,
             children: <Widget>[
               for (final String id in section.paneIds)
-                SettingsPaneRow(
-                  title: settingsPaneTitles[id]!,
-                  now: nows[id] ?? const SettingsNow(''),
-                  icon: settingsIconPaths[id]!,
-                  onTap: () => setState(() => _pane = id),
-                ),
+                if (id != 'web' || hasComputerLink)
+                  SettingsPaneRow(
+                    title: settingsPaneTitles[id]!,
+                    now: nows[id] ?? const SettingsNow(''),
+                    icon: settingsIconPaths[id]!,
+                    onTap: () => setState(() => _pane = id),
+                  ),
             ],
           ),
         ],
@@ -355,6 +360,20 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
     final int habits = ref.watch(habitCountProvider).value ?? 0;
     final String dataNow = settingsDataLabel(tasks, habits);
 
+    // Use on your computer.
+    final ComputerLink? computerLink = ref.watch(computerLinkProvider);
+    final ComputerLinkState? webState = computerLink == null
+        ? null
+        : ref.watch(computerLinkStateProvider).value ?? computerLink.state;
+    String webNow = 'Off';
+    SettingsTone webTone = SettingsTone.normal;
+    if (webState != null && (webState.on || webState.starting)) {
+      webTone = SettingsTone.link;
+      webNow = webState.computers.isEmpty
+          ? 'On, waiting for a computer'
+          : '${webState.computers.first.name} connected';
+    }
+
     return <String, SettingsNow>{
       'cal': SettingsNow(calNow),
       'keys': SettingsNow(keysNow),
@@ -369,6 +388,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       'log': SettingsNow(logNow),
       'upd': updNow,
       'data': SettingsNow(dataNow),
+      'web': SettingsNow(webNow, tone: webTone),
     };
   }
 
@@ -425,6 +445,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       ),
       'upd' => UpdatesPane(v: v, onLeave: _leave),
       'data' => DataPane(v: v),
+      'web' => ComputerPane(v: v),
       _ => const SizedBox.shrink(),
     };
   }

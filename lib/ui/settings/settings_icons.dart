@@ -1,4 +1,4 @@
-/// The Settings list's 13 line icons, drawn from the design's SVG paths on a
+/// The Settings list's 14 line icons, drawn from the design's SVG paths on a
 /// 20 by 20 grid.
 ///
 /// Only the commands those paths use are parsed: M, L, H, V, A, C, S and Z,
@@ -25,6 +25,7 @@ const Map<String, String> settingsIconPaths = <String, String>{
   'log': 'M4 16.500V11M10 16.500V3.500M16 16.500V7.500',
   'upd': 'M10 3v9.500M6 8.800l4 4 4-4M3.500 16.800h13',
   'data': 'M10 2.500l6.500 2.300V9.500c0 4-2.700 6.700-6.500 8-3.800-1.300-6.500-4-6.500-8V4.800zM7.300 9.800l2 2 3.500-3.800',
+  'web': 'M4.500 4h11A1.500 1.500 0 0117 5.500V13H3V5.500A1.500 1.500 0 014.500 4M1.500 16h17',
 };
 
 /// The design's icon stroke: 1.7 on the 20 by 20 grid, round caps and joins.

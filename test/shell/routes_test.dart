@@ -225,7 +225,10 @@ void main() {
     await _mountTabs(tester, data);
     await tester.tap(find.bySemanticsLabel('Settings').first);
     await settle(tester);
-    for (final String title in settingsPaneTitles.values) {
+    for (final MapEntry<String, String> pane in settingsPaneTitles.entries) {
+      // Use on your computer is hidden while there is no link provider.
+      if (pane.key == 'web') continue;
+      final String title = pane.value;
       await tester.ensureVisible(find.text(title));
       await tester.tap(find.text(title));
       await settle(tester);
