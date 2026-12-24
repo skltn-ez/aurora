@@ -31,6 +31,9 @@ class TalkHarness {
     double scale = 1,
     double keyboard = 0,
     bool reduceMotion = false,
+    bool highContrast = false,
+    AuroraLook look = AuroraLook.aurora,
+    EdgeInsets padding = EdgeInsets.zero,
   }) {
     return ProviderScope(
       overrides: [
@@ -41,9 +44,7 @@ class TalkHarness {
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: brightness == Brightness.dark
-            ? AuroraThemeData.dark()
-            : AuroraThemeData.light(),
+        theme: AuroraThemeData.of(brightness, look: look),
         builder: (BuildContext context, Widget? child) {
           final MediaQueryData mq = MediaQuery.of(context);
           return MediaQuery(
@@ -52,7 +53,10 @@ class TalkHarness {
               viewInsets: keyboard > 0
                   ? EdgeInsets.only(bottom: keyboard)
                   : mq.viewInsets,
+              padding: padding,
+              viewPadding: padding,
               disableAnimations: reduceMotion,
+              highContrast: highContrast,
             ),
             child: child!,
           );
@@ -75,6 +79,9 @@ Future<TalkHarness> pumpTalk(
   double scale = 1,
   double keyboard = 0,
   bool reduceMotion = false,
+  bool highContrast = false,
+  AuroraLook look = AuroraLook.aurora,
+  EdgeInsets padding = EdgeInsets.zero,
   Size size = const Size(390, 844),
 }) async {
   tester.view.physicalSize = size;
@@ -93,6 +100,9 @@ Future<TalkHarness> pumpTalk(
       scale: scale,
       keyboard: keyboard,
       reduceMotion: reduceMotion,
+      highContrast: highContrast,
+      look: look,
+      padding: padding,
     ),
   );
   await tester.pumpAndSettle();

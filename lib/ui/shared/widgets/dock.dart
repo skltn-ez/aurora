@@ -1,10 +1,11 @@
-import 'dart:ui' show ImageFilter, MaskFilter;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../aurora_motion.dart';
 import '../aurora_theme.dart';
 import 'aurora_face.dart';
+import 'aurora_glass_pill.dart';
 import 'pressable.dart';
 import 'stretch_blob.dart';
 
@@ -48,7 +49,7 @@ class AuroraDock extends StatelessWidget {
         : selectedIndex.clamp(0, tabs.length - 1).toInt();
     final double height = 56;
 
-    final Widget glass = _PillShadow(
+    final Widget glass = AuroraPillShadow(
       radius: theme.radii.r999,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(theme.radii.r999),
@@ -138,67 +139,6 @@ class AuroraDock extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-/// Draws the dock's drop shadow only outside the rounded pill, the way a CSS
-/// box-shadow is clipped to the outside of its box. Painting it behind the
-/// translucent glass would let it show through as a dark band.
-class _PillShadow extends StatelessWidget {
-  const _PillShadow({required this.radius, required this.child});
-
-  final double radius;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(painter: _PillShadowPainter(radius), child: child);
-  }
-}
-
-class _PillShadowPainter extends CustomPainter {
-  const _PillShadowPainter(this.radius);
-
-  final double radius;
-
-  // Flutter's BoxShadow converts blurRadius 20 with radius * 0.57735 + 0.5.
-  static const double _sigma = 20 * 0.57735 + 0.5;
-  static const Offset _offset = Offset(0, 6);
-  static const Color _color = Color.fromRGBO(20, 30, 45, 0.12);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) {
-      return;
-    }
-    final RRect pill = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      Radius.circular(radius),
-    );
-    // Large enough to hold the whole blur without clipping it at the edges.
-    final Rect outer = Rect.fromLTRB(
-      -_sigma * 3,
-      -_sigma * 3,
-      size.width + _sigma * 3,
-      size.height + _sigma * 3,
-    );
-    final Path outside = Path.combine(
-      PathOperation.difference,
-      Path()..addRect(outer),
-      Path()..addRRect(pill),
-    );
-    canvas.save();
-    canvas.clipPath(outside);
-    final Paint shadow = Paint()
-      ..color = _color
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, _sigma);
-    canvas.drawRRect(pill.shift(_offset), shadow);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _PillShadowPainter oldDelegate) {
-    return oldDelegate.radius != radius;
   }
 }
 

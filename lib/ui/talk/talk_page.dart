@@ -3,7 +3,9 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -46,6 +48,14 @@ class _TalkPageState extends ConsumerState<TalkPage>
   final TextEditingController _draft = TextEditingController();
   final FocusNode _focus = FocusNode();
   final ScrollController _draftScroll = ScrollController();
+  final GlobalKey _topBarKey = GlobalKey();
+  final GlobalKey _bottomBarKey = GlobalKey();
+
+  // Measured heights of the floating bars inside the page's Stack. The chat
+  // list pads by these so its first and last messages clear the bars.
+  double _topBarHeight = 0;
+  double _bottomBarHeight = 0;
+  bool _measureScheduled = false;
 
   // Read once in initState: ref must not be used in dispose.
   late final Assistant _assistant;
@@ -279,8 +289,43 @@ class _TalkPageState extends ConsumerState<TalkPage>
   void _maybeScroll() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients || !_atBottom) return;
-      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      final ScrollPosition position = _scroll.position;
+      if (position.pixels >= position.maxScrollExtent) return;
+      _scroll.jumpTo(position.maxScrollExtent);
+      // A lazy list estimates the end until its later rows are laid out, so
+      // check again next frame and settle on the real end.
+      _maybeScroll();
     });
+  }
+
+  /// Measures the floating bars after layout and updates the list padding
+  /// only when a height actually changed, so the two never fight in a loop.
+  void _scheduleMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      if (!mounted) return;
+      final double top = _measuredHeight(_topBarKey);
+      final double bottom = _measuredHeight(_bottomBarKey);
+      if ((top - _topBarHeight).abs() < 0.5 &&
+          (bottom - _bottomBarHeight).abs() < 0.5) {
+        return;
+      }
+      final bool wasAtBottom = _atBottom;
+      setState(() {
+        _topBarHeight = top;
+        _bottomBarHeight = bottom;
+      });
+      // Growing controls keep the last message in view only when the person
+      // was already at the end. Scrolled-up readers stay where they are.
+      if (wasAtBottom) _maybeScroll();
+    });
+  }
+
+  double _measuredHeight(GlobalKey key) {
+    final RenderBox? box = key.currentContext?.findRenderObject() as RenderBox?;
+    return box == null || !box.hasSize ? 0 : box.size.height;
   }
 
   void _send(String raw, {required bool heard}) {
@@ -634,6 +679,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final MediaQueryData mq = MediaQuery.of(context);
     final Map<String, Setting> settings =
         ref.watch(settingsProvider).value ?? const <String, Setting>{};
     _readAloud = SettingsRepository.boolOf(settings, SettingKeys.readAloud);
@@ -644,80 +690,127 @@ class _TalkPageState extends ConsumerState<TalkPage>
     final AuroraFaceKind face = AuroraFaceKind.fromId(
       SettingsRepository.stringOf(settings, SettingKeys.assistantFace),
     );
+    final AuroraFaceMood mood = _listening
+        ? AuroraFaceMood.hearing
+        : _thinking
+        ? AuroraFaceMood.thinking
+        : AuroraFaceMood.idle;
+
+    final double keyboard = mq.viewInsets.bottom;
+    final double topOffset = mq.padding.top + 12;
+    final double bottomSafe = math.max(26, mq.padding.bottom + 12);
+    // The list runs behind both bars, right to the screen edges.
+    final EdgeInsets listPadding = EdgeInsets.only(
+      top: topOffset + _topBarHeight + 12,
+      bottom: keyboard + _bottomBarHeight + 12,
+    );
+    _scheduleMeasure();
 
     return Scaffold(
       backgroundColor: c.ground,
-      resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: Column(
+      resizeToAvoidBottomInset: false,
+      body: BackdropGroup(
+        child: Stack(
           children: <Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
-              child: Row(
-                children: <Widget>[
-                  AuroraIconButton(
-                    icon: Icon(Icons.chevron_left, size: 24, color: c.ink),
-                    semanticLabel: 'Back',
-                    onPressed: widget.onBack,
-                    backgroundColor: c.card,
-                    foregroundColor: c.ink,
-                  ),
-                  const SizedBox(width: 12),
-                  AuroraFace(
-                    kind: face,
-                    size: 40,
-                    mood: _listening
-                        ? AuroraFaceMood.hearing
-                        : _thinking
-                        ? AuroraFaceMood.thinking
-                        : AuroraFaceMood.idle,
-                  ),
-                  const SizedBox(width: 12),
-                  // Expanded so a large text size ellipsises instead of
-                  // overflowing the 360 px row.
-                  Expanded(
-                    child: AuroraScriptTitle(
-                      'Aurora',
-                      style: theme.text.script34,
+            Positioned.fill(
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                sortKey: const OrdinalSortKey(1),
+                child: TalkChatList(
+                  padding: listPadding,
+                  controller: _scroll,
+                  entries: _entries,
+                  thinking: _thinking,
+                  faded: _faded,
+                  actionFor: _actionFor,
+                  onEdit: _editFor(),
+                  onUndo: (CardEntry card) => unawaited(_undoCard(card)),
+                  onConfirm: _confirm,
+                  onReject: _reject,
+                  fixingId: _fixingId,
+                  onFix: _startFix,
+                ),
+              ),
+            ),
+            Positioned(
+              left: 16,
+              top: topOffset,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: mq.size.width - 32),
+                child: Semantics(
+                  container: true,
+                  explicitChildNodes: true,
+                  sortKey: const OrdinalSortKey(0),
+                  child: AuroraGlassPill(
+                    key: _topBarKey,
+                    radius: 30,
+                    padding: const EdgeInsets.fromLTRB(6, 6, 24, 6),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          AuroraIconButton(
+                            icon: Icon(
+                              Icons.chevron_left,
+                              size: 24,
+                              color: c.ink,
+                            ),
+                            semanticLabel: 'Back',
+                            onPressed: widget.onBack,
+                            backgroundColor: Colors.transparent,
+                            foregroundColor: c.ink,
+                          ),
+                          const SizedBox(width: 10),
+                          AuroraFace(kind: face, size: 40, mood: mood),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: AuroraScriptTitle(
+                              'Aurora',
+                              style: theme.text.script34,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-            Expanded(
-              child: TalkChatList(
-                controller: _scroll,
-                entries: _entries,
-                thinking: _thinking,
-                faded: _faded,
-                actionFor: _actionFor,
-                onEdit: _editFor(),
-                onUndo: (CardEntry card) => unawaited(_undoCard(card)),
-                onConfirm: _confirm,
-                onReject: _reject,
-                fixingId: _fixingId,
-                onFix: _startFix,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: keyboard,
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                sortKey: const OrdinalSortKey(2),
+                child: Padding(
+                  key: _bottomBarKey,
+                  padding: EdgeInsets.only(top: 6, bottom: bottomSafe),
+                  child: TalkComposer(
+                    hints: _hints,
+                    listening: _listening,
+                    missed: _missed,
+                    spoke: _spoke,
+                    level: _level,
+                    draft: _draft,
+                    focusNode: _focus,
+                    scrollController: _draftScroll,
+                    onDraftChanged: _onDraftChanged,
+                    onSend: (String text) => _send(text, heard: _heardInBox),
+                    onHint: _sendHint,
+                    onCamera: _leaveFor(widget.onOpenCamera),
+                    onSpeak: _startListening,
+                    onStop: _finishListening,
+                    fixHintText: _fixing
+                        ? talkFixHint(draftEmpty: _draft.text.trim().isEmpty)
+                        : null,
+                    onCancelFix: _fixing ? _cancelFix : null,
+                  ),
+                ),
               ),
-            ),
-            TalkComposer(
-              hints: _hints,
-              listening: _listening,
-              missed: _missed,
-              spoke: _spoke,
-              level: _level,
-              draft: _draft,
-              focusNode: _focus,
-              scrollController: _draftScroll,
-              onDraftChanged: _onDraftChanged,
-              onSend: (String text) => _send(text, heard: _heardInBox),
-              onHint: _sendHint,
-              onCamera: _leaveFor(widget.onOpenCamera),
-              onSpeak: _startListening,
-              onStop: _finishListening,
-              fixHintText: _fixing
-                  ? talkFixHint(draftEmpty: _draft.text.trim().isEmpty)
-                  : null,
-              onCancelFix: _fixing ? _cancelFix : null,
             ),
           ],
         ),

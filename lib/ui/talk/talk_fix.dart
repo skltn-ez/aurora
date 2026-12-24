@@ -31,7 +31,7 @@ class TalkFixRow extends StatelessWidget {
     final AuroraColors c = theme.colors;
     final Widget words = Text(
       hint,
-      style: theme.text.body15.copyWith(color: c.mute, height: 1.35),
+      style: theme.text.body15.copyWith(color: c.mid, height: 1.35),
     );
     final Widget cancel = AuroraPressable(
       onTap: onCancel,
@@ -59,24 +59,28 @@ class TalkFixRow extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       container: true,
-      child: Padding(
-        padding: const EdgeInsets.only(left: 24, right: 16),
-        child: large
-            ? Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: <Widget>[
-                  Align(alignment: Alignment.centerLeft, child: words),
-                  cancel,
-                ],
-              )
-            : Row(
-                children: <Widget>[
-                  Expanded(child: words),
-                  const SizedBox(width: 12),
-                  cancel,
-                ],
-              ),
+      child: AuroraGlassPill(
+        radius: 24,
+        padding: EdgeInsets.fromLTRB(20, large ? 8 : 0, 12, large ? 4 : 0),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: large
+              ? Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: <Widget>[
+                    Align(alignment: Alignment.centerLeft, child: words),
+                    cancel,
+                  ],
+                )
+              : Row(
+                  children: <Widget>[
+                    Expanded(child: words),
+                    const SizedBox(width: 12),
+                    cancel,
+                  ],
+                ),
+        ),
       ),
     );
   }

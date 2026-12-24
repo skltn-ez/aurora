@@ -72,108 +72,172 @@ class TalkComposer extends StatelessWidget {
         : spoke && hasDraft
         ? kTalkCheckWords
         : null;
+    final bool chips = !fixing && note == null && hints.isNotEmpty;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (fixing)
-          TalkFixRow(hint: fixHintText!, onCancel: onCancelFix!)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TalkFixRow(hint: fixHintText!, onCancel: onCancelFix!),
+          )
         else if (note != null)
-          TalkNoteRow(text: note, listening: listening, level: level)
-        else if (hints.isNotEmpty)
-          SizedBox(
-            height: 48,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: hints.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 8),
-              itemBuilder: (BuildContext context, int i) => AuroraChip(
-                label: hints[i],
-                onPressed: () => onHint(hints[i]),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: TalkNoteRow(
+                text: note,
+                listening: listening,
+                level: level,
+              ),
+            ),
+          )
+        else if (chips)
+          _HintChips(hints: hints, onHint: onHint),
+        if ((fixing || note != null) && !chips) const SizedBox(height: 10),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: AuroraGlassPill(
+            radius: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 46),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: <Widget>[
+                  if (!listening && !hasDraft)
+                    AuroraIconButton(
+                      icon: Icon(
+                        Icons.photo_camera_outlined,
+                        size: 24,
+                        color: c.ink,
+                      ),
+                      semanticLabel: 'Take a food photo',
+                      onPressed: onCamera,
+                      backgroundColor: Colors.transparent,
+                      foregroundColor: c.ink,
+                      iconSize: 24,
+                      visualSize: 44,
+                    ),
+                  Expanded(
+                    key: const ValueKey<String>('talk-box'),
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        left: listening || hasDraft ? 12 : 0,
+                      ),
+                      child: TextField(
+                        controller: draft,
+                        focusNode: focusNode,
+                        scrollController: scrollController,
+                        onChanged: (_) => onDraftChanged(),
+                        onSubmitted: onSend,
+                        textInputAction: TextInputAction.send,
+                        keyboardType: TextInputType.multiline,
+                        minLines: 1,
+                        maxLines: 4,
+                        style: theme.text.input17.copyWith(color: c.ink),
+                        cursorColor: c.accent,
+                        decoration: InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          hintText: listening ? 'Say it…' : 'Remind me to…',
+                          hintStyle: theme.text.input17.copyWith(color: c.mid),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 11,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  if (listening)
+                    TalkStopButton(onPressed: onStop)
+                  else if (hasDraft) ...<Widget>[
+                    _PlainMic(onTap: onSpeak),
+                    const SizedBox(width: 4),
+                    _RoundAction(
+                      icon: Icons.arrow_upward,
+                      label: 'Send',
+                      color: c.accent,
+                      iconColor: c.white,
+                      onTap: () => onSend(draft.text),
+                    ),
+                  ] else
+                    _RoundAction(
+                      icon: Icons.mic_none,
+                      label: 'Speak',
+                      color: c.pill,
+                      iconColor: c.onpill,
+                      onTap: onSpeak,
+                    ),
+                ],
               ),
             ),
           ),
-        const SizedBox(height: 10),
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-          decoration: BoxDecoration(
-            color: c.card,
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: <Widget>[
-              if (!listening && !hasDraft)
-                AuroraIconButton(
-                  icon: Icon(
-                    Icons.photo_camera_outlined,
-                    size: 24,
-                    color: c.ink,
-                  ),
-                  semanticLabel: 'Take a food photo',
-                  onPressed: onCamera,
-                  backgroundColor: c.card.withValues(alpha: 0),
-                  foregroundColor: c.ink,
-                  iconSize: 24,
-                  visualSize: 44,
-                ),
-              Expanded(
-                key: const ValueKey<String>('talk-box'),
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: listening || hasDraft ? 12 : 0,
-                  ),
-                  child: TextField(
-                    controller: draft,
-                    focusNode: focusNode,
-                    scrollController: scrollController,
-                    onChanged: (_) => onDraftChanged(),
-                    onSubmitted: onSend,
-                    textInputAction: TextInputAction.send,
-                    keyboardType: TextInputType.multiline,
-                    minLines: 1,
-                    maxLines: 4,
-                    style: theme.text.input17.copyWith(color: c.ink),
-                    cursorColor: c.accent,
-                    decoration: InputDecoration(
-                      isCollapsed: true,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      hintText: listening ? 'Say it…' : 'Remind me to…',
-                      hintStyle: theme.text.input17.copyWith(color: c.mute),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 11),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              if (listening)
-                TalkStopButton(onPressed: onStop)
-              else if (hasDraft) ...<Widget>[
-                _PlainMic(onTap: onSpeak),
-                const SizedBox(width: 4),
-                _RoundAction(
-                  icon: Icons.arrow_upward,
-                  label: 'Send',
-                  color: c.accent,
-                  iconColor: c.white,
-                  onTap: () => onSend(draft.text),
-                ),
-              ] else
-                _RoundAction(
-                  icon: Icons.mic_none,
-                  label: 'Speak',
-                  color: c.pill,
-                  iconColor: c.onpill,
-                  onTap: onSpeak,
-                ),
-            ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The sideways-scrolling row of glass suggestion chips. The extra vertical
+/// padding keeps each chip's shadow inside the scroll viewport.
+class _HintChips extends StatelessWidget {
+  const _HintChips({required this.hints, required this.onHint});
+
+  final List<String> hints;
+  final ValueChanged<String> onHint;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 64,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        hitTestBehavior: HitTestBehavior.deferToChild,
+        itemCount: hints.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (BuildContext context, int i) =>
+            _HintChip(label: hints[i], onTap: () => onHint(hints[i])),
+      ),
+    );
+  }
+}
+
+class _HintChip extends StatelessWidget {
+  const _HintChip({required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return AuroraPressable(
+      onTap: onTap,
+      semanticLabel: label,
+      child: AuroraGlassPill(
+        radius: 22,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: Text(
+              label,
+              maxLines: 1,
+              softWrap: false,
+              style: theme.text.chip.copyWith(color: c.ink),
+            ),
           ),
         ),
-        const SizedBox(height: 10),
-      ],
+      ),
     );
   }
 }

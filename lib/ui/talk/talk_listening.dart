@@ -38,23 +38,22 @@ class TalkNoteRow extends StatelessWidget {
       container: true,
       label: text,
       excludeSemantics: true,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: AuroraGlassPill(
+        radius: 24,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
           child: Row(
+            mainAxisSize: MainAxisSize.min,
             children: <Widget>[
               if (listening) ...<Widget>[
                 TalkWaveBars(level: level),
                 const SizedBox(width: 10),
               ],
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text(
-                    text,
-                    style: theme.text.body15.copyWith(color: c.mute),
-                  ),
+              Flexible(
+                child: Text(
+                  text,
+                  style: theme.text.body15.copyWith(color: c.mid),
                 ),
               ),
             ],

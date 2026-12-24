@@ -29,6 +29,7 @@ class TalkChatList extends ConsumerWidget {
     this.onEdit,
     this.fixingId,
     this.onFix,
+    this.padding = EdgeInsets.zero,
   });
 
   final ScrollController controller;
@@ -51,34 +52,42 @@ class TalkChatList extends ConsumerWidget {
   /// Starts correcting a heard message.
   final ValueChanged<UserEntry>? onFix;
 
+  /// Room kept clear for the floating top bar and bottom controls.
+  final EdgeInsets padding;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (entries.isEmpty && !thinking) {
       // Scrolls when large text and the keyboard leave little room.
-      return LayoutBuilder(
-        builder: (BuildContext context, BoxConstraints box) => Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: math.max(0, box.maxHeight - 48),
-              ),
-              child: const Center(
-                child: AuroraEmptyState(
-                  inCard: false,
-                  message:
-                      'Tell me what to add, remember or look up. '
-                      'The chips below are a good place to start.',
+      return Padding(
+        padding: padding,
+        child: LayoutBuilder(
+          builder: (BuildContext context, BoxConstraints box) =>
+              SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: math.max(0, box.maxHeight - 24),
+                  ),
+                  child: const Center(
+                    child: AuroraEmptyState(
+                      inCard: false,
+                      message:
+                          'Tell me what to add, remember or look up. '
+                          'The chips below are a good place to start.',
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
         ),
       );
     }
     return ListView(
       controller: controller,
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, padding.top, 16, padding.bottom),
       children: <Widget>[
         for (final ChatEntry entry in entries)
           Padding(
