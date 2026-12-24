@@ -487,59 +487,99 @@ void main() {
     test('eighteen everyday sentences', () async {
       const f = CardKind.meal;
       await send('I had rice and dal', [
-        const CardWant(f, title: 'rice, dal', detail: '385 kcal, breakfast'),
+        const CardWant(
+          f,
+          title: 'rice, dal',
+          detail: '385 kcal, 15 g protein, breakfast',
+        ),
       ]);
       await send('I ate dal bhat for lunch', [
-        const CardWant(f, title: 'dal bhat', detail: '520 kcal, lunch'),
+        const CardWant(
+          f,
+          title: 'dal bhat',
+          detail: '520 kcal, 18 g protein, lunch',
+        ),
       ]);
       await send('had a samosa and chiya', [
         const CardWant(
           f,
           title: 'samosa, chiya',
-          detail: '350 kcal, breakfast',
+          detail: '350 kcal, 8 g protein, breakfast',
         ),
       ]);
       await send('I had 2 eggs and toast', [
-        const CardWant(f, title: 'egg, toast', detail: '236 kcal, breakfast'),
+        const CardWant(
+          f,
+          title: 'egg, toast',
+          detail: '236 kcal, 15 g protein, breakfast',
+        ),
       ]);
       await send('breakfast: poha and milk', [
-        const CardWant(f, title: 'poha, milk', detail: '370 kcal, breakfast'),
+        const CardWant(
+          f,
+          title: 'poha, milk',
+          detail: '370 kcal, 14 g protein, breakfast',
+        ),
       ]);
       await send('I had sushi for dinner', [
-        const CardWant(f, title: 'sushi', detail: '300 kcal, dinner'),
+        const CardWant(
+          f,
+          title: 'sushi',
+          detail: '300 kcal, 12 g protein, dinner',
+        ),
       ]);
       await send('I ate 3 momos', [
-        const CardWant(f, title: 'momo', detail: '630 kcal, breakfast'),
+        const CardWant(
+          f,
+          title: 'momo',
+          detail: '630 kcal, 27 g protein, breakfast',
+        ),
       ]);
       await send('lunch was chicken rice bowl', [
         const CardWant(
           f,
           title: 'chicken rice bowl',
-          detail: '520 kcal, lunch',
+          detail: '520 kcal, 32 g protein, lunch',
         ),
       ]);
       await send('I had a mango lassi', [
-        const CardWant(f, title: 'mango lassi', detail: '210 kcal, breakfast'),
+        const CardWant(
+          f,
+          title: 'mango lassi',
+          detail: '210 kcal, 6 g protein, breakfast',
+        ),
       ]);
       await send('I had bread and butter', [
         const CardWant(
           f,
           title: 'bread and butter',
-          detail: '150 kcal, breakfast',
+          detail: '150 kcal, 3 g protein, breakfast',
         ),
       ]);
       await send('i ate two bananas', [
-        const CardWant(f, title: 'banana', detail: '210 kcal, breakfast'),
+        const CardWant(
+          f,
+          title: 'banana',
+          detail: '210 kcal, 2 g protein, breakfast',
+        ),
       ]);
       await send('had too chapati', [
-        const CardWant(f, title: 'chapati', detail: '240 kcal, breakfast'),
+        const CardWant(
+          f,
+          title: 'chapati',
+          detail: '240 kcal, 8 g protein, breakfast',
+        ),
       ]);
       await send('I drank coffee', [
         const CardWant(f, title: 'coffee', detail: '5 kcal, breakfast'),
       ]);
       // Voice filler.
       await send('um so I had pasta for lunch', [
-        const CardWant(f, title: 'pasta', detail: '310 kcal, lunch'),
+        const CardWant(
+          f,
+          title: 'pasta',
+          detail: '310 kcal, 11 g protein, lunch',
+        ),
       ]);
       // Unknown food asks, never guesses.
       await send('I had 2 rotis and curry', [
@@ -643,7 +683,7 @@ void main() {
         const SavedWant(),
       ]);
       await send('what should i cook tonight', [
-        const TextWant("I didn't understand"),
+        const TextWant('Nothing logged yet today'),
         const SavedWant(),
       ]);
       await send('did the dentist appointment get moved', [

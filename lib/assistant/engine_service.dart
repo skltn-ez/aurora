@@ -271,6 +271,7 @@ extension _ServiceAnswers on AssistantEngine {
       if (span == null || span.end <= span.start || span.end > text.length) {
         return;
       }
+      if (kind == MarkKind.title && _coversWholeMessage(span, text)) return;
       found.add(TextMark(span.start, span.end, kind));
     }
 
@@ -286,6 +287,13 @@ extension _ServiceAnswers on AssistantEngine {
       last = m.end;
     }
     return out;
+  }
+
+  bool _coversWholeMessage(AgentSpan span, String text) {
+    final String before = text.substring(0, span.start);
+    final String after = text.substring(span.end);
+    return before.trim().isEmpty &&
+        after.replaceAll(RegExp(r'[\s.!?,;:]+'), '').isEmpty;
   }
 
   /// Reads the group out of [text], and the task without the group's words.

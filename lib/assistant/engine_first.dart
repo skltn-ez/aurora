@@ -141,6 +141,9 @@ extension _ServiceFirst on AssistantEngine {
         asks: true,
       );
     }
+    if (_foodAdviceQuestion(parsed)) {
+      return _FirstParser(await steps());
+    }
     if (!_needsService(parsed)) return _FirstParser(await steps());
     final RemoteOutcome<AiUnderstanding> outcome =
         failure ??
@@ -193,11 +196,17 @@ extension _ServiceFirst on AssistantEngine {
     SmallTalk() ||
     UndoLast() ||
     DeleteLast() ||
-    Question() ||
     HabitQuestion() ||
+    Question(advice: false) ||
     ListFacts() => true,
     Several(:final results) =>
       results.isNotEmpty && results.every(_settledByParser),
+    _ => false,
+  };
+
+  bool _foodAdviceQuestion(LocalAgentResult r) => switch (r) {
+    Question(kind: QuestionKind.foodLeft, advice: true) => true,
+    Several(:final results) => results.any(_foodAdviceQuestion),
     _ => false,
   };
 

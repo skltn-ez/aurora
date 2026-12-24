@@ -498,9 +498,13 @@ enum QuestionKind {
 }
 
 final class Question extends LocalAgentResult {
-  const Question({required this.kind, super.spans});
+  const Question({required this.kind, this.advice = false, super.spans});
 
   final QuestionKind kind;
+
+  /// True for "what should I eat?": the AI answers it when it can, and the
+  /// built-in answer is only the backup.
+  final bool advice;
 }
 
 enum SmallTalkKind { greeting, thanks, capabilities, farewell }

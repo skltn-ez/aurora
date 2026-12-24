@@ -257,7 +257,8 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
   DeleteLastTaskAction(:final title) => (title, 'The newest task'),
   AddMealAction(:final mealType, :final lines) => (
     lines.map((l) => l.name).join(', '),
-    '${lines.fold<int>(0, (s, l) => s + l.kcal)} kcal, $mealType',
+    '${lines.fold<int>(0, (s, l) => s + l.kcal)} kcal'
+        '${_proteinDetail(lines)}, $mealType',
   ),
   AddSpendingAction(
     :final income,
@@ -277,6 +278,14 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
 };
 
 String _unitSuffix(String unit) => unit.isEmpty ? '' : ' $unit';
+
+String _proteinDetail(List<MealLine> lines) {
+  final double protein = lines.fold<double>(
+    0,
+    (double sum, MealLine line) => sum + line.protein,
+  );
+  return protein >= 0.5 ? ', ${protein.round()} g protein' : '';
+}
 
 extension _Fallback on String {
   String ifEmpty(String other) => isEmpty ? other : this;

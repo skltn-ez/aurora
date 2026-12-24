@@ -92,7 +92,10 @@ const String understandInstructions =
     'the action question and name the free parts of that day around the '
     'stored tasks. Offer two or three concrete ideas from the user\'s own '
     'habits and open tasks, ask which to add, and never add a task called '
-    '"Plan something".';
+    '"Plan something". When the user asks what to eat, give two or three '
+    'concrete ideas that fit the calories left today and what they usually '
+    'eat, in one short answer. When the user says calories, protein, carbs '
+    'or fat for a food, use exactly those numbers.';
 
 const String foodPhotoInstructions =
     'You estimate the food in one photo. List each different food once, with the '

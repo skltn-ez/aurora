@@ -20,7 +20,7 @@ bool _questionish(String text, String low) {
     r'^(?:please\s+|hey\s+|ok(?:ay)?[,!\s]+|aurora[,!\s]+|so\s+|um\s+)*'
     r'(?:what|whats|how|when|where|which|who|whom|whose|why|can|could|do|does|'
     r'did|is|are|any|anything|something|everything|nothing|'
-    r'show|tell|list|see)\b',
+    r'show|tell|list|see|suggest)\b',
   ).hasMatch(low);
 }
 
@@ -72,19 +72,27 @@ LocalAgentResult? parseQuestion(String text) {
     return const Question(kind: QuestionKind.budgetLeft);
   }
 
+  final bool foodAdvice =
+      !RegExp(r'\b(how much|how many)\b').hasMatch(low) &&
+      RegExp(
+        r'\b(should i|can i|what to eat|what to have|what can i|'
+        r'what should i|suggest|ideas)\b',
+      ).hasMatch(low);
+
   if (RegExp(
-        r'\b(calories?|kcal|food|protein|carbs?|fat|eat|eating|ate|drank|'
-        r'meal|dinner|lunch|breakfast|snack)\b',
+        r'\b(calories?|kcal|food|protein|carbs?|fat|eat|eating|ate|eaten|drank|'
+        r'meal|dinner|lunch|breakfast|snack|cook)\b',
       ).hasMatch(low) &&
       RegExp(
         r'\b(left|remaining|have i eaten|eaten|how much|how many|'
-        r'food today|still to eat|should i|what should i|can i)\b',
+        r'food today|still to eat|should i|what should i|can i|'
+        r'what to eat|what to have|what can i|suggest|ideas)\b',
       ).hasMatch(low)) {
-    return const Question(kind: QuestionKind.foodLeft);
+    return Question(kind: QuestionKind.foodLeft, advice: foodAdvice);
   }
 
   if (!RegExp(
-        r'\b(calories?|kcal|food|protein|carbs?|fat|eat|eating|ate|drank|'
+        r'\b(calories?|kcal|food|protein|carbs?|fat|eat|eating|ate|eaten|drank|'
         r'meal|dinner|lunch|breakfast|snack|budget|afford|money|spend|spent|'
         r'spending|cost|paid|pay|bought|buy|income|salary|rent|bill|bills|'
         r'cash|price|prices|and|then)\b',
