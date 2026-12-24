@@ -21,7 +21,7 @@ Email, password hash, device names, IP addresses, how many rows there are, how b
 ## Which rows
 Every table except change_targets (rebuilt from the change log's before and after). Settings that belong to one device stay there: `phoneOnlySettings`, `timeZone`, `computerLinkIdleOff`, the update, voice, read aloud and answer quality settings, and everything starting with `online`.
 
-## Following changes: schema 7
+## Following changes: schema 8
 - `sync_marks(tbl, pk, stamp, dirty, sent, seen)`: one per row that is or was online. `pk` is the JSON list of key values, `sent` a hash of the last text sent or received, `seen` the highest stamp known to be online: an older version of the row is never taken from there again.
 - `sync_state(id = 1, following, applying, last_stamp)`.
 - Triggers after insert, update and delete on every followed table write the mark: stamp = max(now, last_stamp + 1), dirty = 1. They do nothing while `following` is 0 (Aurora online is off) or `applying` is 1. So people who never use this pay nothing.

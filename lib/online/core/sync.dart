@@ -1016,6 +1016,15 @@ final class OnlineSync {
         for (final (row, key) in openedRows)
           if (row.stamp >= (marks[key]?.seen ?? 0)) row,
       ]);
+      // Every opened row was online, also one that changes nothing here.
+      for (final MapEntry(:key, value: op) in ops.entries) {
+        final mark = marks[key];
+        if (mark == null || op.opened.stamp <= mark.seen) continue;
+        await db.customStatement(
+          'UPDATE sync_marks SET seen = MAX(seen, ?) WHERE tbl = ? AND pk = ?',
+          <Object?>[op.opened.stamp, mark.tbl, mark.pk],
+        );
+      }
       final pendingRows = <String, List<List<Object?>>>{};
       for (final op in ordered) {
         if (op.opened.deleted) continue;

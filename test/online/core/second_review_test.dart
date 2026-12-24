@@ -136,6 +136,50 @@ void main() {
     expect(await taskTitle(b.db, 't1'), 'Third');
   });
 
+  for (final bool changedHere in <bool>[false, true]) {
+    test('reading again learns the newest version of every row '
+        '(changed here: $changedHere)', () async {
+      final a = await newAccount(server);
+      addTearDown(a.close);
+      await addTask(a.db, 't1', 'First');
+      await a.syncNow();
+      final user = server.usersById.keys.single;
+      final epoch = server.liveEpoch(user)!;
+      final items = server.items['$user/${epoch.epoch}']!;
+      final before = <String, (int, String)>{
+        for (final item in items.values) item.k: (item.stamp, item.body),
+      };
+      server.advance(const Duration(minutes: 1));
+      await setTaskTitle(a.db, 't1', 'Second');
+      await a.syncNow();
+
+      // As right after the update: nothing known yet, reading from the start.
+      await a.db.customStatement('UPDATE sync_marks SET seen = 0');
+      await a.db.customStatement(
+        "UPDATE settings SET value = '${epoch.epoch}:0' "
+        "WHERE key = 'online.cursor'",
+      );
+      if (changedHere) {
+        server.advance(const Duration(minutes: 1));
+        await setTaskTitle(a.db, 't1', 'Third');
+      }
+      await a.syncNow();
+      expect(await taskTitle(a.db, 't1'), changedHere ? 'Third' : 'Second');
+      final marks = await a.db.select(a.db.syncMarks).get();
+      expect(marks.where((m) => m.seen < m.stamp), isEmpty);
+
+      for (final item in items.values) {
+        final (int, String)? was = before[item.k];
+        if (was == null) continue;
+        item.stamp = was.$1;
+        item.body = was.$2;
+        item.seq = ++epoch.head;
+      }
+      await a.syncNow();
+      expect(await taskTitle(a.db, 't1'), changedHere ? 'Third' : 'Second');
+    });
+  }
+
   test('joining again with replace brings everything back', () async {
     final a = await newAccount(server);
     addTearDown(a.close);

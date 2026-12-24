@@ -23,7 +23,7 @@ Future<void> stripSync(AuroraDatabase db) async {
 }
 
 void main() {
-  test('version 1 data survives the step to version 7', () async {
+  test('version 1 data survives the step to version 8', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -77,7 +77,7 @@ void main() {
     expect((await db.select(db.settings).get()).length, settingsBefore);
     expect(await db.select(db.taskGroups).get(), isEmpty);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 7);
+    expect(row.data.values.single, 8);
     final Habit habit = (await db.select(db.habits).get()).single;
     expect(habit.reminderMinutes, 1080);
     expect(habit.reminderEveryMinutes, isNull);
@@ -88,7 +88,7 @@ void main() {
     expect(await db.select(db.wishEntries).get(), isEmpty);
   });
 
-  test('version 2 data survives the step to version 7', () async {
+  test('version 2 data survives the step to version 8', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig2');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -125,7 +125,7 @@ void main() {
     expect(habit.gapNudge, isTrue);
   });
 
-  test('version 3 data survives the step to version 7', () async {
+  test('version 3 data survives the step to version 8', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig3');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -162,10 +162,10 @@ void main() {
     final HabitEntry entry = (await db.select(db.habitEntries).get()).single;
     expect(entry.value, 3);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 7);
+    expect(row.data.values.single, 8);
   });
 
-  test('version 4 data survives the step to version 7', () async {
+  test('version 4 data survives the step to version 8', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig4');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -202,10 +202,10 @@ void main() {
     expect(await db.select(db.wishes).get(), isEmpty);
     expect(await db.select(db.wishEntries).get(), isEmpty);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 7);
+    expect(row.data.values.single, 8);
   });
 
-  test('version 5 data survives the step to version 7', () async {
+  test('version 5 data survives the step to version 8', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_mig5');
     addTearDown(() => dir.deleteSync(recursive: true));
     final File file = File('${dir.path}/aurora.sqlite');
@@ -243,7 +243,7 @@ void main() {
     expect(state.applying, isFalse);
     expect(state.lastStamp, 0);
     final row = await db.customSelect('PRAGMA user_version').getSingle();
-    expect(row.data.values.single, 7);
+    expect(row.data.values.single, 8);
     // The triggers exist and mark new changes once following is on.
     await db.customStatement(
       'UPDATE sync_state SET following = 1 WHERE id = 1',
@@ -257,43 +257,54 @@ void main() {
     expect(await db.select(db.syncMarks).get(), hasLength(1));
   });
 
-  test('version 6 keeps its rows and marks and reads online again', () async {
-    final Directory dir = Directory.systemTemp.createTempSync('aurora_mig6');
-    addTearDown(() => dir.deleteSync(recursive: true));
-    final File file = File('${dir.path}/aurora.sqlite');
-    final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
-    await old.customStatement('UPDATE sync_state SET following = 1');
-    await old.customStatement(
-      "INSERT INTO tasks (id, title, day, time_minutes, reminder_lead_minutes, "
-      "repeat, done, source, created_at_utc, updated_at_utc) VALUES ('t1', "
-      "'Wash scooter', '2026-12-23', 780, 10, '', 0, 'user', "
-      "'2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')",
-    );
-    await old.customStatement(
-      "INSERT INTO settings (key, type, value) "
-      "VALUES ('online.cursor', 'text', '12:492')",
-    );
-    await old.customStatement("DELETE FROM sync_marks WHERE tbl = 'settings'");
-    await old.customStatement('ALTER TABLE sync_marks DROP COLUMN seen');
-    await old.customStatement('PRAGMA user_version = 6');
-    await old.close();
+  for (final int from in <int>[6, 7]) {
+    test(
+      'version $from keeps its rows and marks and reads online again',
+      () async {
+        final Directory dir = Directory.systemTemp.createTempSync(
+          'aurora_mig6',
+        );
+        addTearDown(() => dir.deleteSync(recursive: true));
+        final File file = File('${dir.path}/aurora.sqlite');
+        final AuroraDatabase old = AuroraDatabase(NativeDatabase(file));
+        await old.customStatement('UPDATE sync_state SET following = 1');
+        await old.customStatement(
+          "INSERT INTO tasks (id, title, day, time_minutes, reminder_lead_minutes, "
+          "repeat, done, source, created_at_utc, updated_at_utc) VALUES ('t1', "
+          "'Wash scooter', '2026-12-23', 780, 10, '', 0, 'user', "
+          "'2026-12-22T00:00:00Z', '2026-12-22T00:00:00Z')",
+        );
+        await old.customStatement(
+          "INSERT INTO settings (key, type, value) "
+          "VALUES ('online.cursor', 'text', '12:492')",
+        );
+        await old.customStatement(
+          "DELETE FROM sync_marks WHERE tbl = 'settings'",
+        );
+        if (from == 6) {
+          await old.customStatement('ALTER TABLE sync_marks DROP COLUMN seen');
+        }
+        await old.customStatement('PRAGMA user_version = $from');
+        await old.close();
 
-    final AuroraDatabase db = AuroraDatabase(NativeDatabase(file));
-    addTearDown(db.close);
-    expect((await db.select(db.tasks).get()).single.title, 'Wash scooter');
-    final SyncMark mark = (await db.select(db.syncMarks).get()).single;
-    expect(mark.tbl, 'tasks');
-    expect(mark.dirty, isTrue);
-    expect(mark.stamp, greaterThan(0));
-    expect(mark.seen, 0);
-    final Setting cursor = await (db.select(
-      db.settings,
-    )..where((s) => s.key.equals('online.cursor'))).getSingle();
-    expect(cursor.value, '12:0');
-    final state = await db.select(db.syncState).getSingle();
-    expect(state.following, isTrue);
-    expect(state.applying, isFalse);
-  });
+        final AuroraDatabase db = AuroraDatabase(NativeDatabase(file));
+        addTearDown(db.close);
+        expect((await db.select(db.tasks).get()).single.title, 'Wash scooter');
+        final SyncMark mark = (await db.select(db.syncMarks).get()).single;
+        expect(mark.tbl, 'tasks');
+        expect(mark.dirty, isTrue);
+        expect(mark.stamp, greaterThan(0));
+        expect(mark.seen, 0);
+        final Setting cursor = await (db.select(
+          db.settings,
+        )..where((s) => s.key.equals('online.cursor'))).getSingle();
+        expect(cursor.value, '12:0');
+        final state = await db.select(db.syncState).getSingle();
+        expect(state.following, isTrue);
+        expect(state.applying, isFalse);
+      },
+    );
+  }
 
   test('what does not belong to Aurora is removed on opening', () async {
     final Directory dir = Directory.systemTemp.createTempSync('aurora_own');

@@ -53,7 +53,7 @@ class AuroraDatabase extends _$AuroraDatabase {
   factory AuroraDatabase.open() => AuroraDatabase(openOnDevice());
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -99,8 +99,11 @@ class AuroraDatabase extends _$AuroraDatabase {
       }
       if (from == 6) {
         await m.addColumn(syncMarks, syncMarks.seen);
+      }
+      if (from == 6 || from == 7) {
         // Read the online copy from its start once, to learn the newest
         // version of every row. What is here already is not changed by that.
+        // Version 7 did this too, but learned nothing about unchanged rows.
         await customStatement('UPDATE sync_state SET applying = 1');
         await customStatement(
           "UPDATE settings SET value = substr(value, 1, instr(value, ':')) "
