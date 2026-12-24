@@ -28,6 +28,8 @@ class Answers {
   final CalendarRepository calendar;
   final SettingsRepository settings;
 
+  late final WishRepository _wishes = WishRepository(db, ctx, settings);
+
   Future<String> answer(QuestionKind kind) => switch (kind) {
     QuestionKind.whatsNext => _whatsNext(),
     QuestionKind.tomorrow => _tomorrow(),
@@ -261,14 +263,19 @@ class Answers {
     if (budget.budgetMinor == 0) {
       return 'No monthly limits are set yet.';
     }
+    final aside = await _wishes.aside(month);
+    final saved = aside > 0
+        ? ' That is after setting aside ${await money.cash(aside)} for your '
+              'wishes.'
+        : '';
     final cash = await money.cash(budget.leftMinor.abs());
     if (budget.leftMinor < 0) {
-      return '$cash over budget this month.';
+      return '$cash over budget this month.$saved';
     }
     final perDay = await money.cash(budget.perDayMinor);
     final days = budget.daysLeft;
     return '$cash left this month, $perDay a day for $days '
-        '${days == 1 ? 'day' : 'days'}.';
+        '${days == 1 ? 'day' : 'days'}.$saved';
   }
 
   Future<String> _week() async {

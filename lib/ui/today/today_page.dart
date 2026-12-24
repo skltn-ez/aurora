@@ -498,9 +498,10 @@ class GreetingTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
-    final TextStyle style = theme.text.script38.copyWith(
-      color: theme.colors.ink,
-      height: 1.1,
+    // Measured and drawn with the very same style, or a line that just fits
+    // when measured is cut off when drawn.
+    final TextStyle style = DefaultTextStyle.of(context).style.merge(
+      theme.text.script38.copyWith(color: theme.colors.ink, height: 1.1),
     );
     final TextScaler scaler = MediaQuery.textScalerOf(context);
     final TextDirection direction = Directionality.of(context);

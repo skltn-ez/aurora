@@ -96,8 +96,11 @@ const String understandInstructions =
     'stored tasks. Offer two or three concrete ideas from the user\'s own '
     'habits and open tasks, ask which to add, and never add a task called '
     '"Plan something". When the user asks what to eat, give two or three '
-    'concrete ideas that fit the calories left today and what they usually '
-    'eat, in one short answer. When the user says calories, protein, carbs '
+    'concrete ideas that fit the calories and protein left today and what '
+    'they usually eat, each on its own line that starts with "- ". The daily '
+    'food goals are listed below when the request is about food: use those '
+    'real numbers and never say that no goal is saved. Goals are changed in '
+    'Settings, under Daily goals, not by you. When the user says calories, protein, carbs '
     'or fat for a food, use exactly those numbers. For start_timer, '
     'timer_seconds is the length from 1 to 86400 and timer_name is what it '
     'is for ("" when none). For change_timer, timer_change is cancel, pause, '
@@ -109,10 +112,19 @@ const String understandInstructions =
     'tasks, events, habits, meals or spending, use show_list with list_kind '
     '(tasks, events, day, habits, meals or spending) and day (the day to '
     'show, or the first day of a week or month), and leave answer empty: the '
-    'app shows its own list. In answer, be brief: at most three short '
+    'app shows its own list. For add_wish, wish names the thing, and '
+    'wish_price, wish_months and wish_monthly hold the price, the number of '
+    'months and the monthly amount that were said (0 when not said); any of '
+    'those may be missing and the app asks for it. For wish_money, wish names '
+    'an existing wish, wish_amount is the money moved and wish_back is true '
+    'when money is taken back from the wish. For wish_question, wish names '
+    'one wish and is empty when the user asks about the whole wishlist. '
+    'Never use wish_money for spending or income. In answer, be brief: at '
+    'most three short '
     'sentences, or up to six lines that start with "- " with the item name '
     'in ** ** when several things are listed. Use no headings and no tables. '
-    'Never write longer than the request needs. Only when your answer asked '
+    'Never write longer than the request needs, and never use long dashes. '
+    'Only when your answer asked '
     'the user a question, fill "suggestions" with up to 3 short answers the '
     'user could tap next, in the user\'s words, each at most 40 characters of '
     'plain text. Never invent facts in a suggestion; otherwise use an empty '
@@ -151,6 +163,9 @@ const Set<String> _actions = {
   'add_meal',
   'add_spending',
   'add_income',
+  'add_wish',
+  'wish_money',
+  'wish_question',
   'remember_fact',
   'forget_fact',
   'list_facts',
@@ -192,6 +207,12 @@ const Set<String> _actionKeys = {
   'timer_name',
   'timer_change',
   'list_kind',
+  'wish',
+  'wish_price',
+  'wish_months',
+  'wish_monthly',
+  'wish_amount',
+  'wish_back',
 };
 
 const Set<String> _foodItemKeys = {
@@ -249,6 +270,7 @@ String understandPrompt(AiRequest request) {
     260,
   );
   _writeList(out, 'food today', request.data.foodToday, 20, 120);
+  _writeList(out, 'daily food goals', request.data.foodGoals, 4, 120);
   _writeList(
     out,
     'spending this month',
@@ -257,6 +279,7 @@ String understandPrompt(AiRequest request) {
     120,
   );
   _writeList(out, 'running timers', request.data.timerLines, 5, 200);
+  _writeList(out, 'wishes', request.data.wishLines, 10, 200);
   out
     ..writeln(_dataEnd)
     ..writeln('USER REQUEST:')
@@ -360,6 +383,12 @@ Map<String, Object?> _actionSchema() => <String, Object?>{
     'timer_seconds': <String, Object?>{'type': 'integer'},
     'timer_name': _string,
     'timer_change': _enum(const {'', 'cancel', 'pause', 'resume', 'add_time'}),
+    'wish': _string,
+    'wish_price': _number,
+    'wish_months': <String, Object?>{'type': 'integer'},
+    'wish_monthly': _number,
+    'wish_amount': _number,
+    'wish_back': <String, Object?>{'type': 'boolean'},
     'list_kind': _enum(const {
       '',
       'tasks',
@@ -528,10 +557,14 @@ Map<String, Object?> _withDefaults(Map<String, Object?> entry) {
     'goal',
     'amount',
     'timer_seconds',
+    'wish_price',
+    'wish_months',
+    'wish_monthly',
+    'wish_amount',
   };
   const Set<String> lists = <String>{'repeat_days', 'items'};
   // Older answers leave these out: a missing flag is off.
-  const Set<String> flags = <String>{'at_most', 'clear_note'};
+  const Set<String> flags = <String>{'at_most', 'clear_note', 'wish_back'};
   return <String, Object?>{
     for (final String key in _actionKeys)
       key:
@@ -626,6 +659,9 @@ LocalAgentResult? _actionResult(
     ),
     'add_spending' ||
     'add_income' => _money(m, action == 'add_income', today, currency),
+    'add_wish' => _addWish(m),
+    'wish_money' => _wishMoney(m),
+    'wish_question' => _wishQuestion(m),
     'remember_fact' => _fact(m),
     'forget_fact' => ForgetFact(text: _str(m, 'fact', max: 200)),
     'list_facts' => const ListFacts(),
@@ -1158,6 +1194,34 @@ String _currency(Map<String, Object?> m, String key, String fallback) {
     throw const AiError(AiErrorKind.badResponse);
   }
   return v;
+}
+
+LocalAgentResult _addWish(Map<String, Object?> m) {
+  final String name = _str(m, 'wish', max: 60);
+  final double price = _num(m, 'wish_price', min: 0, max: 10000000);
+  final int months = _int(m, 'wish_months', min: 0, max: 60);
+  final double monthly = _num(m, 'wish_monthly', min: 0, max: 10000000);
+  return AddWish(
+    name: name,
+    priceMinor: price > 0 ? _minor(price) : null,
+    months: months > 0 ? months : null,
+    monthlyMinor: monthly > 0 ? _minor(monthly) : null,
+  );
+}
+
+LocalAgentResult _wishMoney(Map<String, Object?> m) {
+  final String name = _str(m, 'wish', max: 60);
+  final double amount = _num(m, 'wish_amount', min: 0.01, max: 10000000);
+  return WishMoney(
+    name: name,
+    amountMinor: _minor(amount),
+    back: _flag(m, 'wish_back'),
+  );
+}
+
+LocalAgentResult _wishQuestion(Map<String, Object?> m) {
+  final String name = _str(m, 'wish', max: 60, allowEmpty: true);
+  return WishQuestion(name: name.isEmpty ? null : name);
 }
 
 LocalAgentResult _fact(Map<String, Object?> m) {

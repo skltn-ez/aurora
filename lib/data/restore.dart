@@ -127,6 +127,7 @@ class RestoreService {
       if (phoneOnlySettings.contains(row.key)) continue;
       await db.into(db.settings).insert(row);
     }
+    if (copy.hasSettings) await _carryReadAloud(copy);
     for (final row in copy.categories) {
       await db.into(db.categories).insert(row);
     }
@@ -184,6 +185,27 @@ class RestoreService {
     for (final row in copy.changeTargets) {
       await db.into(db.changeTargets).insert(row);
     }
+  }
+
+  /// An older backup has only the old "Read answers aloud" switch. If it was
+  /// on, the restored phone keeps reading answers with the new "Always" mode.
+  Future<void> _carryReadAloud(_Copy copy) async {
+    if (copy.settings.any((row) => row.key == SettingKeys.readAloudWhen)) {
+      return;
+    }
+    final bool hadOldSwitch = copy.settings.any(
+      (row) => row.key == SettingKeys.readAloud && row.value == 'true',
+    );
+    if (!hadOldSwitch) return;
+    await db
+        .into(db.settings)
+        .insert(
+          const Setting(
+            key: SettingKeys.readAloudWhen,
+            type: 'string',
+            value: 'always',
+          ),
+        );
   }
 
   /// Check the envelope and parse every row. Throws [RestoreException] and

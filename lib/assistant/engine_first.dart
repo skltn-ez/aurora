@@ -210,6 +210,7 @@ extension _ServiceFirst on AssistantEngine {
     StartTimer() ||
     ChangeTimer() ||
     TimerQuestion() ||
+    WishQuestion() ||
     ListItems() ||
     Question(advice: false) ||
     ListFacts() => true,
@@ -253,7 +254,10 @@ extension _ServiceFirst on AssistantEngine {
     UndoLastStep() ||
     AskTitleStep() ||
     AskTimerLengthStep() ||
-    AskTimerPickStep() => true,
+    AskTimerPickStep() ||
+    AskWishPriceStep() ||
+    AskWishDurationStep() ||
+    AskWishPickStep() => true,
     _ => false,
   };
 

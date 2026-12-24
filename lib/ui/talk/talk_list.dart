@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../assistant/assistant.dart';
 import '../../shell/shell_tab.dart';
 import '../habits/habit_sheet.dart';
+import '../money/wish_sheet.dart';
 import '../shared/shared.dart';
 import '../today/event_sheet.dart';
 import '../today/task_sheet.dart';
@@ -163,6 +164,8 @@ class TalkChatList extends ConsumerWidget {
       case TalkListRowType.expense:
         ref.read(shellTabProvider.notifier).select(ShellTabIndex.money);
         _closeTalk(context);
+      case TalkListRowType.wish:
+        showWishSheet(context, row.id);
     }
   }
 

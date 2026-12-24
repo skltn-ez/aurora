@@ -169,6 +169,12 @@ class FakeVoice implements Voice {
   int finishCount = 0;
   int stopSpeakingCount = 0;
   final List<String> spoken = <String>[];
+  final List<String> callOrder = <String>[];
+
+  /// When true, [speak] waits until [finishSpeak] or [stopSpeaking] is
+  /// called, so tests can see one answer being read before the next starts.
+  bool holdSpeak = false;
+  final List<Completer<void>> _speaking = <Completer<void>>[];
 
   /// What [finish] reports as heard.
   String finishHeard = '';
@@ -179,6 +185,7 @@ class FakeVoice implements Voice {
   @override
   Stream<VoiceEvent> listen() {
     listenCount++;
+    callOrder.add('listen');
     return nextListen ?? _events.stream;
   }
 
@@ -189,10 +196,32 @@ class FakeVoice implements Voice {
   }
 
   @override
-  Future<void> speak(String text) async => spoken.add(text);
+  Future<void> speak(String text) async {
+    callOrder.add('speak');
+    spoken.add(text);
+    if (!holdSpeak) return;
+    final Completer<void> done = Completer<void>();
+    _speaking.add(done);
+    await done.future;
+  }
+
+  void finishSpeak() {
+    if (_speaking.isNotEmpty) _speaking.removeAt(0).complete();
+  }
+
+  void finishAllSpeak() {
+    for (final Completer<void> done in _speaking) {
+      if (!done.isCompleted) done.complete();
+    }
+    _speaking.clear();
+  }
 
   @override
-  Future<void> stopSpeaking() async => stopSpeakingCount++;
+  Future<void> stopSpeaking() async {
+    callOrder.add('stop');
+    stopSpeakingCount++;
+    finishAllSpeak();
+  }
 
   void emit(VoiceEvent event) => _events.add(event);
 

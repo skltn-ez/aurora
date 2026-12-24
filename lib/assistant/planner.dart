@@ -20,6 +20,7 @@ part 'planner_habits.dart';
 part 'planner_lists.dart';
 part 'planner_tasks.dart';
 part 'planner_timers.dart';
+part 'planner_wishes.dart';
 
 sealed class Step {
   const Step();
@@ -117,6 +118,59 @@ final class AskTimerPickStep extends Step {
   final List<TimerPick> timers;
 }
 
+/// "What's the price of the new phone?": keeps what was already said.
+final class AskWishPriceStep extends Step {
+  const AskWishPriceStep({required this.name, this.months, this.monthlyMinor});
+
+  final String name;
+  final int? months;
+  final int? monthlyMinor;
+
+  String get question {
+    final String said = name.isEmpty
+        ? name
+        : name[0].toLowerCase() + name.substring(1);
+    return "What's the price of the $said?";
+  }
+}
+
+/// "How long do you want to take?": keeps the name and price.
+final class AskWishDurationStep extends Step {
+  const AskWishDurationStep({required this.name, required this.priceMinor});
+
+  final String name;
+  final int priceMinor;
+
+  String get question =>
+      'How long do you want to take? You can also give me an amount for '
+      'each month.';
+}
+
+/// One wish a question or a money move can name.
+final class WishPick {
+  const WishPick(this.id, this.name);
+
+  final String id;
+  final String name;
+}
+
+/// "Which wish": asks which one and keeps the change or the question.
+final class AskWishPickStep extends Step {
+  const AskWishPickStep({
+    required this.question,
+    required this.wishes,
+    this.amountMinor = 0,
+    this.back = false,
+    this.questionOnly = false,
+  });
+
+  final String question;
+  final List<WishPick> wishes;
+  final int amountMinor;
+  final bool back;
+  final bool questionOnly;
+}
+
 const String suggestionText =
     'Try "remind me to ...", "I had ...", "spent ... on ...", '
     '"every day ..." or "remember that ...".';
@@ -153,6 +207,7 @@ class Planner {
     required this.habits,
     required this.food,
     required this.money,
+    required this.wishes,
     required this.memory,
     required this.calendar,
     required this.answers,
@@ -168,6 +223,7 @@ class Planner {
   final HabitRepository habits;
   final FoodRepository food;
   final MoneyRepository money;
+  final WishRepository wishes;
   final MemoryRepository memory;
   final CalendarRepository calendar;
   final Answers answers;
@@ -302,6 +358,12 @@ class Planner {
         out.add(await _money(r, fromService));
       case AddIncome():
         out.add(await _money(r, fromService));
+      case AddWish():
+        out.addAll(_addWish(r, fromService));
+      case WishMoney():
+        out.add(await _wishMoney(r, fromService));
+      case WishQuestion():
+        out.addAll(await _wishQuestion(r));
       case RememberFact():
         out.add(
           await memory.memoryOn()

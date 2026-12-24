@@ -6,11 +6,14 @@ library;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../agent/remote/remote_agent.dart';
 import '../../data/data.dart';
 import '../../platform/reminders/reminders.dart';
+import '../../platform/voice/src/voice_service.dart' show kVoiceServiceSetting;
 import '../shared/shared.dart';
 import '../today/greetings.dart';
 import 'look_previews.dart';
+import 'own_service_rows.dart';
 import 'settings_format.dart';
 import 'settings_lead_row.dart';
 import 'settings_providers.dart';
@@ -257,8 +260,14 @@ Widget buildSuggestionsPane(SettingsValues v) {
 }
 
 /// Settings > Talk and camera.
-Widget buildTalkPane(SettingsValues v) {
+Widget buildTalkPane(SettingsValues v, WidgetRef ref) {
   final bool ask = v.boolOf(SettingKeys.askBeforeAdding);
+  final List<OwnServiceView> services =
+      ref.watch(ownServicesListProvider).value ?? const <OwnServiceView>[];
+  final String? ownVoice = speakableVoiceName(
+    v.stringOf(kVoiceServiceSetting, fallback: 'phone'),
+    services,
+  );
   return settingsPaneBody(<Widget>[
     SettingsSwitchRow(
       label: 'Ask before adding',
@@ -272,12 +281,24 @@ Widget buildTalkPane(SettingsValues v) {
       value: v.boolOf(SettingKeys.sendAfterSpeaking),
       onChanged: (bool x) => v.setBool(SettingKeys.sendAfterSpeaking, x),
     ),
-    SettingsSwitchRow(
+    SettingsPickRow<String>(
       label: 'Read answers aloud',
-      sub: 'After you speak to me',
-      value: v.boolOf(SettingKeys.readAloud),
-      onChanged: (bool x) => v.setBool(SettingKeys.readAloud, x),
+      options: _options(const <(String, String)>[
+        ('always', 'Always'),
+        ('spoken', 'When I speak'),
+        ('never', 'Never'),
+      ]),
+      selected: v.readAloudWhenValue().name,
+      onSelected: (String id) => v.setString(SettingKeys.readAloudWhen, id),
+      wrap: true,
     ),
+    if (ownVoice != null)
+      SettingsSwitchRow(
+        label: 'Use my $ownVoice voice',
+        sub: 'Sounds more natural and uses your credit',
+        value: v.boolOf(SettingKeys.readAloudOwnVoice),
+        onChanged: (bool x) => v.setBool(SettingKeys.readAloudOwnVoice, x),
+      ),
     SettingsSwitchRow(
       label: 'Keep food photos',
       sub: 'Show them next to the meal',

@@ -19,6 +19,7 @@ import '../today/today_toast.dart';
 import 'talk_composer.dart';
 import 'talk_fix.dart';
 import 'talk_list.dart';
+import 'talk_speech.dart';
 
 /// Talk page. [onBack] leaves the page; the camera, keys and memory buttons
 /// hand off to the shell; [onEdit] opens the thing a card points at.
@@ -60,6 +61,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   // Read once in initState: ref must not be used in dispose.
   late final Assistant _assistant;
   late final Voice _voice;
+  late final RingerModeReader _ringer;
 
   StreamSubscription<List<ChatEntry>>? _chatSub;
   StreamSubscription<bool>? _thinkingSub;
@@ -70,8 +72,17 @@ class _TalkPageState extends ConsumerState<TalkPage>
   bool _thinking = false;
   bool _loaded = false;
   bool _atBottom = true;
-  bool _readAloud = false;
   bool _sendAfterSpeaking = false;
+  bool _screenReader = false;
+  bool _appPaused = false;
+  bool _left = false;
+
+  /// Answers waiting to be read, oldest first, and the one being read now.
+  final List<String> _speechQueue = <String>[];
+  bool _reading = false;
+
+  /// Changes whenever reading stops, so a late voice call cannot restart it.
+  int _speechEpoch = 0;
 
   /// Cards the user just undid here, faded before the stream catches up.
   final Set<String> _faded = <String>{};
@@ -119,6 +130,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     super.initState();
     _assistant = ref.read(assistantProvider);
     _voice = ref.read(voiceProvider);
+    _ringer = ref.read(ringerModeProvider);
     WidgetsBinding.instance.addObserver(this);
     _scroll.addListener(_onScroll);
     _chatSub = _assistant.watchChat().listen(
@@ -144,6 +156,9 @@ class _TalkPageState extends ConsumerState<TalkPage>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _voiceEpoch++;
+    // No rebuild from here on: the page is going away.
+    _reading = false;
+    _cancelSpeech();
     unawaited(_chatSub?.cancel());
     unawaited(_thinkingSub?.cancel());
     unawaited(_hintsSub?.cancel());
@@ -162,8 +177,12 @@ class _TalkPageState extends ConsumerState<TalkPage>
     // Words already heard stay in the box while the page lives.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
+      _appPaused = true;
       _cancelVoice();
+      _cancelSpeech();
       unawaited(_voice.stopSpeaking());
+    } else if (state == AppLifecycleState.resumed) {
+      _appPaused = false;
     }
   }
 
@@ -175,6 +194,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
 
   void _startFix(UserEntry entry) {
     if (_thinking) return;
+    unawaited(_stopReading());
     if (_fixingId == entry.id) {
       // Already fixing this one: just refocus the field.
       _focusFieldEnd();
@@ -201,6 +221,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
 
   void _cancelFix() {
     if (!_fixing) return;
+    unawaited(_stopReading());
     // Words still being heard were meant for the fix: do not send them.
     if (_listening) _endVoice();
     setState(_endFixingRestoreDraftLocked);
@@ -252,8 +273,15 @@ class _TalkPageState extends ConsumerState<TalkPage>
     if (!_loaded) {
       _seen.addAll(entries.map((ChatEntry e) => e.id));
     } else {
-      for (final ChatEntry entry in entries) {
-        if (_seen.add(entry.id)) _maybeSpeak(entry);
+      final List<String> speaking = <String>[];
+      for (int i = 0; i < entries.length; i++) {
+        final ChatEntry entry = entries[i];
+        if (!_seen.add(entry.id)) continue;
+        final String? text = _speechFor(entries, i, entry);
+        if (text != null && text.isNotEmpty) speaking.add(text);
+      }
+      for (final String text in speaking) {
+        _enqueueSpeech(text);
       }
     }
     _loaded = true;
@@ -264,19 +292,78 @@ class _TalkPageState extends ConsumerState<TalkPage>
     _maybeScroll();
   }
 
-  void _maybeSpeak(ChatEntry entry) {
-    if (!_readAloud || _listening) return;
-    final String? text = switch (entry) {
-      TextEntry text => text.text,
-      CardEntry card => <String>[
-        card.label,
-        card.title,
-        card.detail,
-      ].where((String s) => s.isNotEmpty).join('. '),
+  /// The words for a newly arrived entry, or null when it must stay quiet.
+  String? _speechFor(List<ChatEntry> entries, int index, ChatEntry entry) {
+    if (_left || _appPaused || _screenReader || _listening) return null;
+    // The camera or a sheet is open on top of Talk.
+    if (ModalRoute.of(context)?.isCurrent == false) return null;
+    final ReadAloudWhen mode = readAloudWhenOf(
+      ref.read(settingsProvider).value ?? const <String, Setting>{},
+    );
+    if (mode == ReadAloudWhen.never) return null;
+    if (mode == ReadAloudWhen.spoken) {
+      UserEntry? from;
+      for (int i = index - 1; i >= 0; i--) {
+        final ChatEntry before = entries[i];
+        if (before is UserEntry) {
+          from = before;
+          break;
+        }
+      }
+      if (from == null || !from.heard) return null;
+    }
+    return switch (entry) {
+      TextEntry text => speakableText(text.text),
+      CardEntry card => speakableCard(card),
       UserEntry() => null,
     };
-    if (text == null || text.trim().isEmpty) return;
-    unawaited(_voice.speak(text));
+  }
+
+  /// Adds an answer to the reading queue and starts it when nothing is being
+  /// read. Answers for one message play one after another.
+  void _enqueueSpeech(String text) {
+    _speechQueue.add(text);
+    if (!_reading) unawaited(_drainSpeech());
+  }
+
+  Future<void> _drainSpeech() async {
+    final int epoch = ++_speechEpoch;
+    if (mounted) setState(() => _reading = true);
+    while (mounted && epoch == _speechEpoch && _speechQueue.isNotEmpty) {
+      final RingerMode ringer = await _ringer.read();
+      if (!mounted || epoch != _speechEpoch) return;
+      if (isSilentRinger(ringer)) {
+        _cancelSpeech();
+        return;
+      }
+      final String text = _speechQueue.removeAt(0);
+      try {
+        await _voice.speak(text);
+      } catch (_) {
+        // Reading aloud is optional.
+      }
+    }
+    if (mounted && epoch == _speechEpoch) {
+      setState(() => _reading = false);
+    }
+  }
+
+  /// Drops queued answers and stops the voice at once.
+  Future<void> _stopReading() async {
+    _cancelSpeech();
+    try {
+      await _voice.stopSpeaking();
+    } catch (_) {
+      // Nothing was being read.
+    }
+  }
+
+  /// Forgets what was still to be read. The voice itself is stopped by
+  /// [_stopReading].
+  void _cancelSpeech() {
+    _speechEpoch++;
+    _speechQueue.clear();
+    if (_reading && mounted) setState(() => _reading = false);
   }
 
   void _onScroll() {
@@ -331,6 +418,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   void _send(String raw, {required bool heard}) {
     final String text = raw.trim();
     if (text.isEmpty) return;
+    unawaited(_stopReading());
     if (_listening) _endVoice();
     final String? replaces = _fixingId;
     final String original = _fixingOriginalText;
@@ -374,11 +462,17 @@ class _TalkPageState extends ConsumerState<TalkPage>
   // Voice
   // ---------------------------------------------------------------
 
-  void _startListening() {
+  Future<void> _startListening() async {
     if (_listening) return;
-    _voiceFinished = false;
+    _cancelSpeech();
     final int epoch = ++_voiceEpoch;
-    unawaited(_voice.stopSpeaking());
+    try {
+      await _voice.stopSpeaking();
+    } catch (_) {
+      // Nothing was being read.
+    }
+    if (!mounted || epoch != _voiceEpoch) return;
+    _voiceFinished = false;
     final String base = _draft.text;
     setState(() {
       _listening = true;
@@ -457,6 +551,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   }
 
   void _onDraftChanged() {
+    if (_reading || _speechQueue.isNotEmpty) unawaited(_stopReading());
     final bool applied = _listening && _voiceApplied;
     if (_listening) _endVoice();
     setState(() {
@@ -608,10 +703,18 @@ class _TalkPageState extends ConsumerState<TalkPage>
   // Cards
   // ---------------------------------------------------------------
 
-  void _confirm(CardEntry card) => unawaited(_assistant.confirm(card.id));
-  void _reject(CardEntry card) => unawaited(_assistant.reject(card.id));
+  void _confirm(CardEntry card) {
+    unawaited(_stopReading());
+    unawaited(_assistant.confirm(card.id));
+  }
+
+  void _reject(CardEntry card) {
+    unawaited(_stopReading());
+    unawaited(_assistant.reject(card.id));
+  }
 
   Future<void> _undoCard(CardEntry card) async {
+    unawaited(_stopReading());
     final UndoAnswer answer;
     try {
       answer = await _assistant.undo(card.id);
@@ -644,6 +747,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   VoidCallback? _leaveFor(VoidCallback? next) {
     if (next == null) return null;
     return () {
+      unawaited(_stopReading());
       _focus.unfocus();
       next();
     };
@@ -653,6 +757,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     final void Function(CardEntry card)? next = widget.onEdit;
     if (next == null) return null;
     return (CardEntry card) {
+      unawaited(_stopReading());
       _focus.unfocus();
       next(card);
     };
@@ -682,7 +787,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
     final MediaQueryData mq = MediaQuery.of(context);
     final Map<String, Setting> settings =
         ref.watch(settingsProvider).value ?? const <String, Setting>{};
-    _readAloud = SettingsRepository.boolOf(settings, SettingKeys.readAloud);
+    _screenReader = mq.accessibleNavigation;
     _sendAfterSpeaking = SettingsRepository.boolOf(
       settings,
       SettingKeys.sendAfterSpeaking,
@@ -758,7 +863,11 @@ class _TalkPageState extends ConsumerState<TalkPage>
                               color: c.ink,
                             ),
                             semanticLabel: 'Back',
-                            onPressed: widget.onBack,
+                            onPressed: () {
+                              _left = true;
+                              unawaited(_stopReading());
+                              widget.onBack();
+                            },
                             backgroundColor: Colors.transparent,
                             foregroundColor: c.ink,
                           ),
@@ -771,6 +880,20 @@ class _TalkPageState extends ConsumerState<TalkPage>
                               style: theme.text.script34,
                             ),
                           ),
+                          if (_reading) ...<Widget>[
+                            const SizedBox(width: 4),
+                            AuroraIconButton(
+                              icon: Icon(
+                                Icons.volume_up_rounded,
+                                size: 20,
+                                color: c.ink,
+                              ),
+                              semanticLabel: 'Stop reading',
+                              onPressed: () => unawaited(_stopReading()),
+                              backgroundColor: Colors.transparent,
+                              foregroundColor: c.ink,
+                            ),
+                          ],
                         ],
                       ),
                     ),

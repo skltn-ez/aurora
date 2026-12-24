@@ -159,7 +159,11 @@ extension _ServiceAnswers on AssistantEngine {
   /// [r] with only what reads kept: a listing or a question, and inside a
   /// Several just the children that only read. Null when nothing is left.
   LocalAgentResult? _readOnly(LocalAgentResult r) => switch (r) {
-    ListFacts() || Question() || TimerQuestion() || ListItems() => r,
+    ListFacts() ||
+    Question() ||
+    TimerQuestion() ||
+    ListItems() ||
+    WishQuestion() => r,
     Several(:final results) => _readableSeveral(results),
     _ => null,
   };
@@ -259,6 +263,7 @@ extension _ServiceAnswers on AssistantEngine {
     habits: habits,
     food: food,
     money: money,
+    wishes: wishes,
     memory: memory,
     calendar: calendar,
     answers: _answers,
@@ -283,6 +288,7 @@ extension _ServiceAnswers on AssistantEngine {
     final groupRows = await groups.groups();
     final now = ctx.now().toUtc();
     final timers = await TimerRepository(db, ctx).all();
+    final wishRows = await wishes.wishes();
     return LocalAgentContext(
       defaultReminderTime: LocalTime(reminder ~/ 60 % 24, reminder % 60),
       defaultLeadMinutes: lead,
@@ -296,6 +302,10 @@ extension _ServiceAnswers on AssistantEngine {
       timerNames: [
         for (final t in timers)
           if (t.isActiveAt(now)) t.name,
+      ],
+      wishNames: [
+        for (final w in wishRows)
+          if (w.doneDay == null) w.name,
       ],
     );
   }

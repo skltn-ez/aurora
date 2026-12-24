@@ -158,6 +158,9 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
     AddMealAction() => 'Meal added',
     AddSpendingAction(:final income) =>
       income ? 'Income added' : 'Spending added',
+    AddWishAction() => 'Added to your wishlist',
+    WishMoneyAction(:final back) =>
+      back ? 'Money taken back' : 'Money set aside',
     RememberAction() || PatternAction() => "I'll remember",
     ForgetAction() => 'Forgotten',
     CompleteTaskAction() => 'Done',
@@ -322,10 +325,59 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
       '${formatMinor(amountMinor, ownCurrency)}, '
           '${income ? 'income' : categoryName}',
     ),
+  AddWishAction(
+    :final name,
+    :final priceMinor,
+    :final plan,
+    :final targetMonth,
+    :final monthlyMinor,
+  ) =>
+    (
+      name,
+      _wishPlanDetail(
+        priceMinor: priceMinor,
+        plan: plan,
+        targetMonth: targetMonth,
+        monthlyMinor: monthlyMinor,
+        today: today,
+        currency: currency,
+      ),
+    ),
+  WishMoneyAction(:final name, :final amountMinor, :final back) => (
+    name,
+    '${formatMinor(amountMinor, currency)} ${back ? 'taken back' : 'set aside'}',
+  ),
   RememberAction(:final text, :final topic) => (text, topicLabel(topic)),
   ForgetAction(:final text) => (text, 'From memory'),
   PatternAction(:final text) => (text, 'Noticed from your history'),
 };
+
+String _wishPlanDetail({
+  required int priceMinor,
+  required String plan,
+  required String? targetMonth,
+  required int? monthlyMinor,
+  required String today,
+  required String currency,
+}) {
+  final String current = today.length >= 7
+      ? today.substring(0, 7)
+      : '${DateTime.now().year}-${DateTime.now().month.toString().padLeft(2, '0')}';
+  final int months;
+  final int monthly;
+  if (plan == 'time' && targetMonth != null) {
+    months = wishMonthsLeft(current, targetMonth);
+    monthly = ceilToWholeCurrency((priceMinor + months - 1) ~/ months);
+  } else {
+    monthly = monthlyMinor ?? priceMinor;
+    final int needed = monthly > 0 ? (priceMinor + monthly - 1) ~/ monthly : 1;
+    months = needed < 1 ? 1 : needed;
+  }
+  final String ready = wishAddMonths(current, months - 1);
+  final p = parseDay('$ready-01');
+  final String month = _monthNames[p.month - 1];
+  return '${formatMinor(monthly, currency)} a month, by $month ${p.year}';
+}
 
 String _unitSuffix(String unit) => unit.isEmpty ? '' : ' $unit';
 

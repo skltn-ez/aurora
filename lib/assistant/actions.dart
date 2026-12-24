@@ -590,6 +590,78 @@ final class PatternAction extends AssistantAction {
 /// The longest "remind me before" the assistant accepts: 30 days.
 const int maxLeadMinutes = 30 * 1440;
 
+final class AddWishAction extends AssistantAction {
+  const AddWishAction({
+    required this.name,
+    required this.priceMinor,
+    required this.plan,
+    this.targetMonth,
+    this.monthlyMinor,
+  });
+
+  final String name;
+  final int priceMinor;
+
+  /// 'time' (with [targetMonth]) or 'amount' (with [monthlyMinor]).
+  final String plan;
+  final String? targetMonth;
+  final int? monthlyMinor;
+
+  @override
+  CardKind get cardKind => CardKind.wish;
+
+  @override
+  String get type => 'addWish';
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'name': name,
+    'price': priceMinor,
+    'plan': plan,
+    'target': targetMonth,
+    'monthly': monthlyMinor,
+  };
+}
+
+/// Money set aside for [wishId], or taken back from it when [back] is true.
+final class WishMoneyAction extends AssistantAction {
+  const WishMoneyAction({
+    required this.wishId,
+    required this.name,
+    required this.amountMinor,
+    required this.back,
+    this.clamped = false,
+  });
+
+  final String wishId;
+  final String name;
+  final int amountMinor;
+  final bool back;
+
+  /// True when a take back was more than was saved and was lowered to it.
+  final bool clamped;
+
+  @override
+  CardKind get cardKind => CardKind.wish;
+
+  @override
+  String get type => 'wishMoney';
+
+  @override
+  String get existingId => wishId;
+
+  @override
+  Map<String, Object?> toJson() => {
+    't': type,
+    'id': wishId,
+    'name': name,
+    'amount': amountMinor,
+    'back': back,
+    'clamped': clamped,
+  };
+}
+
 /// The longest a task group (category) name may be: the group sheet's own rule.
 const int kGroupNameMax = 20;
 

@@ -119,7 +119,12 @@ void main() {
 
     expect(find.bySemanticsLabel('Wishlist'), findsOneWidget);
     expect(find.textContaining('Expense Rs 23,920'), findsOneWidget);
-    expect(find.textContaining('Saved for wishes Rs 4,000'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Saved for wishes Rs 4,000. Open wishlist'),
+      findsOneWidget,
+    );
+    expect(find.text('Saved for wishes'), findsOneWidget);
+    expect(find.text('Rs 4,000'), findsOneWidget);
     expect(find.textContaining('Income Rs 0'), findsOneWidget);
 
     // Tapping the set-aside row opens the Wishlist.

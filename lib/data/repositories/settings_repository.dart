@@ -28,7 +28,8 @@ const Map<String, String> settingLabels = {
   SettingKeys.suggestionsInsights: 'Weekly suggestions',
   SettingKeys.askBeforeAdding: 'Ask before adding',
   SettingKeys.sendAfterSpeaking: 'Send when I stop talking',
-  SettingKeys.readAloud: 'Read answers aloud',
+  SettingKeys.readAloudWhen: 'Read answers aloud',
+  SettingKeys.readAloudOwnVoice: 'My own voice for reading aloud',
   SettingKeys.keepPhotos: 'Keep food photos',
   SettingKeys.answerQuality: 'Answer quality',
   SettingKeys.keyFallback: 'Key fallback',
@@ -173,6 +174,14 @@ class SettingsRepository {
     }
     if (key == SettingKeys.assistantFace) {
       return '$label changed to ${_faceNames[value] ?? 'Smile'}';
+    }
+    if (key == SettingKeys.readAloudWhen) {
+      final String words = switch (value) {
+        'always' => 'Always',
+        'never' => 'Never',
+        _ => 'When I speak',
+      };
+      return '$label changed to $words';
     }
     if (type == 'bool') {
       return '$label turned ${value == 'true' ? 'on' : 'off'}';

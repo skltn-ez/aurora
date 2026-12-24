@@ -53,6 +53,55 @@ extension _StepRunner on AssistantEngine {
           );
           _pendingTimerAt = ctx.now();
           await _store.addText(step.question, null);
+        case AskWishPriceStep(:final name, :final months, :final monthlyMinor):
+          _clearPending();
+          final DateTime now = ctx.now();
+          _pendingWish = (
+            name: name,
+            priceMinor: null,
+            months: months,
+            monthlyMinor: monthlyMinor,
+            at: now,
+          );
+          await _store.addText(
+            step.question,
+            null,
+            extra: <String, Object?>{
+              'wishAsk': <String, Object?>{
+                'name': name,
+                'months': months,
+                'monthly': monthlyMinor,
+              },
+            },
+          );
+        case AskWishDurationStep(:final name, :final priceMinor):
+          _clearPending();
+          final DateTime now = ctx.now();
+          _pendingWish = (
+            name: name,
+            priceMinor: priceMinor,
+            months: null,
+            monthlyMinor: null,
+            at: now,
+          );
+          await _store.addText(
+            step.question,
+            null,
+            suggestions: const <String>['3 months', '6 months', 'A year'],
+            extra: <String, Object?>{
+              'wishAsk': <String, Object?>{'name': name, 'price': priceMinor},
+            },
+          );
+        case AskWishPickStep():
+          _clearPending();
+          _pendingWishPick = (
+            amountMinor: step.amountMinor,
+            back: step.back,
+            questionOnly: step.questionOnly,
+            wishes: step.wishes,
+          );
+          _pendingWishAt = ctx.now();
+          await _store.addText(step.question, null);
         case UndoLastStep():
           await _undoNewest();
         case ActStep(:final action, :final fromService):
@@ -97,12 +146,13 @@ extension _StepRunner on AssistantEngine {
       },
     );
     switch (result) {
-      case RunDone(:final handle):
+      case RunDone(:final handle, :final targetId):
         if (cardId != null && handle.changeIds.isNotEmpty) {
           _handles[cardId!] = handle;
         }
         await _noticeSpending(action);
         await _noticeLimit(action);
+        await _noticeWish(action, targetId);
       case RunFailed(:final reason, :final verbatim):
         // The old answer must not go when the new one could not be saved.
         if (replacing) throw const _ReplaceAborted();
@@ -139,6 +189,61 @@ extension _StepRunner on AssistantEngine {
     final entry = await habits.entryOn(habit.id, ctx.today());
     final reply = habitLimitReply(habit, entry?.value ?? 0);
     if (reply != null) await _store.addText(reply, null);
+  }
+
+  /// After a wish is added, say when its monthly amount does not fit the
+  /// room the budget has left. After money moves, say where it stands.
+  Future<void> _noticeWish(AssistantAction action, String? targetId) async {
+    if (action is AddWishAction) {
+      if (targetId == null) return;
+      final WishPlan plan = await wishes.planForWish(targetId);
+      if (plan.ready) return;
+      final int room = await wishes.roomFor(wishId: targetId);
+      if (plan.monthlyNeedMinor <= room) return;
+      final String need = await money.cash(plan.monthlyNeedMinor);
+      final String text = room > 0
+          ? 'Your monthly budget has room for about '
+                '${await money.cash(room)} a month, and this needs $need. '
+                'Tap Edit to give it more time.'
+          : 'Your monthly budget has no room left for this. '
+                'Tap Edit to give it more time.';
+      await _store.addText(text, null);
+      return;
+    }
+    if (action is! WishMoneyAction) return;
+    final WishPlan plan = await wishes.planForWish(action.wishId);
+    final String amount = await money.cash(action.amountMinor);
+    final StringBuffer out = StringBuffer();
+    if (action.back) {
+      if (action.clamped) {
+        out.write(
+          'You had only $amount saved for ${action.name}, so I took that '
+          'back. ',
+        );
+      } else {
+        out.write('$amount taken back from ${action.name}. ');
+      }
+    } else {
+      out.write('$amount set aside for ${action.name}. ');
+    }
+    if (plan.ready) {
+      out.write('You have all of it now! ');
+    } else {
+      out.write('${await money.cash(plan.leftMinor)} to go. ');
+    }
+    final MonthBudget budget = await money.monthBudget(monthKey(ctx.today()));
+    if (budget.leftMinor < 0) {
+      out.write(
+        "That puts this month's budget "
+        '${await money.cash(-budget.leftMinor)} over.',
+      );
+    } else {
+      out.write(
+        "This month's budget has "
+        '${await money.cash(budget.leftMinor)} left.',
+      );
+    }
+    await _store.addText(out.toString(), null);
   }
 
   /// After a third spending in one category within two weeks, the pattern is

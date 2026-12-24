@@ -273,6 +273,7 @@ class _TalkListCardState extends ConsumerState<TalkListCard> {
       TalkListRowType.habit => liveHabits != null && habit == null,
       TalkListRowType.meal => liveMeals != null && !liveMeals.contains(row.id),
       TalkListRowType.expense => liveTx != null && !liveTx.contains(row.id),
+      TalkListRowType.wish => false,
     };
     final bool done;
     if (row.type == TalkListRowType.task) {
@@ -308,7 +309,9 @@ class _TalkListCardState extends ConsumerState<TalkListCard> {
     final Widget content = _RowBody(
       title: row.title,
       right: right,
-      rightIsMoney: row.type == TalkListRowType.expense,
+      rightIsMoney:
+          row.type == TalkListRowType.expense ||
+          row.type == TalkListRowType.wish,
       done: done && row.type == TalkListRowType.task,
       struck: done && row.type == TalkListRowType.task,
     );

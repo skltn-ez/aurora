@@ -7,6 +7,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:drift/native.dart';
 
 import 'defaults.dart';
+import 'settings_keys.dart';
 import 'tables.dart';
 
 part 'aurora_database.g.dart';
@@ -103,12 +104,34 @@ class AuroraDatabase extends _$AuroraDatabase {
   /// Insert the default settings without touching anything else. Idempotent:
   /// existing rows win. Safe to run on every open.
   Future<void> ensureDefaults() async {
+    await _carryReadAloudSetting();
     for (final entry in defaultSettings.entries) {
       await into(settings).insert(
         Setting(key: entry.key, type: entry.value.$1, value: entry.value.$2),
         mode: InsertMode.insertOrIgnore,
       );
     }
+  }
+
+  /// Before the new default is seeded, turn an old "Read answers aloud" on
+  /// into "Always" so people who had it on keep it.
+  Future<void> _carryReadAloudSetting() async {
+    final Setting? current = await (select(
+      settings,
+    )..where((s) => s.key.equals(SettingKeys.readAloudWhen))).getSingleOrNull();
+    if (current != null) return;
+    final Setting? old = await (select(
+      settings,
+    )..where((s) => s.key.equals(SettingKeys.readAloud))).getSingleOrNull();
+    if (old == null || old.value != 'true') return;
+    await into(settings).insert(
+      const Setting(
+        key: SettingKeys.readAloudWhen,
+        type: 'string',
+        value: 'always',
+      ),
+      mode: InsertMode.insertOrIgnore,
+    );
   }
 
   /// Insert the built-in categories. Only for first creation and

@@ -14,12 +14,20 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/helpers.dart';
 import 'fakes.dart';
 
+final class _NormalRinger implements RingerModeReader {
+  const _NormalRinger();
+
+  @override
+  Future<RingerMode> read() async => RingerMode.normal;
+}
+
 class TalkHarness {
-  TalkHarness(this.env, this.assistant, this.voice);
+  TalkHarness(this.env, this.assistant, this.voice, {this.ringer});
 
   final Env env;
   final FakeAssistant assistant;
   final FakeVoice voice;
+  final RingerModeReader? ringer;
   int backs = 0;
   int cameras = 0;
   int keys = 0;
@@ -32,15 +40,18 @@ class TalkHarness {
     double keyboard = 0,
     bool reduceMotion = false,
     bool highContrast = false,
+    bool screenReader = false,
     AuroraLook look = AuroraLook.aurora,
     EdgeInsets padding = EdgeInsets.zero,
   }) {
     return ProviderScope(
+      key: UniqueKey(),
       overrides: [
         databaseProvider.overrideWithValue(env.db),
         appClockProvider.overrideWithValue(env.ctx),
         assistantProvider.overrideWithValue(assistant),
         voiceProvider.overrideWithValue(voice),
+        ringerModeProvider.overrideWithValue(ringer ?? const _NormalRinger()),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
@@ -57,6 +68,7 @@ class TalkHarness {
               viewPadding: padding,
               disableAnimations: reduceMotion,
               highContrast: highContrast,
+              accessibleNavigation: screenReader,
             ),
             child: child!,
           );
@@ -80,9 +92,11 @@ Future<TalkHarness> pumpTalk(
   double keyboard = 0,
   bool reduceMotion = false,
   bool highContrast = false,
+  bool screenReader = false,
   AuroraLook look = AuroraLook.aurora,
   EdgeInsets padding = EdgeInsets.zero,
   Size size = const Size(390, 844),
+  RingerModeReader? ringer,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -93,7 +107,7 @@ Future<TalkHarness> pumpTalk(
   addTearDown(assistant.close);
   final FakeVoice voice = FakeVoice();
   addTearDown(voice.close);
-  final TalkHarness h = TalkHarness(env, assistant, voice);
+  final TalkHarness h = TalkHarness(env, assistant, voice, ringer: ringer);
   await tester.pumpWidget(
     h.app(
       brightness: brightness,
@@ -101,6 +115,7 @@ Future<TalkHarness> pumpTalk(
       keyboard: keyboard,
       reduceMotion: reduceMotion,
       highContrast: highContrast,
+      screenReader: screenReader,
       look: look,
       padding: padding,
     ),

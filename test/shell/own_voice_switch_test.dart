@@ -38,7 +38,7 @@ final class _FakePhone implements Voice {
 }
 
 final class _Rig {
-  _Rig({this.setting}) {
+  _Rig({this.setting, this.ownVoice = false}) {
     store = OwnServiceStore(secrets);
     vault = KeyVault(
       store: secrets,
@@ -47,6 +47,7 @@ final class _Rig {
     );
     voice = SwitchingVoice(
       setting: () async => setting,
+      ownVoiceSetting: () async => ownVoice,
       vault: vault,
       ownServices: store,
       phone: phone,
@@ -64,6 +65,7 @@ final class _Rig {
 
   /// The setting as Settings holds it now: a built-in name or an own id.
   String? setting;
+  bool ownVoice;
   final MemorySecretStore secrets = MemorySecretStore();
   final FakeHttpClient http_ = FakeHttpClient(_answer);
   final _FakePhone phone = _FakePhone();
@@ -124,7 +126,7 @@ final class _Rig {
 
 void main() {
   test('hearing and speaking go to the saved own service', () async {
-    final rig = _Rig();
+    final rig = _Rig(ownVoice: true);
     final String id = await rig.saveOwn();
     rig.setting = id;
 
@@ -162,7 +164,7 @@ void main() {
   });
 
   test('without a hear model listening uses the phone', () async {
-    final rig = _Rig();
+    final rig = _Rig(ownVoice: true);
     rig.setting = await rig.saveOwn(hear: null);
 
     final events = await collect(rig.voice.listen());
@@ -190,7 +192,7 @@ void main() {
   });
 
   test('a changed address applies at the next call', () async {
-    final rig = _Rig();
+    final rig = _Rig(ownVoice: true);
     final String id = await rig.saveOwn();
     rig.setting = id;
     await rig.voice.speak('first');
@@ -239,7 +241,7 @@ void main() {
   test(
     'the setting is read fresh: switching back to the phone works',
     () async {
-      final rig = _Rig();
+      final rig = _Rig(ownVoice: true);
       rig.setting = await rig.saveOwn();
       await rig.voice.speak('to the server');
       expect(rig.sent, hasLength(1));
@@ -253,7 +255,7 @@ void main() {
   );
 
   test('a failing server speaks through the phone instead', () async {
-    final rig = _Rig();
+    final rig = _Rig(ownVoice: true);
     rig.setting = await rig.saveOwn();
     rig.http_.handler = (_) => streamResponse(500, const []);
 
@@ -261,5 +263,54 @@ void main() {
 
     expect(rig.phone.spoken, ['Still spoken.']);
     expect(rig.player.playCalls, 0);
+  });
+
+  test('with the own voice switch off the phone reads aloud', () async {
+    final rig = _Rig();
+    rig.setting = await rig.saveOwn();
+
+    await rig.voice.speak('Read this on the phone.');
+
+    expect(rig.phone.spoken, ['Read this on the phone.']);
+    expect(rig.sent, isEmpty);
+    expect(rig.player.playCalls, 0);
+  });
+
+  test(
+    'with the switch off a keyed service is never called to speak',
+    () async {
+      final rig = _Rig(setting: 'openai');
+
+      await rig.voice.speak('OpenAI is off.');
+      await rig.voice.stopSpeaking();
+
+      expect(rig.phone.spoken, ['OpenAI is off.']);
+      expect(rig.sent, isEmpty);
+      expect(rig.player.playCalls, 0);
+    },
+  );
+
+  test(
+    'listening still follows the keyed service when own voice is off',
+    () async {
+      final rig = _Rig();
+      rig.setting = await rig.saveOwn();
+
+      await rig.listenAndFinish();
+
+      expect(rig.sent.single.url.path, endsWith('/audio/transcriptions'));
+      expect(rig.phone.listenCalls, 0);
+    },
+  );
+
+  test('with the switch on a keyed service speaks', () async {
+    final rig = _Rig(ownVoice: true, setting: 'openai');
+    rig.secrets.data['aurora.ai.key.openai'] = _key;
+
+    await rig.voice.speak('Read this on the server.');
+
+    expect(rig.sent, hasLength(1));
+    expect(rig.sent.single.url.path, endsWith('/audio/speech'));
+    expect(rig.phone.spoken, isEmpty);
   });
 }

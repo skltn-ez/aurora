@@ -21,6 +21,8 @@ const Map<String, (String, String)> defaultSettings = {
   SettingKeys.askBeforeAdding: ('bool', 'false'),
   SettingKeys.sendAfterSpeaking: ('bool', 'false'),
   SettingKeys.readAloud: ('bool', 'false'),
+  SettingKeys.readAloudWhen: ('string', 'spoken'),
+  SettingKeys.readAloudOwnVoice: ('bool', 'false'),
   SettingKeys.keepPhotos: ('bool', 'true'),
   SettingKeys.answerQuality: ('string', 'mid'),
   SettingKeys.keyFallback: ('bool', 'true'),

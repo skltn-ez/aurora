@@ -254,6 +254,12 @@ Map<String, Object?> actionBody({
   String timerName = '',
   String timerChange = '',
   String listKind = '',
+  String wish = '',
+  num wishPrice = 0,
+  int wishMonths = 0,
+  num wishMonthly = 0,
+  num wishAmount = 0,
+  bool wishBack = false,
 }) => <String, Object?>{
   'action': action,
   'task': task,
@@ -281,6 +287,12 @@ Map<String, Object?> actionBody({
   'timer_name': timerName,
   'timer_change': timerChange,
   'list_kind': listKind,
+  'wish': wish,
+  'wish_price': wishPrice,
+  'wish_months': wishMonths,
+  'wish_monthly': wishMonthly,
+  'wish_amount': wishAmount,
+  'wish_back': wishBack,
 };
 
 /// A valid text-request answer envelope holding [actions].

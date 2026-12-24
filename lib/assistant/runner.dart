@@ -50,6 +50,7 @@ class ActionRunner {
     required this.habits,
     required this.food,
     required this.money,
+    required this.wishes,
     required this.memory,
     required this.groups,
   });
@@ -61,6 +62,7 @@ class ActionRunner {
   final HabitRepository habits;
   final FoodRepository food;
   final MoneyRepository money;
+  final WishRepository wishes;
   final MemoryRepository memory;
   final GroupRepository groups;
 
@@ -266,6 +268,27 @@ class ActionRunner {
           who: _who,
         );
         return tx.id;
+      case AddWishAction():
+        final wish = await wishes.addWish(
+          name: a.name,
+          priceMinor: a.priceMinor,
+          plan: a.plan,
+          targetMonth: a.targetMonth,
+          monthlyMinor: a.monthlyMinor,
+          who: _who,
+        );
+        return wish.id;
+      case WishMoneyAction():
+        final wish = await wishes.wishById(a.wishId);
+        if (wish == null) {
+          throw const WriteRefused('that wish is no longer there');
+        }
+        if (a.back) {
+          await wishes.takeBack(a.wishId, a.amountMinor, who: _who);
+        } else {
+          await wishes.setAside(a.wishId, a.amountMinor, who: _who);
+        }
+        return a.wishId;
       case RememberAction():
         return _memoryId(
           await memory.add(text: a.text, topic: a.topic, who: _who),

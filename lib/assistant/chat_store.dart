@@ -42,6 +42,7 @@ class ChatStore {
     TextAction? action, {
     TalkList? list,
     List<String> suggestions = const <String>[],
+    Map<String, Object?>? extra,
   }) async {
     final row = await chat.addMessage(
       who: 'text',
@@ -51,6 +52,7 @@ class ChatStore {
         'action': action?.name,
         if (list != null) 'list': list.toJson(),
         if (suggestions.isNotEmpty) 'suggestions': suggestions,
+        ...?extra,
       },
     );
     return row.id;

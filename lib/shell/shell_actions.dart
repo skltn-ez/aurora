@@ -12,6 +12,7 @@ import 'package:aurora/ui/food/meal_sheet.dart';
 import 'package:aurora/ui/habits/habit_sheet.dart';
 import 'package:aurora/ui/money/add_money_sheet.dart';
 import 'package:aurora/ui/money/transaction_sheet.dart';
+import 'package:aurora/ui/money/wish_sheet.dart';
 import 'package:aurora/ui/photo/no_photo_reader_sheet.dart';
 import 'package:aurora/ui/photo/photo_reader_provider.dart';
 import 'package:aurora/ui/photo/receipt_sheet.dart';
@@ -183,6 +184,8 @@ class ShellActions {
         openSettings(pane: 'mem');
       case CardKind.category:
         toast('You can change categories in any task.');
+      case CardKind.wish:
+        await showWishSheet(context, id);
     }
   }
 }

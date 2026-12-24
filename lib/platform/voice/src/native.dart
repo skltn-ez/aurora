@@ -441,7 +441,11 @@ final class SpeechToTextRecognizer implements SpeechRecognizer {
 
 /// package:flutter_tts, the phone's own voice.
 final class FlutterTtsSpeaker implements PhoneSpeaker {
-  FlutterTtsSpeaker([FlutterTts? tts]) : _tts = tts ?? FlutterTts();
+  FlutterTtsSpeaker([FlutterTts? tts]) : _tts = tts ?? FlutterTts() {
+    // Reading aloud needs the end of one answer before the next starts, and
+    // the microphone must wait until speaking has really stopped.
+    unawaited(_tts.awaitSpeakCompletion(true));
+  }
 
   final FlutterTts _tts;
 

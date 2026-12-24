@@ -1,4 +1,5 @@
 import 'package:aurora/assistant/assistant.dart';
+import 'package:aurora/data/data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support.dart';
@@ -24,6 +25,36 @@ void main() {
 
     expect(ai.requests, hasLength(1));
     expect(textsOf(await rig.chat()), contains(answer));
+  });
+
+  test('the AI is told the saved goals, also for a short follow-up', () async {
+    await env.settings.setInt(SettingKeys.kcalGoal, 3000);
+    final ai = FakeAi()
+      ..script.add(
+        claudeText(
+          understandText([
+            aiAction(action: 'question'),
+          ], answer: 'You have 3000 calories to go. Is that right?'),
+        ),
+      )
+      ..script.add(
+        claudeText(
+          understandText([aiAction(action: 'question')], answer: 'Yes.'),
+        ),
+      );
+    final rig = Rig(env, transport: ai.transport);
+    await rig.saveClaudeKey();
+
+    await rig.engine.send('what should I eat to complete my intake');
+    await rig.engine.send('I believe I have set it');
+
+    expect(ai.requests, hasLength(2));
+    for (final request in ai.requests) {
+      expect(
+        request.body,
+        contains('Calories: goal 3000 kcal a day, 0 eaten today, 3000 left'),
+      );
+    }
   });
 
   test('food advice falls back to calorie answer when AI is offline', () async {

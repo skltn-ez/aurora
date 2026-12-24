@@ -108,6 +108,9 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 24 Dec | 85 suggestions that fit, "Did you mean" | Agentastic, Particle-1, high | logic | yes, with fixes | matching names by sound is careful; three suggestions got no useful answer without an AI key, though the brief ruled that out | |
 | 24 Dec | 86 money in green | Agentastic, Particle-1, high | screens | yes | finds amounts without marking dates, times or calories | |
 | 24 Dec | 87a Wishlist data and sums | Agentastic, Particle-1, high | logic | yes, with fixes | sums matched the worked example; indexes were missing for updated phones, and deleting a wish could change the budget wrongly | |
+| 24 Dec | 82 reading answers aloud | Agentastic, Particle-1, high | logic and screens | yes, with small fixes | careful with silent mode, the microphone and the paid voice; its own last test run was too slow to finish | 30 min |
+| 24 Dec | 87b Wishlist screens | Agentastic, Particle-1, high | screens | yes, with fixes | matches the design; the main button could stay off, and a screen reader could not reach one button | 45 min |
+| 24 Dec | 87c Wishlist in Talk | Agentastic, Particle-1, high | logic | yes, with fixes | "I want you to remind me at 5" became a wish, and the 17 in "iPhone 17" became the price | 30 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

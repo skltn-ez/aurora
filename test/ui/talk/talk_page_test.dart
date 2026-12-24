@@ -489,7 +489,7 @@ void main() {
     WidgetTester tester,
   ) async {
     final TalkHarness h = await pumpTalk(tester);
-    await envSet(h.env, SettingKeys.readAloud, true);
+    await h.env.settings.setString(SettingKeys.readAloudWhen, 'always');
     await tester.pump();
     await tester.tap(find.byIcon(Icons.mic_none));
     await tester.pump();
@@ -580,7 +580,8 @@ void main() {
     WidgetTester tester,
   ) async {
     final TalkHarness h = await pumpTalk(tester);
-    await envSet(h.env, SettingKeys.readAloud, true);
+    await h.env.settings.setString(SettingKeys.readAloudWhen, 'always');
+    await tester.pump();
     h.assistant.emit(const <ChatEntry>[_answer]);
     await tester.pump();
     expect(h.voice.spoken, isEmpty);

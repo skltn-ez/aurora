@@ -6,6 +6,9 @@ const String cancelledAnswer = 'Okay, nothing added.';
 /// How long "remind me tonight" waits for its title.
 const Duration pendingLife = Duration(minutes: 10);
 
+/// How long a wish question waits for its answer.
+const Duration wishQuestionLife = Duration(minutes: 30);
+
 const Set<String> _cancelWords = {
   'no',
   'cancel',
@@ -44,6 +47,9 @@ extension _FollowUps on AssistantEngine {
     _pendingTimerAt = null;
     _pendingTimerPick = null;
     _pendingCorrection = null;
+    _pendingWish = null;
+    _pendingWishPick = null;
+    _pendingWishAt = null;
   }
 
   /// The waiting "Did you mean ...?", if it is still live. Always clears it.
@@ -264,6 +270,98 @@ extension _FollowUps on AssistantEngine {
       }
     }
     return found;
+  }
+
+  WishPick? _matchWishPick(String said, List<WishPick> wishes) {
+    String clean(String value) => value
+        .toLowerCase()
+        .replaceAll(RegExp(r'\b(?:the|my|a|an|please|wish|one)\b'), ' ')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+        .trim();
+    final String reply = clean(said);
+    if (reply.isEmpty) return null;
+    WishPick? exact;
+    for (final WishPick pick in wishes) {
+      if (clean(pick.name) != reply) continue;
+      if (exact != null) return null;
+      exact = pick;
+    }
+    if (exact != null) return exact;
+    WishPick? found;
+    for (final WishPick pick in wishes) {
+      final String name = clean(pick.name);
+      if (name.isEmpty) continue;
+      if (name.contains(reply) || reply.contains(name)) {
+        if (found != null) return null;
+        found = pick;
+      }
+    }
+    return found;
+  }
+
+  /// The waiting wish question, if it is still live. Always clears it.
+  /// When the engine restarted, the question's chat row is read back so the
+  /// answer still works after the app was closed for a moment.
+  Future<
+    ({
+      String name,
+      int? priceMinor,
+      int? months,
+      int? monthlyMinor,
+      DateTime at,
+    })?
+  >
+  _takePendingWish() async {
+    final held = _pendingWish;
+    _pendingWish = null;
+    if (held != null) {
+      return ctx.now().difference(held.at) <= wishQuestionLife ? held : null;
+    }
+    final rows =
+        await (db.select(db.chatMessages)
+              ..orderBy([(m) => OrderingTerm.desc(m.seq)])
+              ..limit(1))
+            .get();
+    if (rows.isEmpty) return null;
+    final row = rows.single;
+    if (row.who != 'text' || row.payload == null) return null;
+    final at = DateTime.tryParse(row.atUtc)?.toUtc();
+    final now = ctx.now().toUtc();
+    if (at == null ||
+        at.isAfter(now) ||
+        now.difference(at) > wishQuestionLife) {
+      return null;
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(row.payload!);
+    } on FormatException {
+      return null;
+    }
+    if (decoded is! Map) return null;
+    final ask = decoded['wishAsk'];
+    if (ask is! Map) return null;
+    final name = ask['name'];
+    if (name is! String || name.trim().isEmpty) return null;
+    int? intOf(Object? v) =>
+        v is num && v == v.roundToDouble() ? v.toInt() : null;
+    return (
+      name: name.trim(),
+      priceMinor: intOf(ask['price']),
+      months: intOf(ask['months']),
+      monthlyMinor: intOf(ask['monthly']),
+      at: now,
+    );
+  }
+
+  ({int amountMinor, bool back, bool questionOnly, List<WishPick> wishes})?
+  _takePendingWishPick() {
+    final pick = _pendingWishPick;
+    final at = _pendingWishAt;
+    _pendingWishPick = null;
+    _pendingWishAt = null;
+    if (pick == null || at == null) return null;
+    return ctx.now().difference(at) <= wishQuestionLife ? pick : null;
   }
 
   String _timerKindWord(TimerChangeKind kind) => switch (kind) {

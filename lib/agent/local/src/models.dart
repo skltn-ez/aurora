@@ -325,6 +325,48 @@ final class TimerQuestion extends LocalAgentResult {
   final String? name;
 }
 
+/// A wish from the user's wishlist, before the app has matched it or asked
+/// for what is missing. [priceMinor], [months] and [monthlyMinor] may each
+/// be null.
+final class AddWish extends LocalAgentResult {
+  const AddWish({
+    required this.name,
+    this.priceMinor,
+    this.months,
+    this.monthlyMinor,
+    super.spans,
+  });
+
+  final String name;
+  final int? priceMinor;
+  final int? months;
+  final int? monthlyMinor;
+}
+
+/// Money set aside for a wish, or taken back from it.
+final class WishMoney extends LocalAgentResult {
+  const WishMoney({
+    required this.name,
+    required this.amountMinor,
+    this.back = false,
+    super.spans,
+  });
+
+  /// The wish named the way the user said it.
+  final String name;
+  final int amountMinor;
+
+  /// True for "take 1,000 back from the phone".
+  final bool back;
+}
+
+/// A question about the wishlist, or about one wish by [name].
+final class WishQuestion extends LocalAgentResult {
+  const WishQuestion({this.name, super.spans});
+
+  final String? name;
+}
+
 enum ListKind { tasks, events, day, habits, meals, spending }
 
 /// A request to see one of the app's own lists. [day] is a `yyyy-MM-dd` day;
@@ -609,10 +651,14 @@ class LocalAgentContext {
     this.foodEntries = const <FoodEntry>[],
     this.skipGroups = false,
     this.timerNames = const <String>[],
+    this.wishNames = const <String>[],
   });
 
   /// The names of the timers going now, '' for one without a name.
   final List<String> timerNames;
+
+  /// The names of the wishes not bought yet.
+  final List<String> wishNames;
 
   final LocalTime defaultReminderTime;
   final int defaultLeadMinutes;

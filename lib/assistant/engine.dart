@@ -74,6 +74,7 @@ class AssistantEngine implements Assistant {
       habits: habits,
       food: food,
       money: money,
+      wishes: wishes,
       memory: memory,
       groups: groups,
     );
@@ -119,6 +120,8 @@ class AssistantEngine implements Assistant {
   final HistoryRepository history;
   final GroupRepository groups;
 
+  late final WishRepository wishes = WishRepository(db, ctx, settings);
+
   /// How long one message waits for the AI service. The 12-second default is
   /// for the phone; tests pass a shorter one.
   final Duration serviceLimit;
@@ -162,6 +165,15 @@ class AssistantEngine implements Assistant {
   /// "Which timer" waiting for the name of one.
   ({TimerChangeKind kind, int seconds, List<TimerPick> timers})?
   _pendingTimerPick;
+
+  /// A wish question waiting for its price or its time.
+  ({String name, int? priceMinor, int? months, int? monthlyMinor, DateTime at})?
+  _pendingWish;
+
+  /// "Which wish" waiting for a name.
+  ({int amountMinor, bool back, bool questionOnly, List<WishPick> wishes})?
+  _pendingWishPick;
+  DateTime? _pendingWishAt;
 
   /// "Did you mean ...?": the original request, waiting for yes or the title.
   ({LocalAgentResult original, String title, DateTime at})? _pendingCorrection;
@@ -350,6 +362,121 @@ class AssistantEngine implements Assistant {
         }
       }
 
+      final ({
+        int amountMinor,
+        bool back,
+        bool questionOnly,
+        List<WishPick> wishes,
+      })?
+      pendingWishPick = _takePendingWishPick();
+      if (pendingWishPick != null) {
+        final WishPick? picked = _matchWishPick(said, pendingWishPick.wishes);
+        if (picked != null) {
+          final rowId = await _writes.run(
+            () => _store.addUser(said, const [], heard: heard),
+          );
+          final localCtx = await _localContext();
+          if (pendingWishPick.questionOnly) {
+            await _applySteps(
+              await _planner(localCtx.currency).wishQuestionById(picked.id),
+              gen,
+              ownerRowId: rowId,
+            );
+          } else {
+            int amount = pendingWishPick.amountMinor;
+            var clamped = false;
+            if (pendingWishPick.back) {
+              final WishPlan plan = await wishes.planForWish(picked.id);
+              if (plan.savedMinor <= 0) {
+                await _applySteps(
+                  <Step>[SayStep('Nothing is saved for ${picked.name} yet.')],
+                  gen,
+                  ownerRowId: rowId,
+                );
+                return;
+              }
+              if (amount > plan.savedMinor) {
+                amount = plan.savedMinor;
+                clamped = true;
+              }
+            }
+            await _applySteps(
+              [
+                ActStep(
+                  WishMoneyAction(
+                    wishId: picked.id,
+                    name: picked.name,
+                    amountMinor: amount,
+                    back: pendingWishPick.back,
+                    clamped: clamped,
+                  ),
+                ),
+              ],
+              gen,
+              ownerRowId: rowId,
+            );
+          }
+          return;
+        }
+      }
+
+      final ({
+        String name,
+        int? priceMinor,
+        int? months,
+        int? monthlyMinor,
+        DateTime at,
+      })?
+      pendingWish = await _takePendingWish();
+      if (pendingWish != null) {
+        final ({int? amountMinor, bool monthly, int? months})? answer =
+            parseWishAnswer(said);
+        int? priceMinor = pendingWish.priceMinor;
+        int? months = pendingWish.months;
+        int? monthlyMinor = pendingWish.monthlyMinor;
+        bool taken = false;
+        if (answer != null) {
+          if (priceMinor == null) {
+            if (answer.amountMinor != null && !answer.monthly) {
+              priceMinor = answer.amountMinor;
+              if (answer.months != null) {
+                months = answer.months;
+                monthlyMinor = null;
+              }
+              taken = true;
+            }
+          } else if (answer.months != null) {
+            months = answer.months;
+            monthlyMinor = null;
+            taken = true;
+          } else if (answer.amountMinor != null) {
+            monthlyMinor = answer.amountMinor;
+            months = null;
+            taken = true;
+          }
+        }
+        if (taken) {
+          final rowId = await _writes.run(
+            () => _store.addUser(said, const [], heard: heard),
+          );
+          final localCtx = await _localContext();
+          await _applySteps(
+            await _planner(localCtx.currency).plan(
+              AddWish(
+                name: pendingWish.name,
+                priceMinor: priceMinor,
+                months: months,
+                monthlyMinor: monthlyMinor,
+              ),
+            ),
+            gen,
+            ownerRowId: rowId,
+          );
+          return;
+        }
+        // Anything else drops the question and is read normally.
+      }
+
       final localCtx = await _localContext();
       // [said] is what the chat keeps; [text] is what is read. They differ
       // only when the day had two meanings.
@@ -483,11 +610,12 @@ class AssistantEngine implements Assistant {
       ),
     );
     switch (result) {
-      case RunDone(:final handle):
+      case RunDone(:final handle, :final targetId):
         if (handle.changeIds.isNotEmpty) _handles[cardId] = handle;
         if (!_changes.isClosed) _changes.add(null);
         await _noticeSpending(action);
         await _noticeLimit(action);
+        await _noticeWish(action, targetId);
       case RunFailed(:final reason):
         await _store.addText(_failure(action, reason), null);
     }
@@ -527,6 +655,9 @@ class AssistantEngine implements Assistant {
     _pendingAt = null;
     _pendingOwnerRowId = null;
     _pendingCorrection = null;
+    _pendingWish = null;
+    _pendingWishPick = null;
+    _pendingWishAt = null;
     _titleAnswers.clear();
     await _store.clear();
     if (!_changes.isClosed) _changes.add(null);

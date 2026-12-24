@@ -81,6 +81,14 @@ AssistantAction? actionFromJson(Object? raw) {
         repeat: m['repeat'] is String ? m['repeat']! as String : '',
       ),
       'createGroup' => CreateGroupAction(name: _str(m, 'name', kGroupNameMax)),
+      'addWish' => _addWish(m),
+      'wishMoney' => WishMoneyAction(
+        wishId: _str(m, 'id', 80),
+        name: _str(m, 'name', 60),
+        amountMinor: _int(m, 'amount', 1, 1000000000000),
+        back: _bool(m, 'back'),
+        clamped: m['clamped'] == true,
+      ),
       'delete' => DeleteTaskAction(
         taskId: _str(m, 'id', 80),
         title: _str(m, 'title', 200),
@@ -126,6 +134,26 @@ AssistantAction? actionFromJson(Object? raw) {
   } on TypeError {
     return null;
   }
+}
+
+AddWishAction _addWish(Map<String, Object?> m) {
+  final String plan = _choice(m, 'plan', const ['time', 'amount']);
+  final String? month = _strOrNull(m, 'target', 7);
+  final int? monthly = _intOrNull(m, 'monthly', 1, 1000000000000);
+  if (plan == 'time') {
+    if (month == null || !RegExp(r'^\d{4}-(0[1-9]|1[0-2])$').hasMatch(month)) {
+      throw const FormatException('month');
+    }
+  } else if (monthly == null) {
+    throw const FormatException('monthly');
+  }
+  return AddWishAction(
+    name: _str(m, 'name', 60),
+    priceMinor: _int(m, 'price', 1, 1000000000000),
+    plan: plan,
+    targetMonth: plan == 'time' ? month : null,
+    monthlyMinor: plan == 'amount' ? monthly : null,
+  );
 }
 
 String _str(

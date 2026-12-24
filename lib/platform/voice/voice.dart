@@ -3,8 +3,16 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'src/ringer.dart';
+
+export 'src/ringer.dart';
+
 final voiceProvider = Provider<Voice>(
   (ref) => throw UnimplementedError('override voiceProvider'),
+);
+
+final ringerModeProvider = Provider<RingerModeReader>(
+  (ref) => const MethodChannelRingerMode(),
 );
 
 abstract interface class Voice {

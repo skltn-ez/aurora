@@ -21,6 +21,7 @@ import 'plan_parser.dart';
 import 'smalltalk_parser.dart';
 import 'task_parser.dart';
 import 'timer_parser.dart';
+import 'wish_parser.dart';
 import 'reference_words.dart';
 
 class LocalAgent {
@@ -67,6 +68,17 @@ class LocalAgent {
     );
     if (timer != null) {
       return timer;
+    }
+
+    // Wishes are read before lists and questions, so "what am I saving for"
+    // and "put 500 towards the phone" never become a task or a spending.
+    final LocalAgentResult? wish = parseWish(
+      trimmed,
+      wishNames: context.wishNames,
+      foodEntries: context.foodEntries,
+    );
+    if (wish != null) {
+      return wish;
     }
 
     // A list request reads the app's own data and changes nothing.

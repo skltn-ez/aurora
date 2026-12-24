@@ -156,9 +156,11 @@ final class AiAppData {
     this.habits = const <String>[],
     this.habitLines = const <String>[],
     this.foodToday = const <String>[],
+    this.foodGoals = const <String>[],
     this.spendingThisMonth = const <String>[],
     this.groups = const <String>[],
     this.timerLines = const <String>[],
+    this.wishLines = const <String>[],
   });
 
   final List<String> tasks;
@@ -170,6 +172,9 @@ final class AiAppData {
   /// cups a day, 4 today, 2 over". The prompt shows these when they are set.
   final List<String> habitLines;
   final List<String> foodToday;
+
+  /// The daily calorie and macro goals with what is left of each today.
+  final List<String> foodGoals;
   final List<String> spendingThisMonth;
 
   /// The names of the task categories the user already has.
@@ -177,6 +182,9 @@ final class AiAppData {
 
   /// Running timers with their time left, at most five.
   final List<String> timerLines;
+
+  /// Active wishes with what is saved and what is still to go.
+  final List<String> wishLines;
 }
 
 /// One request from the user. Memory facts are passed in already filtered by

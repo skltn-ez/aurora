@@ -22,7 +22,7 @@ final RegExp _moneyWords = RegExp(
 
 final RegExp _foodWords = RegExp(
   r'\b(food|eat|ate|eaten|meals?|kcal|calories?|lunch|dinner|breakfast|'
-  r'snack|hungry|protein|carbs?|fat)\b',
+  r'snack|hungry|protein|carbs?|fat|intake|diet|nutrition|macros?)\b',
   caseSensitive: false,
 );
 
@@ -52,7 +52,6 @@ class RequestBuilder {
     final currency = await settings.getString(SettingKeys.currency) ?? 'Rs';
     final zone = await settings.getString(SettingKeys.timeZone) ?? '';
     final aboutMoney = _moneyWords.hasMatch(text);
-    final aboutFood = _foodWords.hasMatch(text);
 
     final open = (await openTasks(db, tasks, today))
         .where((o) => o.day.compareTo(horizon) <= 0)
@@ -80,9 +79,14 @@ class RequestBuilder {
       if (aboutMoney) ...await _monthSpend(today, currency),
     ];
 
-    final foodToday = aboutFood ? await _foodToday(today) : <String>[];
     final recent = await _recentMessages(text, replaces: replaces);
+    // "I believe I have set it" belongs to the food talk just before it.
+    final aboutFood =
+        _foodWords.hasMatch(text) || recent.any(_foodWords.hasMatch);
+    final foodToday = aboutFood ? await _foodToday(today) : <String>[];
+    final foodGoals = aboutFood ? await _foodGoals(today) : <String>[];
     final timerLines = await _timerLines();
+    final wishLines = await _wishLines();
 
     final groupRows = await (db.select(
       db.taskGroups,
@@ -102,11 +106,29 @@ class RequestBuilder {
         habits: habits,
         habitLines: habitLines,
         foodToday: foodToday,
+        foodGoals: foodGoals,
         spendingThisMonth: spending,
         groups: groupNames,
         timerLines: timerLines,
+        wishLines: wishLines,
       ),
     );
+  }
+
+  Future<List<String>> _wishLines() async {
+    final WishRepository wishes = WishRepository(db, ctx, settings);
+    final List<String> out = <String>[];
+    for (final Wish w in (await wishes.wishes()).take(10)) {
+      if (w.doneDay != null) continue;
+      final WishPlan plan = await wishes.planForWish(w.id);
+      out.add(
+        '${w.name}: ${await money.cash(plan.savedMinor)} saved of '
+        '${await money.cash(w.priceMinor)}, '
+        '${await money.cash(plan.monthlyNeedMinor)} a month, '
+        '${await money.cash(plan.leftMinor)} to go',
+      );
+    }
+    return out;
   }
 
   Future<List<String>> _timerLines() async {
@@ -231,6 +253,30 @@ class RequestBuilder {
           '${c.category.name} spent this month: '
               '${formatMinor(c.spentMinor, currency)}',
     ];
+  }
+
+  /// The daily goals from Settings with what was eaten today, one per line.
+  Future<List<String>> _foodGoals(String today) async {
+    final eaten = await FoodRepository(db, ctx).totalsBetween(today, today);
+    final rows = <(String, String, int, String, double)>[
+      ('Calories', SettingKeys.kcalGoal, 2100, 'kcal', eaten.kcal),
+      ('Protein', SettingKeys.proteinGoalG, 120, 'g', eaten.proteinG),
+      ('Carbs', SettingKeys.carbsGoalG, 240, 'g', eaten.carbsG),
+      ('Fat', SettingKeys.fatGoalG, 70, 'g', eaten.fatG),
+    ];
+    final out = <String>[];
+    for (final (name, key, fallback, unit, amount) in rows) {
+      final goal = await settings.getInt(key, fallback: fallback);
+      final now = amount.round();
+      out.add(
+        now > goal
+            ? '$name: goal $goal $unit a day, $now eaten today, '
+                  '${now - goal} over'
+            : '$name: goal $goal $unit a day, $now eaten today, '
+                  '${goal - now} left',
+      );
+    }
+    return out;
   }
 
   Future<List<String>> _foodToday(String today) async {

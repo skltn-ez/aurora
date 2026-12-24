@@ -34,6 +34,8 @@ abstract final class SettingKeys {
   static const askBeforeAdding = 'askBeforeAdding';
   static const sendAfterSpeaking = 'sendAfterSpeaking';
   static const readAloud = 'readAloud';
+  static const readAloudWhen = 'readAloudWhen';
+  static const readAloudOwnVoice = 'readAloudOwnVoice';
   static const keepPhotos = 'keepPhotos';
 
   // Keys and providers (keys themselves live in secure storage, never here).

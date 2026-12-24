@@ -173,6 +173,23 @@ List<ServiceChoice> agentChoices({
 }
 
 /// The voice services in the order the pane's pills used to show them.
+/// The chosen voice service's name when it can read aloud with a key, or
+/// null for the phone's own voice and a service without a speaking model.
+String? speakableVoiceName(String setting, List<OwnServiceView> services) {
+  switch (setting) {
+    case 'openai':
+      return 'OpenAI';
+    case 'eleven':
+      return 'ElevenLabs';
+    case 'deepgram':
+      return 'Deepgram';
+  }
+  for (final OwnServiceView s in services) {
+    if (s.id == setting && s.say != null && s.say!.isNotEmpty) return s.name;
+  }
+  return null;
+}
+
 List<ServiceChoice> voiceChoices({
   required Map<String, String> savedKeys,
   required List<OwnServiceView> services,

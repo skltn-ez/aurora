@@ -4,9 +4,9 @@ library;
 
 import 'package:aurora/data/time.dart';
 
-enum TalkListKind { tasks, events, day, habits, meals, spending }
+enum TalkListKind { tasks, events, day, habits, meals, spending, wish }
 
-enum TalkListRowType { task, event, habit, meal, expense }
+enum TalkListRowType { task, event, habit, meal, expense, wish }
 
 const int maxTalkListRows = 30;
 

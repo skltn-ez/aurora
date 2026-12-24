@@ -119,6 +119,44 @@ OpenTask? exactOpenTask(String words, List<OpenTask> open) {
   return null;
 }
 
+sealed class WishMatch {
+  const WishMatch();
+}
+
+final class FoundWish extends WishMatch {
+  const FoundWish(this.wish);
+
+  final Wish wish;
+}
+
+final class NoWishMatch extends WishMatch {
+  const NoWishMatch();
+}
+
+final class ManyWishMatch extends WishMatch {
+  const ManyWishMatch(this.wishes);
+
+  final List<Wish> wishes;
+}
+
+/// Match the user's [words] against the unbought [wishes], the same way
+/// tasks match. One full match is the wish; none or several is a question.
+WishMatch matchWish(String words, List<Wish> wishes) {
+  final want = _tokens(words);
+  if (want.isEmpty) return const NoWishMatch();
+  final hits = <Wish>[];
+  for (final w in wishes) {
+    final have = _tokens(w.name);
+    final full = want.every(
+      (word) => have.any((h) => h == word || h.startsWith(word)),
+    );
+    if (full) hits.add(w);
+  }
+  if (hits.length == 1) return FoundWish(hits.single);
+  if (hits.isEmpty) return const NoWishMatch();
+  return ManyWishMatch(hits);
+}
+
 /// The habit whose name is exactly [words], or null.
 Future<Habit?> exactHabit(AuroraDatabase db, String words) async {
   final all = await db.select(db.habits).get();

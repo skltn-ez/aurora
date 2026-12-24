@@ -140,6 +140,7 @@ final class ShellEnv {
     );
     final SwitchingVoice voice = SwitchingVoice(
       setting: () => settings.getString(kVoiceServiceSetting),
+      ownVoiceSetting: () => settings.getBool(SettingKeys.readAloudOwnVoice),
       vault: vault,
     );
     final AuroraOwnServicesPort ownServicesPort = AuroraOwnServicesPort(

@@ -34,6 +34,9 @@ class SettingsValues {
   double doubleOf(String key, {double fallback = 0}) =>
       SettingsRepository.doubleOf(_all ?? const {}, key, fallback: fallback);
 
+  ReadAloudWhen readAloudWhenValue() =>
+      readAloudWhenOf(_all ?? const <String, Setting>{});
+
   Future<void> setBool(String key, bool value) =>
       _ref.read(settingsRepositoryProvider).setBool(key, value);
 

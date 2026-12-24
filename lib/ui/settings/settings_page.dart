@@ -416,7 +416,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage>
       ),
       'today' => buildAppearancePane(v),
       'suggestions' => buildSuggestionsPane(v),
-      'talk' => buildTalkPane(v),
+      'talk' => buildTalkPane(v, ref),
       'groups' => const GroupsPane(),
       'mem' => MemoryPane(v: v),
       'log' => const AuroraEmptyState(

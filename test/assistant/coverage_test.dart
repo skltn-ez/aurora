@@ -150,6 +150,7 @@ void main() {
         habits: env.habits,
         food: env.food,
         money: env.money,
+        wishes: env.wishes,
         memory: env.memory,
         calendar: env.calendar,
         answers: Answers(
@@ -176,6 +177,7 @@ void main() {
         habits: env.habits,
         food: env.food,
         money: env.money,
+        wishes: env.wishes,
         memory: env.memory,
         groups: env.groups,
       );

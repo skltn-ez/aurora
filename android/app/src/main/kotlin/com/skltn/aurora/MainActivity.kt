@@ -9,6 +9,7 @@ class MainActivity : FlutterActivity() {
         UpdatesChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
         CalendarChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
         StepsChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
+        RingerChannel(this).register(flutterEngine.dartExecutor.binaryMessenger)
     }
 
 }

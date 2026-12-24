@@ -18,6 +18,11 @@ import 'package:http/http.dart' as http;
 /// Reads the raw `voiceService` setting; null when none is saved.
 typedef VoiceSetting = Future<String?> Function();
 
+/// Whether answers may be read with the chosen key service's voice.
+typedef OwnVoiceSetting = Future<bool> Function();
+
+Future<bool> _ownVoiceOff() async => false;
+
 /// The voices for one call: [listen] hears, [speak] reads aloud. They are
 /// the phone's voice for a half the service does not provide.
 final class _Route {
@@ -33,6 +38,7 @@ final class SwitchingVoice implements Voice {
   SwitchingVoice({
     required this.setting,
     required this.vault,
+    this.ownVoiceSetting = _ownVoiceOff,
     OwnServiceStore? ownServices,
     Voice? phone,
     http.Client? client,
@@ -42,6 +48,10 @@ final class SwitchingVoice implements Voice {
        _client = client ?? http.Client();
 
   final VoiceSetting setting;
+
+  /// Off unless the person turned on `Use my <service> voice`. Listening
+  /// always follows [setting]; only reading aloud is held back.
+  final OwnVoiceSetting ownVoiceSetting;
   final KeyVault vault;
   final OwnServiceStore _ownServices;
   final Voice _phone;
@@ -157,7 +167,9 @@ final class SwitchingVoice implements Voice {
   @override
   Future<void> speak(String text) async {
     try {
-      await (await _route()).speak.speak(text);
+      final _Route route = await _route();
+      final Voice voice = await ownVoiceSetting() ? route.speak : _phone;
+      await voice.speak(text);
     } catch (_) {
       // Reading aloud is optional; a failure never reaches the chat.
     }
@@ -166,9 +178,10 @@ final class SwitchingVoice implements Voice {
   @override
   Future<void> stopSpeaking() async {
     try {
-      await (await _route()).speak.stopSpeaking();
+      final _Route route = await _route();
+      if (await ownVoiceSetting()) await route.speak.stopSpeaking();
     } catch (_) {
-      // Nothing to stop.
+      // Nothing to stop in the chosen service.
     }
     try {
       await _phone.stopSpeaking();

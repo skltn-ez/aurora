@@ -140,7 +140,7 @@ final class TextEntry extends ChatEntry {
 
 enum TextAction { openCamera, openKeys, openMemory }
 
-enum CardKind { task, habit, meal, money, memory, change, category }
+enum CardKind { task, habit, meal, money, memory, change, category, wish }
 
 enum CardState {
   /// Waiting for "Add it" or "Don't add".

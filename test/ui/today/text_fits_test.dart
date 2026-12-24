@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:aurora/data/data.dart';
 import 'package:aurora/ui/shared/shared.dart';
 import 'package:aurora/ui/today/agenda_page.dart';
+import 'package:aurora/ui/today/greetings.dart';
 import 'package:aurora/ui/today/today_page.dart';
 import 'package:aurora/ui/today/today_widgets.dart';
 import 'package:flutter/rendering.dart';
@@ -74,6 +75,63 @@ void _expectDotBeside(WidgetTester tester) {
 
 void main() {
   setUpAll(_loadFonts);
+
+  testWidgets('every greeting fits whole in the header at 2.0x', (
+    WidgetTester tester,
+  ) async {
+    _phone(tester);
+    final Env env = await _seeded();
+    addTearDown(env.close);
+    await tester.pumpWidget(
+      habitApp(
+        env,
+        TodayPage(
+          onOpenAgenda: () {},
+          onOpenHabits: () {},
+          onOpenSettings: () {},
+          onOpenCalendars: () {},
+          onOpenFood: () {},
+          onOpenMoney: () {},
+          onOpenTalk: () {},
+          onOpenCamera: () {},
+        ),
+        textScale: 2,
+      ),
+    );
+    await tester.pumpAndSettle();
+    final RenderBox box = tester.renderObject(find.byType(GreetingTitle));
+    final double width = box.constraints.maxWidth;
+    final List<String> cut = <String>[];
+    for (final List<String> pool in <List<String>>[
+      greetMorning,
+      greetAfternoon,
+      greetEvening,
+      greetNight,
+      greetDone,
+      greetEmpty,
+      greetMonday,
+      greetFriday,
+      greetWeekend,
+    ]) {
+      for (final String line in pool) {
+        await tester.pumpWidget(
+          habitApp(
+            env,
+            Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: width,
+                child: GreetingTitle(text: greetWith(line, '')),
+              ),
+            ),
+            textScale: 2,
+          ),
+        );
+        if (_cut(tester, find.byType(GreetingTitle))) cut.add(line);
+      }
+    }
+    expect(cut, isEmpty, reason: 'at $width wide');
+  });
 
   for (final double scale in const <double>[1.0, 1.3, 2.0]) {
     testWidgets('Today shows its header and cards whole, ${scale}x', (
