@@ -1,0 +1,1 @@
+void setUnloadWarning(bool warn) {}

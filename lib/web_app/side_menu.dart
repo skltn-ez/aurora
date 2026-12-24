@@ -1,12 +1,14 @@
 /// The laptop menu on the left, with the page list and the sync box.
 library;
 
-import 'package:aurora/link/link_ports.dart';
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../ui/settings/settings_icons.dart';
 import '../ui/shared/shared.dart';
 import 'web_buttons.dart';
+import 'web_connection.dart';
 
 /// The eight pages, in the design's order. Settings sits after a small gap.
 final class WebNavItem {
@@ -50,32 +52,27 @@ class SideMenu extends StatelessWidget {
     super.key,
     required this.selected,
     required this.opened,
-    required this.linked,
-    required this.state,
+    required this.connection,
     required this.onSelect,
-    required this.onRetry,
-    required this.onDisconnect,
     required this.compact,
   });
 
   final String selected;
   final Set<String> opened;
-  final bool linked;
-  final BrowserLinkState state;
+  final WebConnection connection;
   final ValueChanged<String> onSelect;
-  final VoidCallback onRetry;
-  final VoidCallback onDisconnect;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final bool linked = connection.usable;
     return Container(
       width: compact ? 72 : 216,
       height: double.infinity,
       color: c.card,
-      padding: EdgeInsets.fromLTRB(12, 20, 12, 16),
+      padding: const EdgeInsets.fromLTRB(12, 20, 12, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
@@ -106,13 +103,7 @@ class SideMenu extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          _SyncBox(
-            linked: linked,
-            state: state,
-            onRetry: onRetry,
-            onDisconnect: onDisconnect,
-            compact: compact,
-          ),
+          _SyncBox(connection: connection, compact: compact),
         ],
       ),
     );
@@ -120,44 +111,21 @@ class SideMenu extends StatelessWidget {
 }
 
 class _SyncBox extends StatelessWidget {
-  const _SyncBox({
-    required this.linked,
-    required this.state,
-    required this.onRetry,
-    required this.onDisconnect,
-    required this.compact,
-  });
+  const _SyncBox({required this.connection, required this.compact});
 
-  final bool linked;
-  final BrowserLinkState state;
-  final VoidCallback onRetry;
-  final VoidCallback onDisconnect;
+  final WebConnection connection;
   final bool compact;
-
-  static String _clock(DateTime? at) {
-    if (at == null) return '';
-    final DateTime local = at.toLocal();
-    final String h = local.hour.toString().padLeft(2, '0');
-    final String m = local.minute.toString().padLeft(2, '0');
-    return '$h:$m';
-  }
 
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
-    final String last = _clock(state.lastSynced);
-    final String head = linked ? 'In sync' : 'Not in sync';
-    final String sub = linked
-        ? 'With your phone, on your Wi-Fi'
-        : last.isEmpty
-        ? 'With your phone, on your Wi-Fi'
-        : 'Last synced $last';
-    final String cta = linked
-        ? 'Disconnect'
-        : state.trying
-        ? 'Trying…'
-        : 'Try again';
+    final Color dot = switch (connection.tone) {
+      WebSyncTone.ok => c.gtext,
+      WebSyncTone.waiting => c.mute3,
+      WebSyncTone.failing => c.red,
+    };
+    final List<WebSyncAction> actions = connection.actions;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
       decoration: BoxDecoration(
@@ -169,15 +137,12 @@ class _SyncBox extends StatelessWidget {
         children: <Widget>[
           if (compact)
             Tooltip(
-              message: head,
+              message: connection.head,
               child: Center(
                 child: Container(
                   width: 10,
                   height: 10,
-                  decoration: BoxDecoration(
-                    color: linked ? c.gtext : c.red,
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
                 ),
               ),
             )
@@ -187,15 +152,12 @@ class _SyncBox extends StatelessWidget {
                 Container(
                   width: 10,
                   height: 10,
-                  decoration: BoxDecoration(
-                    color: linked ? c.gtext : c.red,
-                    shape: BoxShape.circle,
-                  ),
+                  decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    head,
+                    connection.head,
                     style: theme.text.body15Semi.copyWith(color: c.ink),
                   ),
                 ),
@@ -203,18 +165,28 @@ class _SyncBox extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              sub,
+              connection.sub,
               style: theme.text.body15.copyWith(color: c.mute, height: 1.35),
             ),
           ],
-          _SyncLinkButton(
-            label: cta,
-            onTap: linked ? onDisconnect : (state.trying ? null : onRetry),
-            centered: compact,
-          ),
+          for (final WebSyncAction action in actions)
+            _SyncLinkButton(
+              label: action.label,
+              centered: compact,
+              onTap: action.enabled ? () => _act(context, action) : null,
+            ),
         ],
       ),
     );
+  }
+
+  void _act(BuildContext context, WebSyncAction action) {
+    switch (action.kind) {
+      case WebSyncActionKind.retry:
+        unawaited(connection.retry());
+      case WebSyncActionKind.leave:
+        unawaited(connection.leave(context));
+    }
   }
 }
 

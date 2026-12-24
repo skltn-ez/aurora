@@ -16,6 +16,7 @@ import 'package:aurora/ui/photo/photo_ports.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:aurora/ui/today/calendar_names.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:material_ui/material_ui.dart';
 
 import 'session.dart';
@@ -73,45 +74,46 @@ final class BrowserEnv {
   AuroraDatabase get db => session.db;
   AppClock get clock => session.clock;
 
+  /// Every provider the browser overrides for its screens.
+  List<Override> get overrides => <Override>[
+    browserSessionProvider.overrideWithValue(session),
+    databaseProvider.overrideWithValue(session.db),
+    appClockProvider.overrideWithValue(session.clock),
+    assistantProvider.overrideWithValue(session.assistant),
+    voiceProvider.overrideWithValue(voice),
+    keyStoreProvider.overrideWithValue(keys),
+    ownServicesPortProvider.overrideWithValue(ownServices),
+    updatesPortProvider.overrideWithValue(updates),
+    remindersPortProvider.overrideWithValue(reminders),
+    calendarsPortProvider.overrideWithValue(calendars),
+    calendarWritesEnabledProvider.overrideWithValue(false),
+    calendarNamesProvider.overrideWith(
+      (Ref ref) => ref
+          .watch(browserSessionProvider)
+          .calendars
+          .map(
+            (List<SessionCalendar> list) => <String, String>{
+              for (final SessionCalendar c in list) c.id: c.name,
+            },
+          ),
+    ),
+    calendarColorsProvider.overrideWith(
+      (Ref ref) => ref
+          .watch(browserSessionProvider)
+          .calendars
+          .map(
+            (List<SessionCalendar> list) => <String, int>{
+              for (final SessionCalendar c in list)
+                if (c.color != null) c.id: c.color!,
+            },
+          ),
+    ),
+    dataPortProvider.overrideWithValue(data),
+    photoPickerProvider.overrideWithValue(picker),
+    browserLinkProvider.overrideWithValue(link),
+  ];
+
   /// Puts the screens under a scope with every provider the browser has.
-  Widget scope({required Widget child}) => ProviderScope(
-    overrides: [
-      browserSessionProvider.overrideWithValue(session),
-      databaseProvider.overrideWithValue(session.db),
-      appClockProvider.overrideWithValue(session.clock),
-      assistantProvider.overrideWithValue(session.assistant),
-      voiceProvider.overrideWithValue(voice),
-      keyStoreProvider.overrideWithValue(keys),
-      ownServicesPortProvider.overrideWithValue(ownServices),
-      updatesPortProvider.overrideWithValue(updates),
-      remindersPortProvider.overrideWithValue(reminders),
-      calendarsPortProvider.overrideWithValue(calendars),
-      calendarWritesEnabledProvider.overrideWithValue(false),
-      calendarNamesProvider.overrideWith(
-        (Ref ref) => ref
-            .watch(browserSessionProvider)
-            .calendars
-            .map(
-              (List<SessionCalendar> list) => <String, String>{
-                for (final SessionCalendar c in list) c.id: c.name,
-              },
-            ),
-      ),
-      calendarColorsProvider.overrideWith(
-        (Ref ref) => ref
-            .watch(browserSessionProvider)
-            .calendars
-            .map(
-              (List<SessionCalendar> list) => <String, int>{
-                for (final SessionCalendar c in list)
-                  if (c.color != null) c.id: c.color!,
-              },
-            ),
-      ),
-      dataPortProvider.overrideWithValue(data),
-      photoPickerProvider.overrideWithValue(picker),
-      browserLinkProvider.overrideWithValue(link),
-    ],
-    child: child,
-  );
+  Widget scope({required Widget child}) =>
+      ProviderScope(overrides: overrides, child: child);
 }

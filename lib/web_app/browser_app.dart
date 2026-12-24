@@ -17,6 +17,8 @@ import 'browser_env.dart';
 import 'browser_history.dart';
 import 'gate_page.dart';
 import 'session.dart';
+import 'web_connection.dart';
+import 'web_storage.dart';
 import 'web_photo_picker.dart';
 import 'web_scroll_behavior.dart';
 import 'web_shell.dart';
@@ -159,9 +161,8 @@ class _BrowserAppState extends State<BrowserApp> {
     }
     final BrowserEnv env = _env!;
     return env.scope(
-      child: _ConnectedRoot(
-        link: widget.link,
-        state: _state,
+      child: BrowserRoot(
+        connection: WifiConnection(widget.link, _state),
         env: env,
         history: _history,
       ),
@@ -169,24 +170,27 @@ class _BrowserAppState extends State<BrowserApp> {
   }
 }
 
-class _ConnectedRoot extends ConsumerStatefulWidget {
-  const _ConnectedRoot({
-    required this.link,
-    required this.state,
+/// The app proper: the theme from Settings, the laptop layout and the shell.
+/// Both the Wi-Fi browser and Aurora online open it.
+class BrowserRoot extends ConsumerStatefulWidget {
+  const BrowserRoot({
+    super.key,
+    required this.connection,
     required this.env,
     required this.history,
+    this.simplePrefs,
   });
 
-  final BrowserLink link;
-  final BrowserLinkState state;
+  final WebConnection connection;
   final BrowserEnv env;
   final BrowserHistory history;
+  final WebSimplePrefs? simplePrefs;
 
   @override
-  ConsumerState<_ConnectedRoot> createState() => _ConnectedRootState();
+  ConsumerState<BrowserRoot> createState() => _BrowserRootState();
 }
 
-class _ConnectedRootState extends ConsumerState<_ConnectedRoot> {
+class _BrowserRootState extends ConsumerState<BrowserRoot> {
   final GlobalKey<NavigatorState> _navigator = GlobalKey<NavigatorState>();
   Map<String, Setting>? _lastSettings;
 
@@ -225,10 +229,10 @@ class _ConnectedRootState extends ConsumerState<_ConnectedRoot> {
         );
       },
       home: WebShell(
-        link: widget.link,
-        state: widget.state,
+        connection: widget.connection,
         env: widget.env,
         history: widget.history,
+        simplePrefs: widget.simplePrefs,
       ),
     );
   }

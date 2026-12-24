@@ -7,7 +7,6 @@ import 'dart:math' as math;
 
 import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/data/data.dart';
-import 'package:aurora/link/link_ports.dart';
 import 'package:aurora/ui/food/food_page.dart';
 import 'package:aurora/ui/habits/habits_page.dart';
 import 'package:aurora/ui/habits/today_habits_section.dart';
@@ -28,6 +27,8 @@ import 'settings_view.dart';
 import 'side_menu.dart';
 import 'web_actions.dart';
 import 'web_buttons.dart';
+import 'web_connection.dart';
+import 'web_storage.dart';
 
 /// The page a hash points at, plus its Settings pane when it has one.
 ({String page, String? pane}) parseWebHash(String? hash) {
@@ -50,16 +51,18 @@ String webHashFor(String page, String? pane) =>
 class WebShell extends ConsumerStatefulWidget {
   const WebShell({
     super.key,
-    required this.link,
-    required this.state,
+    required this.connection,
     required this.env,
     required this.history,
+    this.simplePrefs,
   });
 
-  final BrowserLink link;
-  final BrowserLinkState state;
+  final WebConnection connection;
   final BrowserEnv env;
   final BrowserHistory history;
+
+  /// Remembers that the "Simple answers here" card was closed.
+  final WebSimplePrefs? simplePrefs;
 
   @override
   ConsumerState<WebShell> createState() => _WebShellState();
@@ -82,6 +85,8 @@ class _WebShellState extends ConsumerState<WebShell> {
   final ScrollController _settingsScroll = ScrollController();
   StreamSubscription<String>? _historySub;
   bool _talkOpen = false;
+  late final WebSimplePrefs _simplePrefs;
+  late bool _simpleHidden;
 
   @override
   void initState() {
@@ -92,6 +97,8 @@ class _WebShellState extends ConsumerState<WebShell> {
     _page = start.page;
     _pane = start.pane;
     _opened = <String>{start.page};
+    _simplePrefs = widget.simplePrefs ?? createSimplePrefs();
+    _simpleHidden = _simplePrefs.simpleHidden;
     _historySub = widget.history.changes.listen(_onHash);
     if (widget.history.initialHash == null) {
       widget.history.replace(webHashFor(start.page, start.pane));
@@ -106,7 +113,7 @@ class _WebShellState extends ConsumerState<WebShell> {
     super.dispose();
   }
 
-  bool get _linked => widget.state.stage == BrowserLinkStage.connected;
+  bool get _linked => widget.connection.usable;
 
   void _onHash(String hash) {
     final ({String page, String? pane}) next = parseWebHash(hash);
@@ -158,7 +165,8 @@ class _WebShellState extends ConsumerState<WebShell> {
     final double width = mq.size.width;
     final bool compactMenu = width < _menuBreak;
     final double menuWidth = compactMenu ? _menuCompact : _menuFull;
-    final bool lost = !_linked;
+    final bool lost = widget.connection.lost;
+    final bool online = widget.connection.online;
 
     final Widget pages = _PageStack(
       page: _page,
@@ -168,6 +176,7 @@ class _WebShellState extends ConsumerState<WebShell> {
       openSettings: _goSettings,
       openTalk: _openTalk,
       settingsScroll: _settingsScroll,
+      hosted: online,
     );
 
     final Widget pageArea = Opacity(
@@ -178,11 +187,31 @@ class _WebShellState extends ConsumerState<WebShell> {
       ),
     );
 
-    final Widget talk = TalkPanel(
+    final Widget talkPage = TalkPanel(
       openPage: _go,
       openSettings: _goSettings,
       openTalk: _openTalk,
       focusNode: _talkFocus,
+      hosted: online,
+    );
+    final Widget talk = Column(
+      children: <Widget>[
+        if (online && !_simpleHidden)
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: math.min(240.0, mq.size.height * 0.3),
+            ),
+            child: SingleChildScrollView(
+              child: _SimpleAnswersCard(
+                onClose: () {
+                  _simplePrefs.hideSimple();
+                  setState(() => _simpleHidden = true);
+                },
+              ),
+            ),
+          ),
+        Expanded(child: talkPage),
+      ],
     );
 
     final AuroraColors colors = AuroraTheme.of(context).colors;
@@ -266,12 +295,9 @@ class _WebShellState extends ConsumerState<WebShell> {
                       child: SideMenu(
                         selected: _page,
                         opened: _opened,
-                        linked: _linked,
-                        state: widget.state,
+                        connection: widget.connection,
                         compact: compactMenu,
                         onSelect: (String id) => _go(id),
-                        onRetry: () => unawaited(widget.link.retry()),
-                        onDisconnect: () => unawaited(widget.link.disconnect()),
                       ),
                     ),
                     Expanded(
@@ -311,9 +337,8 @@ class _WebShellState extends ConsumerState<WebShell> {
               if (lost)
                 _LostBanner(
                   left: menuWidth + 20,
-                  trying: widget.state.trying,
-                  lastSynced: widget.state.lastSynced,
-                  onRetry: () => unawaited(widget.link.retry()),
+                  trying: widget.connection.trying,
+                  onRetry: () => unawaited(widget.connection.retry()),
                 ),
             ],
           ),
@@ -333,6 +358,7 @@ class _PageStack extends StatelessWidget {
     required this.openSettings,
     required this.openTalk,
     required this.settingsScroll,
+    required this.hosted,
   });
 
   final String page;
@@ -342,6 +368,7 @@ class _PageStack extends StatelessWidget {
   final ValueChanged<String?> openSettings;
   final VoidCallback openTalk;
   final ScrollController settingsScroll;
+  final bool hosted;
 
   @override
   Widget build(BuildContext context) {
@@ -378,6 +405,7 @@ class _PageStack extends StatelessWidget {
           openPage: openPage,
           openSettings: (String pane) => openSettings(pane),
           openTalk: openTalk,
+          hosted: hosted,
         );
         return switch (id) {
           'today' => TodayPage(
@@ -430,12 +458,14 @@ class TalkPanel extends ConsumerWidget {
     required this.openSettings,
     required this.openTalk,
     required this.focusNode,
+    this.hosted = false,
   });
 
   final ValueChanged<String> openPage;
   final ValueChanged<String?> openSettings;
   final VoidCallback openTalk;
   final FocusNode focusNode;
+  final bool hosted;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -445,6 +475,7 @@ class TalkPanel extends ConsumerWidget {
       openPage: openPage,
       openSettings: (String pane) => openSettings(pane),
       openTalk: openTalk,
+      hosted: hosted,
     );
     return TalkPage(
       onBack: () {},
@@ -551,13 +582,11 @@ class _LostBanner extends StatelessWidget {
   const _LostBanner({
     required this.left,
     required this.trying,
-    required this.lastSynced,
     required this.onRetry,
   });
 
   final double left;
   final bool trying;
-  final DateTime? lastSynced;
   final VoidCallback onRetry;
 
   @override
@@ -631,6 +660,74 @@ class _LostBanner extends StatelessWidget {
                       button,
                     ],
                   ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The card Aurora online shows above Talk: the AI key stays on the phone,
+/// but simple answers still work here.
+class _SimpleAnswersCard extends StatelessWidget {
+  const _SimpleAnswersCard({required this.onClose});
+
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.blue,
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'Simple answers here',
+                      style: theme.text.body15Semi.copyWith(
+                        color: c.ink,
+                        fontSize: 17,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      "Your AI key stays on your phone. I can still add things "
+                      "and tell you what's next.",
+                      style: theme.text.body15.copyWith(
+                        color: c.ink,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Semantics(
+                button: true,
+                label: 'Close',
+                excludeSemantics: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onClose,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(Icons.close, size: 16, color: c.ink),
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

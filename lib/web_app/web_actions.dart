@@ -2,6 +2,8 @@
 /// sheet or start a file photo. Nothing here touches the phone's hardware.
 library;
 
+import 'dart:async';
+
 import 'package:aurora/agent/checkins/checkins.dart';
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/assistant/assistant.dart';
@@ -11,11 +13,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ui/food/meal_sheet.dart';
 import '../ui/habits/habit_sheet.dart';
+import '../ui/money/add_money_sheet.dart';
 import '../ui/money/transaction_sheet.dart';
 import '../ui/money/wish_sheet.dart';
 import '../ui/photo/photo_ports.dart';
 import '../ui/today/task_sheet.dart';
 import '../ui/today/today_toast.dart';
+import 'online_blind_sheet.dart';
 import 'photo_windows.dart';
 import 'web_photo_picker.dart';
 
@@ -26,6 +30,7 @@ class WebActions {
     required this.openPage,
     required this.openSettings,
     required this.openTalk,
+    this.hosted = false,
   });
 
   final BuildContext context;
@@ -33,6 +38,9 @@ class WebActions {
   final ValueChanged<String> openPage;
   final ValueChanged<String> openSettings;
   final VoidCallback openTalk;
+
+  /// True on Aurora online: the AI key and photos stay on the phone.
+  final bool hosted;
 
   AuroraDatabase get _db => ref.read(databaseProvider);
   AppClock get _clock => ref.read(appClockProvider);
@@ -61,6 +69,14 @@ class WebActions {
 
   /// "Add a photo" in Talk: choose a file, then read it in a window.
   Future<void> addPhoto() async {
+    if (hosted) {
+      await showOnlineBlindSheet(
+        context,
+        from: OnlineBlindFrom.food,
+        onOther: openTalk,
+      );
+      return;
+    }
     final BrowserPhotoPicker picker = _picker;
     final PickedPhoto? photo = await picker.choose();
     if (photo == null || !context.mounted) return;
@@ -76,6 +92,16 @@ class WebActions {
 
   /// The receipt scanner from Money: choose a file, then read it in a window.
   Future<void> scanReceipt() async {
+    if (hosted) {
+      await showOnlineBlindSheet(
+        context,
+        from: OnlineBlindFrom.money,
+        onOther: () {
+          if (context.mounted) unawaited(showAddMoneySheet(context));
+        },
+      );
+      return;
+    }
     final BrowserPhotoPicker picker = _picker;
     final PickedPhoto? photo = await picker.choose();
     if (photo == null || !context.mounted) return;
