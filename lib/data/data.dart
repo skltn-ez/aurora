@@ -20,6 +20,7 @@ export 'repositories/memory_repository.dart';
 export 'repositories/settings_repository.dart';
 export 'repositories/suggestion_repository.dart';
 export 'repositories/task_repository.dart';
+export 'repositories/timer_repository.dart';
 export 'repositories/group_repository.dart';
 export 'restore.dart';
 export 'settings_keys.dart';

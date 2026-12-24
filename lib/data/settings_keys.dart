@@ -1,5 +1,9 @@
 /// Setting keys stored in the `settings` table.
 abstract final class SettingKeys {
+  /// The countdown timers on this phone, as JSON. Read and written only by
+  /// `TimerRepository`.
+  static const countdownTimers = 'countdownTimers';
+
   // Daily goals (settings > goals).
   static const kcalGoal = 'kcalGoal';
   static const proteinGoalG = 'proteinGoalG';
@@ -71,4 +75,5 @@ const Set<String> phoneOnlySettings = <String>{
   'notificationsAsked',
   'reminderExactAlarms',
   'remindersWarnedDay',
+  SettingKeys.countdownTimers,
 };
