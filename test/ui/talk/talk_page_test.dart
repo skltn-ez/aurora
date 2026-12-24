@@ -123,40 +123,404 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('listening shows bars and partial words, stop sends heard text', (
+  testWidgets('opens with the box focused and never starts listening', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    final TextField field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.focusNode?.hasFocus, isTrue);
+    expect(h.voice.listenCount, 0);
+    expect(find.text('Listening'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving from the camera puts the keyboard away', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    final TextField field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.focusNode?.hasFocus, isTrue);
+
+    await tester.tap(find.byIcon(Icons.photo_camera_outlined));
+    await tester.pump();
+    expect(h.cameras, 1);
+    expect(field.focusNode?.hasFocus, isFalse);
+
+    // Coming back to the same page does not focus the box again.
+    await tester.pump();
+    expect(field.focusNode?.hasFocus, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('empty box shows camera and mic, text shows mic and Send', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    await pumpTalk(tester);
+    expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
+    expect(find.bySemanticsLabel('Speak'), findsOneWidget);
+    expect(find.bySemanticsLabel('Send'), findsNothing);
+    expect(
+      tester.getSize(find.bySemanticsLabel('Speak')).width,
+      greaterThanOrEqualTo(44),
+    );
+
+    await tester.enterText(find.byType(TextField), 'buy milk');
+    await tester.pump();
+    expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+    expect(find.bySemanticsLabel('Speak'), findsOneWidget);
+    expect(find.bySemanticsLabel('Send'), findsOneWidget);
+    expect(
+      tester.getSize(find.bySemanticsLabel('Speak')).width,
+      greaterThanOrEqualTo(44),
+    );
+    expect(
+      tester.getSize(find.bySemanticsLabel('Send')).width,
+      greaterThanOrEqualTo(44),
+    );
+    expect(
+      tester.getSize(find.bySemanticsLabel('Send')).height,
+      greaterThanOrEqualTo(44),
+    );
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the box grows to four lines and then scrolls', (
+    WidgetTester tester,
+  ) async {
+    await pumpTalk(tester);
+    final Finder field = find.byType(TextField);
+    expect(tester.widget<TextField>(field).maxLines, 4);
+
+    final double empty = tester.getSize(field).height;
+    await tester.enterText(field, 'one');
+    await tester.pump();
+    final double one = tester.getSize(field).height;
+    final double sendBottom = tester
+        .getRect(find.byIcon(Icons.arrow_upward))
+        .bottom;
+    await tester.enterText(field, 'one\ntwo');
+    await tester.pump();
+    final double two = tester.getSize(field).height;
+    await tester.enterText(field, 'one\ntwo\nthree');
+    await tester.pump();
+    final double three = tester.getSize(field).height;
+    await tester.enterText(field, 'one\ntwo\nthree\nfour');
+    await tester.pump();
+    final double four = tester.getSize(field).height;
+    await tester.enterText(field, 'one\ntwo\nthree\nfour\nfive');
+    await tester.pump();
+    final double five = tester.getSize(field).height;
+
+    expect(one, greaterThanOrEqualTo(empty));
+    expect(two, greaterThan(one));
+    expect(three, greaterThan(two));
+    expect(four, greaterThan(three));
+    expect(five, closeTo(four, 0.1));
+    expect(
+      tester.getRect(find.byIcon(Icons.arrow_upward)).bottom,
+      closeTo(sendBottom, 0.1),
+      reason: 'buttons stay at the bottom when the box grows',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('partial words fill the box and typing stops listening', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    await tester.enterText(find.byType(TextField), 'buy milk');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    expect(h.voice.listenCount, 1);
+    expect(find.text('Listening'), findsOneWidget);
+
+    h.voice.emit(const VoiceLevel(0.9));
+    h.voice.emit(const PartialWords('and soap'));
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'buy milk and soap',
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.selection,
+      const TextSelection.collapsed(offset: 'buy milk and soap'.length),
+    );
+
+    // Typing stops the microphone and keeps exactly the typed words.
+    await tester.enterText(
+      find.byType(TextField),
+      'buy milk and soap and bread',
+    );
+    await tester.pump();
+    expect(find.text('Listening'), findsNothing);
+    expect(find.bySemanticsLabel('Stop listening'), findsNothing);
+
+    // A late event from the old listen must not overwrite the typed text.
+    h.voice.emit(const PartialWords('late words'));
+    h.voice.emitHeard('late final words');
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'buy milk and soap and bread',
+    );
+    expect(find.text('Listening'), findsNothing);
+    expect(h.assistant.sent, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('stop replaces partials with final words and waits to send', (
+    WidgetTester tester,
+  ) async {
+    final SemanticsHandle semantics = tester.ensureSemantics();
+    final TalkHarness h = await pumpTalk(tester);
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    h.voice.emit(const PartialWords('water the'));
+    await tester.pump();
+    expect(find.text('Listening'), findsOneWidget);
+    expect(find.bySemanticsLabel('Stop listening'), findsOneWidget);
+
+    h.voice.finishHeard = 'Remind me to water the plants';
+    await tester.tap(find.bySemanticsLabel('Stop listening'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(h.voice.finishCount, 1);
+    expect(h.assistant.sent, isEmpty);
+    final TextField field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller?.text, 'Remind me to water the plants');
+    expect(
+      field.controller?.selection,
+      const TextSelection.collapsed(
+        offset: 'Remind me to water the plants'.length,
+      ),
+    );
+    expect(field.focusNode?.hasFocus, isTrue);
+    expect(find.text('Check the words, then send.'), findsOneWidget);
+    expect(find.text('Listening'), findsNothing);
+
+    await tester.tap(find.bySemanticsLabel('Send'));
+    await tester.pump();
+    expect(h.assistant.sendCalls, hasLength(1));
+    expect(h.assistant.sendCalls.single.text, 'Remind me to water the plants');
+    expect(h.assistant.sendCalls.single.heard, isTrue);
+    semantics.dispose();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a pause ends listening the same way as Stop', (
     WidgetTester tester,
   ) async {
     final TalkHarness h = await pumpTalk(tester);
     await tester.tap(find.byIcon(Icons.mic_none));
     await tester.pump();
-    expect(find.text('Listening'), findsOneWidget);
-    expect(h.voice.listenCount, 1);
-
-    h.voice.emit(const VoiceLevel(0.9));
     h.voice.emit(const PartialWords('water the'));
     await tester.pump();
-    expect(find.text('water the'), findsOneWidget);
+    h.voice.emitHeard('water the plants');
+    await tester.pump();
 
-    h.voice.finishHeard = 'Remind me to water the plants';
-    await tester.tap(find.bySemanticsLabel('Stop listening'));
-    await tester.pump();
-    expect(h.voice.finishCount, 1);
-    await tester.pump();
-    expect(h.assistant.sent, <String>['Remind me to water the plants']);
     expect(find.text('Listening'), findsNothing);
+    expect(h.assistant.sent, isEmpty);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'water the plants',
+    );
+    expect(find.text('Check the words, then send.'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
+      isTrue,
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('empty heard text sends nothing', (WidgetTester tester) async {
+  testWidgets(
+    'typed text before speaking counts as heard, clearing resets it',
+    (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      final TalkHarness h = await pumpTalk(tester);
+      await tester.enterText(find.byType(TextField), 'buy milk');
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.mic_none));
+      await tester.pump();
+      h.voice.emitHeard('and eggs');
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'buy milk and eggs',
+      );
+      await tester.tap(find.bySemanticsLabel('Send'));
+      await tester.pump();
+      expect(h.assistant.sendCalls.single.heard, isTrue);
+
+      // Clearing the box loses the heard mark for the next text.
+      await tester.tap(find.byIcon(Icons.mic_none));
+      await tester.pump();
+      h.voice.emitHeard('water the plants');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'water the plants');
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Send'));
+      await tester.pump();
+      expect(h.assistant.sendCalls.last.heard, isFalse);
+      semantics.dispose();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('send after speaking on sends at once with heard true', (
+    WidgetTester tester,
+  ) async {
     final TalkHarness h = await pumpTalk(tester);
+    await envSet(h.env, SettingKeys.sendAfterSpeaking, true);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    h.voice.emit(const PartialWords('water the'));
+    await tester.pump();
+    h.voice.finishHeard = 'water the plants';
+    await tester.tap(find.bySemanticsLabel('Stop listening'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(h.assistant.sendCalls, hasLength(1));
+    expect(h.assistant.sendCalls.single.text, 'water the plants');
+    expect(h.assistant.sendCalls.single.heard, isTrue);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('nothing heard shows the missed line until typing', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    await tester.enterText(find.byType(TextField), 'buy milk');
+    await tester.pump();
     await tester.tap(find.byIcon(Icons.mic_none));
     await tester.pump();
     h.voice.finishHeard = '   ';
     await tester.tap(find.bySemanticsLabel('Stop listening'));
     await tester.pump();
     await tester.pump();
+
     expect(h.assistant.sent, isEmpty);
     expect(find.text('Listening'), findsNothing);
+    expect(
+      find.text("I didn't catch that. Try again, or type it."),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'buy milk',
+    );
+
+    await tester.enterText(find.byType(TextField), 'buy milk now');
+    await tester.pump();
+    expect(
+      find.text("I didn't catch that. Try again, or type it."),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the bars show with the word Listening in reduced motion', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester, reduceMotion: true);
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    expect(find.text('Listening'), findsOneWidget);
+    expect(find.byType(TalkWaveBars), findsOneWidget);
+    expect(find.bySemanticsLabel(kTalkStopLabel), findsOneWidget);
+    h.voice.emit(const VoiceLevel(0.6));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(TalkWaveBars), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a service with no partial words fills the box at the end', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    expect(find.text('Listening'), findsOneWidget);
+    expect(find.byType(TalkWaveBars), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      isEmpty,
+    );
+    h.voice.emitHeard('call mum tomorrow');
+    await tester.pump();
+    expect(find.text('Listening'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'call mum tomorrow',
+    );
+    expect(find.text('Check the words, then send.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('read aloud never speaks while listening', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    await envSet(h.env, SettingKeys.readAloud, true);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    h.assistant.add(const TextEntry(id: 't9', text: 'A new answer.'));
+    await tester.pump();
+    expect(h.voice.spoken, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a microphone problem keeps the words already in the box', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    await tester.enterText(find.byType(TextField), 'buy milk');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    h.voice.emit(const PartialWords('and eggs'));
+    await tester.pump();
+    h.voice.emit(
+      const VoiceProblem(VoiceProblemKind.unavailable, 'No microphone found'),
+    );
+    await flushTalk(tester);
+
+    expect(find.text('No microphone found'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'buy milk and eggs',
+    );
+    expect(find.text('Listening'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the keyboard action sends what is in the box', (
+    WidgetTester tester,
+  ) async {
+    final TalkHarness h = await pumpTalk(tester);
+    await tester.showKeyboard(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'buy milk');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.send);
+    await tester.pump();
+    expect(h.assistant.sent, <String>['buy milk']);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      isEmpty,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('voice problems toast their message', (
@@ -259,11 +623,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('backgrounding stops the microphone and speaking', (
+  testWidgets('backgrounding stops the microphone and keeps heard words', (
     WidgetTester tester,
   ) async {
     final TalkHarness h = await pumpTalk(tester);
     await tester.tap(find.byIcon(Icons.mic_none));
+    await tester.pump();
+    h.voice.emit(const PartialWords('water the'));
     await tester.pump();
     expect(find.text('Listening'), findsOneWidget);
 
@@ -271,6 +637,10 @@ void main() {
     await tester.pump();
     expect(find.text('Listening'), findsNothing);
     expect(h.voice.stopSpeakingCount, greaterThanOrEqualTo(1));
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'water the',
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -284,7 +654,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('draft survives a size change', (WidgetTester tester) async {
+  testWidgets('draft survives rotation and the keyboard opening', (
+    WidgetTester tester,
+  ) async {
     await pumpTalk(tester);
     await tester.enterText(find.byType(TextField), 'half-written thought');
     await tester.pump();
@@ -293,6 +665,17 @@ void main() {
     expect(
       tester.widget<TextField>(find.byType(TextField)).controller?.text,
       'half-written thought',
+    );
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pump();
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller?.text,
+      'half-written thought',
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
+      isTrue,
     );
     expect(tester.takeException(), isNull);
   });

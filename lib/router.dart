@@ -10,11 +10,9 @@ import 'package:go_router/go_router.dart';
 GoRouter buildAuroraRouter() => GoRouter(
   routes: <RouteBase>[
     GoRoute(path: '/', builder: (context, state) => const RootGate()),
-    GoRoute(
-      path: '/talk',
-      builder: (context, state) =>
-          TalkRoute(listen: state.uri.queryParameters['listen'] == '1'),
-    ),
+    // An old deep link with ?listen=1 still opens Talk; it no longer starts
+    // the microphone.
+    GoRoute(path: '/talk', builder: (context, state) => const TalkRoute()),
     GoRoute(path: '/photo', builder: (context, state) => const PhotoRoute()),
     GoRoute(
       path: '/barcode',

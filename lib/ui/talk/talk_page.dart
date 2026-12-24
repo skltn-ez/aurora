@@ -28,7 +28,6 @@ class TalkPage extends ConsumerStatefulWidget {
     this.onOpenKeys,
     this.onOpenMemory,
     this.onEdit,
-    this.startListening = false,
   });
 
   final VoidCallback onBack;
@@ -36,9 +35,6 @@ class TalkPage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenKeys;
   final VoidCallback? onOpenMemory;
   final void Function(CardEntry card)? onEdit;
-
-  /// Opens with the microphone already listening.
-  final bool startListening;
 
   @override
   ConsumerState<TalkPage> createState() => _TalkPageState();
@@ -64,6 +60,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   bool _loaded = false;
   bool _atBottom = true;
   bool _readAloud = false;
+  bool _sendAfterSpeaking = false;
 
   /// Cards the user just undid here, faded before the stream catches up.
   final Set<String> _faded = <String>{};
@@ -72,16 +69,38 @@ class _TalkPageState extends ConsumerState<TalkPage>
   /// ever speaks answers that land while the page is open.
   final Set<String> _seen = <String>{};
 
-  // Voice.
+  // Voice and the box.
   StreamSubscription<VoiceEvent>? _voiceSub;
   bool _listening = false;
   bool _voiceFinished = false;
-  String _partial = '';
   double _level = 0;
+
+  /// Changes on every listen and every stop, so a late event from an older
+  /// listen can never touch the box.
+  int _voiceEpoch = 0;
+
+  /// Text in the box when listening started, and how it joined with speech.
+  String _voiceBase = '';
+  bool _voiceReplaces = false;
+  bool _voiceApplied = false;
+  bool _voiceBaseHeard = false;
+  bool _voiceBaseSpoke = false;
+
+  /// The box holds words that were heard, so Send passes heard.
+  bool _heardInBox = false;
+
+  /// A listen ended with words in the box, so the check line shows.
+  bool _spoke = false;
+
+  /// The last listen heard nothing, so the missed line shows.
+  bool _missed = false;
 
   // Fixing a heard message.
   String? _fixingId;
   String _keptDraft = '';
+  bool _keptHeard = false;
+  bool _keptSpoke = false;
+  bool _keptMissed = false;
   String _fixingOriginalText = '';
 
   @override
@@ -103,16 +122,17 @@ class _TalkPageState extends ConsumerState<TalkPage>
     _hintsSub = _assistant.watchHints().listen((List<String> hints) {
       if (mounted) setState(() => _hints = hints);
     });
-    if (widget.startListening) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _startListening();
-      });
-    }
+    // Opening Talk starts in the box with the keyboard up. It never starts
+    // the microphone by itself.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _voiceEpoch++;
     unawaited(_chatSub?.cancel());
     unawaited(_thinkingSub?.cancel());
     unawaited(_hintsSub?.cancel());
@@ -127,6 +147,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Backgrounding stops the microphone and any answer being read aloud.
+    // Words already heard stay in the box while the page lives.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
       _cancelVoice();
@@ -147,16 +168,22 @@ class _TalkPageState extends ConsumerState<TalkPage>
       _focusFieldEnd();
       return;
     }
+    if (_listening) _endVoice();
     setState(() {
       if (_fixingId == null) {
         _keptDraft = _draft.text;
+        _keptHeard = _heardInBox;
+        _keptSpoke = _spoke;
+        _keptMissed = _missed;
       }
       _fixingId = entry.id;
       _fixingOriginalText = entry.text;
       _draft.text = entry.text;
       _draft.selection = TextSelection.collapsed(offset: entry.text.length);
+      _heardInBox = true;
+      _spoke = false;
+      _missed = false;
     });
-    _endVoice();
     _focusFieldEnd();
   }
 
@@ -170,8 +197,14 @@ class _TalkPageState extends ConsumerState<TalkPage>
   void _endFixingRestoreDraftLocked() {
     _draft.text = _keptDraft;
     _draft.selection = TextSelection.collapsed(offset: _keptDraft.length);
+    _heardInBox = _keptHeard;
+    _spoke = _keptSpoke;
+    _missed = _keptMissed;
     _fixingId = null;
     _keptDraft = '';
+    _keptHeard = false;
+    _keptSpoke = false;
+    _keptMissed = false;
     _fixingOriginalText = '';
   }
 
@@ -248,9 +281,10 @@ class _TalkPageState extends ConsumerState<TalkPage>
     });
   }
 
-  void _send(String raw, {bool heard = false}) {
+  void _send(String raw, {required bool heard}) {
     final String text = raw.trim();
     if (text.isEmpty) return;
+    if (_listening) _endVoice();
     final String? replaces = _fixingId;
     final String original = _fixingOriginalText;
     if (replaces != null) {
@@ -264,9 +298,15 @@ class _TalkPageState extends ConsumerState<TalkPage>
       return;
     }
     _draft.clear();
+    setState(() {
+      _heardInBox = false;
+      _spoke = false;
+      _missed = false;
+    });
     unawaited(_assistant.send(text, heard: heard));
-    if (mounted) setState(() {});
   }
+
+  void _sendHint(String text) => _send(text, heard: false);
 
   Future<void> _sendFix(String text, String replaces) async {
     final SendOutcome outcome;
@@ -290,31 +330,46 @@ class _TalkPageState extends ConsumerState<TalkPage>
   void _startListening() {
     if (_listening) return;
     _voiceFinished = false;
+    final int epoch = ++_voiceEpoch;
     unawaited(_voice.stopSpeaking());
+    final String base = _draft.text;
     setState(() {
       _listening = true;
-      _partial = '';
       _level = 0;
+      _missed = false;
+      _voiceBase = base;
+      _voiceBaseHeard = _fixing ? true : _heardInBox;
+      _voiceBaseSpoke = _fixing ? false : _spoke;
+      _voiceReplaces = _fixing;
+      _voiceApplied = false;
     });
     _voiceSub = _voice.listen().listen(
-      _onVoiceEvent,
-      onDone: _voiceStreamDone,
-      onError: (Object _) => _voiceProblem(
-        const VoiceProblem(
-          VoiceProblemKind.failed,
-          "Couldn't hear you. Try again.",
-        ),
-      ),
+      (VoiceEvent event) {
+        if (epoch != _voiceEpoch) return;
+        _onVoiceEvent(event);
+      },
+      onDone: () {
+        if (epoch == _voiceEpoch) _voiceStreamDone();
+      },
+      onError: (Object _) {
+        if (epoch != _voiceEpoch) return;
+        _voiceProblem(
+          const VoiceProblem(
+            VoiceProblemKind.failed,
+            "Couldn't hear you. Try again.",
+          ),
+        );
+      },
     );
   }
 
   void _onVoiceEvent(VoiceEvent event) {
-    if (!mounted) return;
+    if (!mounted || !_listening) return;
     switch (event) {
       case VoiceLevel():
         setState(() => _level = event.level.clamp(0.0, 1.0));
       case PartialWords():
-        setState(() => _partial = event.text);
+        _showPartial(event.text);
       case Heard():
         _heard(event.text);
       case VoiceProblem():
@@ -322,15 +377,101 @@ class _TalkPageState extends ConsumerState<TalkPage>
     }
   }
 
+  void _showPartial(String text) {
+    final String words = text.trim();
+    setState(() {
+      _voiceApplied = _voiceApplied || words.isNotEmpty;
+      _setDraftLocked(_combined(words));
+    });
+  }
+
+  String _combined(String words) {
+    if (words.isEmpty) return _voiceBase;
+    if (_voiceReplaces) return words;
+    final String base = _voiceBase.trimRight();
+    if (base.isEmpty) return words;
+    return '$base $words';
+  }
+
+  void _setDraftLocked(String text) {
+    _draft.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  void _onDraftChanged() {
+    final bool applied = _listening && _voiceApplied;
+    if (_listening) _endVoice();
+    setState(() {
+      // Whatever the person typed is now the truth, including over a partial.
+      _missed = false;
+      if (_draft.text.trim().isEmpty) {
+        _heardInBox = false;
+        _spoke = false;
+      } else if (applied) {
+        _heardInBox = true;
+        _spoke = true;
+      }
+    });
+  }
+
   void _heard(String text) {
+    final String words = text.trim();
+    final String base = _voiceBase;
+    final bool baseHeard = _voiceBaseHeard;
+    final bool baseSpoke = _voiceBaseSpoke;
+    final bool replaces = _voiceReplaces;
+    final bool applied = _voiceApplied;
     _endVoice();
-    // Empty means nothing was said: back to normal, nothing sent.
-    if (text.trim().isNotEmpty) _send(text, heard: true);
+    if (words.isEmpty) {
+      if (applied) {
+        // Partial words were already shown: keep them rather than the base.
+        setState(() {
+          _heardInBox = true;
+          _spoke = true;
+          _missed = false;
+        });
+        _focusFieldEnd();
+        return;
+      }
+      setState(() {
+        _setDraftLocked(base);
+        _heardInBox = baseHeard;
+        _spoke = baseSpoke;
+        _missed = true;
+      });
+      return;
+    }
+    final String combined = replaces
+        ? words
+        : () {
+            final String left = base.trimRight();
+            return left.isEmpty ? words : '$left $words';
+          }();
+    setState(() {
+      _setDraftLocked(combined);
+      _heardInBox = true;
+      _spoke = true;
+      _missed = false;
+    });
+    if (_sendAfterSpeaking) {
+      _send(combined, heard: true);
+      return;
+    }
+    _focusFieldEnd();
   }
 
   void _voiceProblem(VoiceProblem problem) {
+    final bool applied = _voiceApplied;
     _endVoice();
     if (!mounted) return;
+    if (applied) {
+      setState(() {
+        _heardInBox = true;
+        _spoke = true;
+      });
+    }
     if (problem.kind == VoiceProblemKind.permanentlyDenied) {
       _toast(
         problem.message,
@@ -350,7 +491,23 @@ class _TalkPageState extends ConsumerState<TalkPage>
 
   void _voiceStreamDone() {
     if (!mounted || !_listening) return;
+    final bool applied = _voiceApplied;
+    final String base = _voiceBase;
+    final bool baseHeard = _voiceBaseHeard;
+    final bool baseSpoke = _voiceBaseSpoke;
     _endVoice();
+    setState(() {
+      if (applied) {
+        _heardInBox = true;
+        _spoke = true;
+        _missed = false;
+      } else {
+        _setDraftLocked(base);
+        _heardInBox = baseHeard;
+        _spoke = baseSpoke;
+        _missed = true;
+      }
+    });
   }
 
   /// The stop button: finish with what was heard so far.
@@ -360,22 +517,34 @@ class _TalkPageState extends ConsumerState<TalkPage>
     unawaited(_voice.finish());
   }
 
-  /// Stops listening for good: leaving the page or backgrounding.
+  /// Stops listening for good: leaving the page or backgrounding. Words
+  /// already heard stay in the box.
   void _cancelVoice() {
+    if (!_listening) return;
+    final bool applied = _voiceApplied;
     _endVoice();
+    if (!mounted) return;
+    setState(() {
+      if (applied) {
+        _heardInBox = true;
+        _spoke = true;
+      }
+    });
   }
 
-  /// Drops the voice subscription and returns the bar to normal.
+  /// Drops the voice subscription and returns the note to normal.
   void _endVoice() {
+    _voiceEpoch++;
     unawaited(_voiceSub?.cancel());
     _voiceSub = null;
     _voiceFinished = true;
     if (!mounted) return;
-    setState(() {
-      _listening = false;
-      _partial = '';
-      _level = 0;
-    });
+    if (_listening || _level != 0) {
+      setState(() {
+        _listening = false;
+        _level = 0;
+      });
+    }
   }
 
   // ---------------------------------------------------------------
@@ -407,9 +576,28 @@ class _TalkPageState extends ConsumerState<TalkPage>
   VoidCallback? _actionFor(TextAction? action) {
     if (action == null) return null;
     return switch (action) {
-      TextAction.openCamera => widget.onOpenCamera,
-      TextAction.openKeys => widget.onOpenKeys,
-      TextAction.openMemory => widget.onOpenMemory,
+      TextAction.openCamera => _leaveFor(widget.onOpenCamera),
+      TextAction.openKeys => _leaveFor(widget.onOpenKeys),
+      TextAction.openMemory => _leaveFor(widget.onOpenMemory),
+    };
+  }
+
+  /// Puts the keyboard away before handing off to the camera or a sheet, so
+  /// coming back does not force it up again.
+  VoidCallback? _leaveFor(VoidCallback? next) {
+    if (next == null) return null;
+    return () {
+      _focus.unfocus();
+      next();
+    };
+  }
+
+  void Function(CardEntry card)? _editFor() {
+    final void Function(CardEntry card)? next = widget.onEdit;
+    if (next == null) return null;
+    return (CardEntry card) {
+      _focus.unfocus();
+      next(card);
     };
   }
 
@@ -434,11 +622,15 @@ class _TalkPageState extends ConsumerState<TalkPage>
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
-    final Map<String, Setting> all =
+    final Map<String, Setting> settings =
         ref.watch(settingsProvider).value ?? const <String, Setting>{};
-    _readAloud = SettingsRepository.boolOf(all, SettingKeys.readAloud);
+    _readAloud = SettingsRepository.boolOf(settings, SettingKeys.readAloud);
+    _sendAfterSpeaking = SettingsRepository.boolOf(
+      settings,
+      SettingKeys.sendAfterSpeaking,
+    );
     final AuroraFaceKind face = AuroraFaceKind.fromId(
-      SettingsRepository.stringOf(all, SettingKeys.assistantFace),
+      SettingsRepository.stringOf(settings, SettingKeys.assistantFace),
     );
 
     return Scaffold(
@@ -487,7 +679,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
                 thinking: _thinking,
                 faded: _faded,
                 actionFor: _actionFor,
-                onEdit: widget.onEdit,
+                onEdit: _editFor(),
                 onUndo: (CardEntry card) => unawaited(_undoCard(card)),
                 onConfirm: _confirm,
                 onReject: _reject,
@@ -498,13 +690,15 @@ class _TalkPageState extends ConsumerState<TalkPage>
             TalkComposer(
               hints: _hints,
               listening: _listening,
-              partial: _partial,
+              missed: _missed,
+              spoke: _spoke,
               level: _level,
               draft: _draft,
               focusNode: _focus,
-              onDraftChanged: () => setState(() {}),
-              onSend: _send,
-              onCamera: widget.onOpenCamera,
+              onDraftChanged: _onDraftChanged,
+              onSend: (String text) => _send(text, heard: _heardInBox),
+              onHint: _sendHint,
+              onCamera: _leaveFor(widget.onOpenCamera),
               onSpeak: _startListening,
               onStop: _finishListening,
               fixHintText: _fixing

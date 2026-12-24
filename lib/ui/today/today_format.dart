@@ -35,14 +35,7 @@ String kcalText(double kcal) {
   return '${negative ? '-' : ''}$grouped';
 }
 
-/// Time-of-day greeting. The design personalises with a name when one is
-/// set; there is no name setting yet, so the greeting follows the clock.
-String greetingFor(DateTime now) {
-  final int h = now.hour;
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
-}
+/// Time-of-day greeting and its turn-taking live in `greetings.dart`.
 
 /// The pill on the "What's next" card: `In 25 min`, `In 2 hours`, or the
 /// day name for later items.

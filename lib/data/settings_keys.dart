@@ -32,6 +32,7 @@ abstract final class SettingKeys {
 
   // Talk and camera.
   static const askBeforeAdding = 'askBeforeAdding';
+  static const sendAfterSpeaking = 'sendAfterSpeaking';
   static const readAloud = 'readAloud';
   static const keepPhotos = 'keepPhotos';
 
@@ -44,6 +45,7 @@ abstract final class SettingKeys {
   static const theme = 'theme';
   static const colourLook = 'colourLook';
   static const assistantFace = 'assistantFace';
+  static const playfulGreetings = 'playfulGreetings';
 
   // Calendar.
   static const calendarSyncWay = 'calendarSyncWay';
@@ -70,6 +72,9 @@ abstract final class SettingKeys {
 
   /// What the timer countdown notifications last showed on this phone.
   static const timerLastShown = 'timerLastShown';
+
+  /// The turn-taking memory for Today's playful greetings, as JSON.
+  static const greetingState = 'greetingState';
 }
 
 /// Settings that describe this phone and not the user, so a copy put back
@@ -81,4 +86,5 @@ const Set<String> phoneOnlySettings = <String>{
   'remindersWarnedDay',
   SettingKeys.countdownTimers,
   SettingKeys.timerLastShown,
+  SettingKeys.greetingState,
 };

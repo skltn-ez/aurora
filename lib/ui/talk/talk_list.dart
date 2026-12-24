@@ -2,6 +2,8 @@
 /// on it" line, or the empty state before anything has been said.
 library;
 
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../assistant/assistant.dart';
@@ -47,14 +49,24 @@ class TalkChatList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (entries.isEmpty && !thinking) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: AuroraEmptyState(
-            inCard: false,
-            message:
-                'Tell me what to add, remember or look up. '
-                'The chips below are a good place to start.',
+      // Scrolls when large text and the keyboard leave little room.
+      return LayoutBuilder(
+        builder: (BuildContext context, BoxConstraints box) => Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: math.max(0, box.maxHeight - 48),
+              ),
+              child: const Center(
+                child: AuroraEmptyState(
+                  inCard: false,
+                  message:
+                      'Tell me what to add, remember or look up. '
+                      'The chips below are a good place to start.',
+                ),
+              ),
+            ),
           ),
         ),
       );

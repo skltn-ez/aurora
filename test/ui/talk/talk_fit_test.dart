@@ -231,8 +231,8 @@ void main() {
             );
 
             if (state == _State.listening) {
-              // The design swaps the text field for the listening bar, so the
-              // stop button is the control that must stay reachable.
+              // The box stays while listening, and the stop button is the
+              // control that must stay reachable.
               expectInside(
                 tester,
                 find.bySemanticsLabel('Stop listening'),
@@ -283,5 +283,98 @@ void main() {
         }
       }
     }
+  }
+
+  for (final Brightness brightness in Brightness.values) {
+    testWidgets('talk with the keyboard open fits 360 wide at 200% in '
+        '${brightness.name}', (WidgetTester tester) async {
+      final SemanticsHandle semantics = tester.ensureSemantics();
+      const double keyboard = 260;
+      const Size size = Size(360, 800);
+      const double bottom = 800 - keyboard + 0.5;
+      final TalkHarness h = await pumpTalk(
+        tester,
+        brightness: brightness,
+        scale: 2,
+        size: size,
+        keyboard: keyboard,
+      );
+      await tester.enterText(
+        find.byType(TextField),
+        'one\ntwo\nthree\nfour\nfive',
+      );
+      await tester.pump();
+      await tester.tap(find.byIcon(Icons.mic_none));
+      await tester.pump();
+      h.voice.emit(const PartialWords('and more words'));
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getRect(find.byType(TextField)).bottom,
+        lessThanOrEqualTo(bottom),
+      );
+      expect(
+        tester.getRect(find.bySemanticsLabel('Stop listening')).bottom,
+        lessThanOrEqualTo(bottom),
+      );
+      expect(
+        tester.getRect(find.text('Listening')).bottom,
+        lessThanOrEqualTo(bottom),
+      );
+
+      h.voice.finishHeard = 'one two three four five and more words';
+      await tester.tap(find.bySemanticsLabel('Stop listening'));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Check the words, then send.'), findsOneWidget);
+      expect(
+        tester.getRect(find.byType(TextField)).bottom,
+        lessThanOrEqualTo(bottom),
+      );
+      expect(
+        tester.getRect(find.bySemanticsLabel('Send')).bottom,
+        lessThanOrEqualTo(bottom),
+      );
+      expect(
+        tester.getRect(find.text('Check the words, then send.')).bottom,
+        lessThanOrEqualTo(bottom),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets(
+      'talk missed line with the keyboard open fits 360 wide at 200% in '
+      '${brightness.name}',
+      (WidgetTester tester) async {
+        const double keyboard = 260;
+        const Size size = Size(360, 800);
+        const double bottom = 800 - keyboard + 0.5;
+        await pumpTalk(
+          tester,
+          brightness: brightness,
+          scale: 2,
+          size: size,
+          keyboard: keyboard,
+        );
+        await tester.tap(find.byIcon(Icons.mic_none));
+        await tester.pump();
+        await tester.tap(find.bySemanticsLabel('Stop listening'));
+        await tester.pump();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(
+          tester
+              .getRect(find.text("I didn't catch that. Try again, or type it."))
+              .bottom,
+          lessThanOrEqualTo(bottom),
+        );
+        expect(
+          tester.getRect(find.byType(TextField)).bottom,
+          lessThanOrEqualTo(bottom),
+        );
+      },
+    );
   }
 }

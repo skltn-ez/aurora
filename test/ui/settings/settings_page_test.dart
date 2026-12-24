@@ -154,6 +154,32 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('Talk and camera offers send after speaking, off by default', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final Env env = Env();
+    addTearDown(env.close);
+
+    await tester.pumpWidget(_app(env, const SettingsPage(initialPane: 'talk')));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Send when I stop talking'), findsOneWidget);
+    expect(find.text('Off: your words wait for you to check'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Send when I stop talking')).dy,
+      greaterThan(tester.getTopLeft(find.text('Ask before adding')).dy),
+    );
+    expect(await env.settings.getBool(SettingKeys.sendAfterSpeaking), isFalse);
+
+    await tester.tap(find.bySemanticsLabel('Send when I stop talking'));
+    await tester.pumpAndSettle();
+    expect(await env.settings.getBool(SettingKeys.sendAfterSpeaking), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final Brightness brightness in Brightness.values) {
     testWidgets('every pane fits at 360px 200% text in ${brightness.name}', (
       WidgetTester tester,

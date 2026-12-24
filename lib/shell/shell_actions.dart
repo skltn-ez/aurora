@@ -36,8 +36,7 @@ class ShellActions {
   void selectTab(int index) =>
       ref.read(shellTabProvider.notifier).select(index);
 
-  void openTalk({bool listen = false}) =>
-      context.push(listen ? '/talk?listen=1' : '/talk');
+  void openTalk() => context.push('/talk');
 
   Future<void> openPhoto() => openPhotoEntry(
     context,

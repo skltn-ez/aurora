@@ -2,6 +2,9 @@
 /// suggestion, the habits slot, the food/money summary cards and "Coming up".
 library;
 
+import 'dart:async';
+import 'dart:math';
+
 import 'package:aurora/app_providers.dart';
 import 'package:aurora/data/data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,11 +13,12 @@ import 'package:material_ui/material_ui.dart';
 import '../shared/shared.dart';
 import 'agenda_data.dart';
 import 'calendar_names.dart';
+import 'greetings.dart';
 import 'group_filter.dart';
+import 'plan_rows.dart';
 import 'reminders_off_card.dart';
 import 'today_actions.dart';
 import 'today_cards.dart';
-import 'today_format.dart';
 import 'today_widgets.dart';
 
 /// Today tab. [habitsSection] is the habits block built by the habits
@@ -32,6 +36,7 @@ class TodayPage extends ConsumerStatefulWidget {
     this.onOpenCamera,
     this.habitsSection,
     this.onAccept,
+    this.greetingRandom,
   });
 
   final VoidCallback? onOpenAgenda;
@@ -43,6 +48,9 @@ class TodayPage extends ConsumerStatefulWidget {
   final VoidCallback? onOpenTalk;
   final VoidCallback? onOpenCamera;
   final Widget? habitsSection;
+
+  /// Fixes the greeting pick in tests; production uses a fresh random order.
+  final Random? greetingRandom;
 
   /// Called when a row-less suggestion's action is tapped. Until the
   /// suggestion engine exists the page cannot accept those itself, so the
@@ -57,6 +65,11 @@ class _TodayPageState extends ConsumerState<TodayPage> {
   String _todayGroup = 'all';
   bool _todayGroupsOpen = false;
 
+  late final Random _greetingRandom = widget.greetingRandom ?? Random();
+  String? _greetingWritten;
+  GreetingState? _greetingState;
+  _GreetingInputs? _greetingInputs;
+
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
@@ -67,15 +80,25 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     ref.watch(nowTickProvider);
     final Map<String, String> names =
         ref.watch(calendarNamesProvider).value ?? const <String, String>{};
+    final AsyncValue<Map<String, Setting>> settingsAsync = ref.watch(
+      settingsProvider,
+    );
     final Map<String, Setting> settings =
-        ref.watch(settingsProvider).value ?? const <String, Setting>{};
+        settingsAsync.value ?? const <String, Setting>{};
     final String today = clock.today();
     final String zone = defaultZone(settings, clock);
-
+    final AsyncValue<List<TaskOccurrence>> occurrencesAsync = ref.watch(
+      taskOccurrencesProvider,
+    );
     final List<TaskOccurrence> occurrences =
-        ref.watch(taskOccurrencesProvider).value ?? const <TaskOccurrence>[];
+        occurrencesAsync.value ?? const <TaskOccurrence>[];
+    final AsyncValue<List<TaskOccurrence>> openAsync = ref.watch(
+      openTasksProvider,
+    );
     final List<TaskOccurrence> open =
-        ref.watch(openTasksProvider).value ?? const <TaskOccurrence>[];
+        openAsync.value ?? const <TaskOccurrence>[];
+    final AsyncValue<List<Bill>> billsAsync = ref.watch(openBillsProvider);
+    final List<Bill> openBills = billsAsync.value ?? const <Bill>[];
     final List<AgendaItem> events =
         ref.watch(calendarItemsProvider).value ?? const <AgendaItem>[];
     final List<Suggestion> suggestions =
@@ -138,6 +161,79 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     );
     final String currency = ref.watch(currencyProvider);
 
+    // The greeting follows the phone's clock, the day's list and the day of
+    // the week. While anything is still loading it stays on the plain line
+    // and nothing is remembered.
+    final DateTime now = clock.now();
+    final bool greetingLoading =
+        !occurrencesAsync.hasValue ||
+        !openAsync.hasValue ||
+        !billsAsync.hasValue ||
+        !settingsAsync.hasValue;
+    final String userName =
+        SettingsRepository.stringOf(settings, SettingKeys.userName) ?? '';
+    final bool playful = SettingsRepository.boolOf(
+      settings,
+      SettingKeys.playfulGreetings,
+      fallback: true,
+    );
+    final String storedGreeting =
+        SettingsRepository.stringOf(settings, SettingKeys.greetingState) ?? '';
+    final GreetingState greetingMemory = GreetingState.decode(storedGreeting);
+    final Set<String> todayTaskIds = <String>{
+      for (final TaskOccurrence o in todayItems) o.task.id,
+    };
+    final bool pendingLateOrBill =
+        todayItems.any(
+          (TaskOccurrence o) =>
+              !o.done &&
+              (o.day.compareTo(today) < 0 ||
+                  taskIsLate(o, clock: clock, zone: zone, today: today)),
+        ) ||
+        openBills.any(
+          (Bill b) => b.taskId != null && todayTaskIds.contains(b.taskId),
+        );
+    final int doneCount = todayItems.where((TaskOccurrence o) => o.done).length;
+    final GreetingResolution greeting = resolveGreeting(
+      now: now,
+      name: userName,
+      playful: playful,
+      loading: greetingLoading,
+      itemCount: todayItems.length,
+      doneCount: doneCount,
+      pendingLateOrBill: pendingLateOrBill,
+      memory: greetingMemory,
+      random: _greetingRandom,
+    );
+    _greetingState = greeting.state;
+    _greetingInputs = _GreetingInputs(
+      now: now,
+      name: userName,
+      playful: playful,
+      loading: greetingLoading,
+      itemCount: todayItems.length,
+      doneCount: doneCount,
+      pendingLateOrBill: pendingLateOrBill,
+      memory: greetingMemory,
+    );
+    final GreetingState? chosen = greeting.state;
+    if (chosen != null) {
+      final String encoded = chosen.encode();
+      if (encoded != storedGreeting && encoded != _greetingWritten) {
+        _greetingWritten = encoded;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(
+            saveGreetingState(ref.read(databaseProvider), encoded).catchError((
+              Object _,
+            ) {
+              _greetingWritten = null;
+            }),
+          );
+        });
+      }
+    }
+
     return Scaffold(
       backgroundColor: c.ground,
       body: SafeArea(
@@ -145,7 +241,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
           children: <Widget>[
-            _header(context, clock, today, leftCount),
+            _header(context, today, leftCount, greeting),
             const RemindersOffCard(),
             if (showNext) ...<Widget>[
               const SizedBox(height: 14),
@@ -254,13 +350,12 @@ class _TodayPageState extends ConsumerState<TodayPage> {
 
   Widget _header(
     BuildContext context,
-    AppClock clock,
     String today,
     int leftCount,
+    GreetingResolution greeting,
   ) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
-    final DateTime now = clock.now();
     return Padding(
       padding: const EdgeInsets.fromLTRB(6, 0, 0, 4),
       child: Row(
@@ -270,18 +365,9 @@ class _TodayPageState extends ConsumerState<TodayPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Container(
-                  width: double.infinity,
+                Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      greetingFor(now),
-                      maxLines: 1,
-                      style: theme.text.script38.copyWith(color: c.ink),
-                    ),
-                  ),
+                  child: _greeting(context, greeting),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
@@ -319,6 +405,62 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     );
   }
 
+  Widget _greeting(BuildContext context, GreetingResolution greeting) {
+    final Widget line = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: GreetingTitle(text: greeting.text),
+      ),
+    );
+    if (!greeting.interactive) {
+      return Semantics(
+        container: true,
+        header: true,
+        label: greeting.text,
+        excludeSemantics: true,
+        child: line,
+      );
+    }
+    return Semantics(
+      container: true,
+      header: true,
+      button: true,
+      label: greeting.text,
+      hint: 'Shows another greeting',
+      onTap: _nextGreeting,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _nextGreeting,
+        child: line,
+      ),
+    );
+  }
+
+  void _nextGreeting() {
+    final _GreetingInputs? inputs = _greetingInputs;
+    if (inputs == null || !inputs.playful || inputs.loading) return;
+    final GreetingResolution next = resolveGreeting(
+      now: inputs.now,
+      name: inputs.name,
+      playful: inputs.playful,
+      loading: inputs.loading,
+      itemCount: inputs.itemCount,
+      doneCount: inputs.doneCount,
+      pendingLateOrBill: inputs.pendingLateOrBill,
+      memory: _greetingState ?? inputs.memory,
+      random: _greetingRandom,
+      advance: true,
+    );
+    final GreetingState? state = next.state;
+    if (state == null) return;
+    _greetingState = state;
+    final String encoded = state.encode();
+    _greetingWritten = encoded;
+    unawaited(saveGreetingState(ref.read(databaseProvider), encoded));
+  }
+
   Widget _suggestionCard(
     BuildContext context,
     WidgetRef ref,
@@ -343,4 +485,78 @@ class _TodayPageState extends ConsumerState<TodayPage> {
       onDismiss: () => dismissSuggestion(ref, suggestion),
     );
   }
+}
+
+/// The script greeting: one line where it fits, up to two lines with an
+/// ellipsis for a long name. It follows the phone's text size but shrinks
+/// just enough to avoid being cut on a narrow phone at a large scale.
+class GreetingTitle extends StatelessWidget {
+  const GreetingTitle({super.key, required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final TextStyle style = theme.text.script38.copyWith(
+      color: theme.colors.ink,
+      height: 1.1,
+    );
+    final TextScaler scaler = MediaQuery.textScalerOf(context);
+    final TextDirection direction = Directionality.of(context);
+    final double baseSize = greetingFontSize(text).toDouble();
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        double size = scaler.scale(baseSize);
+        final double floor = scaler.scale(12).clamp(12, 24).toDouble();
+        for (int i = 0; i < 14; i++) {
+          final TextPainter painter = TextPainter(
+            text: TextSpan(
+              text: text,
+              style: style.copyWith(fontSize: size),
+            ),
+            maxLines: 2,
+            textDirection: direction,
+          )..layout(maxWidth: constraints.maxWidth);
+          if (!painter.didExceedMaxLines) break;
+          final double next = (size * 0.88).floorToDouble();
+          if (next <= floor) {
+            size = floor;
+            break;
+          }
+          size = next;
+        }
+        return Text(
+          text,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: style.copyWith(fontSize: size),
+          textScaler: TextScaler.noScaling,
+        );
+      },
+    );
+  }
+}
+
+/// The values the header needs to move to the next greeting when tapped.
+class _GreetingInputs {
+  const _GreetingInputs({
+    required this.now,
+    required this.name,
+    required this.playful,
+    required this.loading,
+    required this.itemCount,
+    required this.doneCount,
+    required this.pendingLateOrBill,
+    required this.memory,
+  });
+
+  final DateTime now;
+  final String name;
+  final bool playful;
+  final bool loading;
+  final int itemCount;
+  final int doneCount;
+  final bool pendingLateOrBill;
+  final GreetingState memory;
 }

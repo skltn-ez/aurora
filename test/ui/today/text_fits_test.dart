@@ -100,7 +100,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      for (final String part in <String>['Good ', ' to do', 'kcal left']) {
+      expect(
+        _cut(tester, find.byType(GreetingTitle).first),
+        isFalse,
+        reason: 'greeting',
+      );
+      for (final String part in <String>[' to do', 'kcal left']) {
         final Finder text = find.textContaining(part).first;
         expect(_cut(tester, text), isFalse, reason: part);
       }

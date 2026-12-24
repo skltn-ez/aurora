@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../data/data.dart';
 import '../../platform/reminders/reminders.dart';
 import '../shared/shared.dart';
+import '../today/greetings.dart';
 import 'look_previews.dart';
 import 'settings_format.dart';
 import 'settings_lead_row.dart';
@@ -119,6 +120,13 @@ Widget buildAppearancePane(SettingsValues v) {
                 v.setString(SettingKeys.assistantFace, picked.id),
           ),
         ],
+      ),
+      SettingsSwitchRow(
+        label: 'Playful greetings',
+        sub:
+            'Off: a plain "${greetWith(greetMorning.first, v.stringOf(SettingKeys.userName))}"',
+        value: v.boolOf(SettingKeys.playfulGreetings, fallback: true),
+        onChanged: (bool x) => v.setBool(SettingKeys.playfulGreetings, x),
       ),
       SettingsPickRow<String>(
         label: 'Show habits as',
@@ -257,6 +265,12 @@ Widget buildTalkPane(SettingsValues v) {
       sub: 'You see the task or meal first',
       value: ask,
       onChanged: (bool x) => v.setBool(SettingKeys.askBeforeAdding, x),
+    ),
+    SettingsSwitchRow(
+      label: 'Send when I stop talking',
+      sub: 'Off: your words wait for you to check',
+      value: v.boolOf(SettingKeys.sendAfterSpeaking),
+      onChanged: (bool x) => v.setBool(SettingKeys.sendAfterSpeaking, x),
     ),
     SettingsSwitchRow(
       label: 'Read answers aloud',

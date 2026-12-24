@@ -53,7 +53,7 @@ class ShellScreen extends ConsumerWidget {
                 child: AuroraDock(
                   selectedIndex: tab,
                   onTabSelected: actions.selectTab,
-                  onTalk: () => actions.openTalk(listen: true),
+                  onTalk: () => actions.openTalk(),
                   face: face,
                 ),
               ),

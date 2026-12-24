@@ -12,6 +12,7 @@ import 'package:aurora/ui/settings/settings_page.dart';
 import 'package:aurora/ui/talk/talk_page.dart';
 import 'package:aurora/ui/today/agenda_page.dart';
 import 'package:aurora/ui/today/today_page.dart';
+import 'package:go_router/go_router.dart';
 import 'package:aurora/ui/shared/shared.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,11 +60,37 @@ void main() {
     await settle(tester);
     expect(find.byType(TalkPage), findsOneWidget);
     expect(find.byType(AuroraDock), findsNothing);
+    // It opens in the box and never starts the microphone by itself.
+    expect(find.text('Listening'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
+      isTrue,
+    );
 
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.byType(TalkPage), findsNothing);
     expect(find.byType(AuroraDock), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an old listen=1 deep link still opens Talk quietly', (
+    WidgetTester tester,
+  ) async {
+    useTallPhone(tester);
+    final Env data = shellEnvData();
+    _teardown(tester, data);
+    await _mountTabs(tester, data);
+
+    GoRouter.of(tester.element(find.byType(ShellScreen)))
+        .push('/talk?listen=1');
+    await settle(tester);
+    expect(find.byType(TalkPage), findsOneWidget);
+    expect(find.text('Listening'), findsNothing);
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).focusNode?.hasFocus,
+      isTrue,
+    );
     expect(tester.takeException(), isNull);
   });
 

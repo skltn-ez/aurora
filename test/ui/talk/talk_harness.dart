@@ -26,7 +26,12 @@ class TalkHarness {
   int memories = 0;
   final List<CardEntry> edits = <CardEntry>[];
 
-  Widget app({Brightness brightness = Brightness.light, double scale = 1}) {
+  Widget app({
+    Brightness brightness = Brightness.light,
+    double scale = 1,
+    double keyboard = 0,
+    bool reduceMotion = false,
+  }) {
     return ProviderScope(
       overrides: [
         databaseProvider.overrideWithValue(env.db),
@@ -42,7 +47,13 @@ class TalkHarness {
         builder: (BuildContext context, Widget? child) {
           final MediaQueryData mq = MediaQuery.of(context);
           return MediaQuery(
-            data: mq.copyWith(textScaler: TextScaler.linear(scale)),
+            data: mq.copyWith(
+              textScaler: TextScaler.linear(scale),
+              viewInsets: keyboard > 0
+                  ? EdgeInsets.only(bottom: keyboard)
+                  : mq.viewInsets,
+              disableAnimations: reduceMotion,
+            ),
             child: child!,
           );
         },
@@ -62,6 +73,8 @@ Future<TalkHarness> pumpTalk(
   WidgetTester tester, {
   Brightness brightness = Brightness.light,
   double scale = 1,
+  double keyboard = 0,
+  bool reduceMotion = false,
   Size size = const Size(390, 844),
 }) async {
   tester.view.physicalSize = size;
@@ -74,7 +87,14 @@ Future<TalkHarness> pumpTalk(
   final FakeVoice voice = FakeVoice();
   addTearDown(voice.close);
   final TalkHarness h = TalkHarness(env, assistant, voice);
-  await tester.pumpWidget(h.app(brightness: brightness, scale: scale));
+  await tester.pumpWidget(
+    h.app(
+      brightness: brightness,
+      scale: scale,
+      keyboard: keyboard,
+      reduceMotion: reduceMotion,
+    ),
+  );
   await tester.pumpAndSettle();
   return h;
 }

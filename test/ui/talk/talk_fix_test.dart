@@ -63,6 +63,13 @@ void main() {
       await tester.tap(find.bySemanticsLabel('Stop listening'));
       await tester.pump();
       await tester.pump();
+      expect(h.assistant.sendCalls, hasLength(2));
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller?.text,
+        'hello there',
+      );
+      await tester.tap(find.byIcon(Icons.arrow_upward));
+      await tester.pump();
 
       expect(h.assistant.sendCalls[0].text, 'Buy milk');
       expect(h.assistant.sendCalls[0].heard, isFalse);
@@ -380,12 +387,27 @@ void main() {
           '',
         );
 
-        // Successful speak while fixing sends replacement.
+        // Successful speak while fixing replaces the words in the box.
         await tester.tap(find.byIcon(Icons.mic_none));
         await tester.pump();
+        h.voice.emit(const PartialWords('water the'));
+        await tester.pump();
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller?.text,
+          'water the',
+        );
         h.voice.finishHeard = 'water the roses';
         await tester.tap(find.bySemanticsLabel('Stop listening'));
         await tester.pump();
+        await tester.pump();
+        expect(h.assistant.sendCalls, isEmpty);
+        expect(
+          tester.widget<TextField>(find.byType(TextField)).controller?.text,
+          'water the roses',
+        );
+        expect(find.text(kTalkFixingLabel), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.arrow_upward));
         await tester.pump();
         expect(h.assistant.sendCalls, hasLength(1));
         expect(h.assistant.sendCalls.single.text, 'water the roses');

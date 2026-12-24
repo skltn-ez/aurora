@@ -14,11 +14,9 @@ import 'package:aurora/ui/today/agenda_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Talk. [listen] starts the microphone when the page opens.
+/// Talk. Opening it focuses the box and never starts the microphone.
 class TalkRoute extends ConsumerWidget {
-  const TalkRoute({super.key, this.listen = false});
-
-  final bool listen;
+  const TalkRoute({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -30,7 +28,6 @@ class TalkRoute extends ConsumerWidget {
         onOpenKeys: () => a.openSettings(pane: 'keys'),
         onOpenMemory: () => a.openSettings(pane: 'mem'),
         onEdit: a.editCard,
-        startListening: listen,
       ),
     );
   }
