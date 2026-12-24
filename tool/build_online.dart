@@ -73,7 +73,34 @@ Future<void> main(List<String> args) async {
   _writeOnlinePage(out);
   _writeVercelConfig(out, origin);
   await _copySqlite3(out);
+  _removeUnused(out);
   stdout.writeln('Aurora online is ready in ${out.path}/');
+}
+
+/// Drops what this page never loads: the copy the phone serves on Wi-Fi, the
+/// other drawing engines and the debug symbols.
+void _removeUnused(Directory out) {
+  final Directory wifi = Directory('${out.path}/assets/assets/web');
+  if (wifi.existsSync()) wifi.deleteSync(recursive: true);
+  final Directory engine = Directory('${out.path}/canvaskit');
+  if (!engine.existsSync()) return;
+  const Set<String> kept = <String>{
+    'canvaskit.js',
+    'canvaskit.wasm',
+    'chromium',
+  };
+  for (final FileSystemEntity item in engine.listSync()) {
+    final String name = item.uri.pathSegments.lastWhere(
+      (String part) => part.isNotEmpty,
+    );
+    if (!kept.contains(name)) item.deleteSync(recursive: true);
+  }
+  for (final FileSystemEntity item in out.listSync(recursive: true)) {
+    if (item is! File) continue;
+    if (item.path.endsWith('.symbols') || item.path.endsWith('.map')) {
+      item.deleteSync();
+    }
+  }
 }
 
 bool _isSecretKey(String key) {

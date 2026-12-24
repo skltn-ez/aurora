@@ -259,11 +259,11 @@ String _cacheControl(String path) {
     'version.json',
     'version.txt',
   };
-  if (noCache.contains(path)) return 'no-cache, no-store, must-revalidate';
+  if (noCache.contains(path)) return 'no-cache';
   if (path == 'sqlite3.wasm' ||
       path.startsWith('canvaskit/') ||
       path.startsWith('assets/')) {
-    return 'public, max-age=86400';
+    return 'no-cache';
   }
   return 'no-cache';
 }
