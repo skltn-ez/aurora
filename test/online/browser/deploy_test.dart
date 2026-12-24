@@ -120,15 +120,13 @@ void main() {
       '/flutter_bootstrap.js',
       '/manifest.json',
       '/version.json',
-    ]) {
-      expect(cache[path], contains('no-cache'), reason: path);
-    }
-    for (final String path in <String>[
+      // These keep their names in every version, so an old one may never be
+      // used with a new page.
       '/sqlite3.wasm',
       '/canvaskit/(.*)',
       '/assets/(.*)',
     ]) {
-      expect(cache[path], contains('max-age=86400'), reason: path);
+      expect(cache[path], 'no-cache', reason: path);
     }
   });
 }
