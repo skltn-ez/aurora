@@ -19,8 +19,11 @@ DateTime _at(int hour, [int minute = 0]) =>
     DateTime(2025, 12, 22, hour, minute);
 
 void main() {
-  test('the design has 74 lines, copied exactly', () {
-    expect(_allPools.fold<int>(0, (int n, List<String> p) => n + p.length), 74);
+  test('there are 134 lines, copied exactly', () {
+    expect(
+      _allPools.fold<int>(0, (int n, List<String> p) => n + p.length),
+      134,
+    );
     expect(greetMorning, <String>[
       'Morning, {n}',
       "Look who's up",
@@ -36,6 +39,16 @@ void main() {
       'Hi, sleepyhead',
       "Sun's up, so are we",
       'Fresh day, {n}',
+      'The bed let you go?',
+      'Eyes open. Bold move.',
+      'Loading {n}... 12%',
+      'Toast is a good start',
+      'The pillow sends love',
+      'Birds started without us',
+      'Snooze lost. You won.',
+      'You look awake-ish',
+      'Brain still buffering?',
+      'Main character time, {n}',
     ]);
     expect(greetAfternoon, <String>[
       'Hey, {n}',
@@ -52,6 +65,16 @@ void main() {
       'The plot thickens, {n}',
       'Miss me?',
       "Ta-da, it's me",
+      'Tea break, {n}?',
+      'Lunch was real, right?',
+      'Still pretending to work?',
+      "Snack o'clock, {n}?",
+      "Blink. It's afternoon.",
+      'The day has a plot now',
+      'Act two, {n}',
+      'Caffeine wearing off?',
+      'Oh, hello again',
+      'Water first, {n}',
     ]);
     expect(greetEvening, <String>[
       'Evening, {n}',
@@ -68,6 +91,16 @@ void main() {
       'Soft landing, {n}',
       'Feet up, {n}?',
       'The sofa misses you',
+      'Day: survived',
+      'Pyjamas are calling',
+      "That's a wrap, {n}",
+      'Couch reservation for {n}',
+      'Snacks have clocked in',
+      'Officially off duty?',
+      'The kettle is ready',
+      'Sunset did its thing',
+      'You vs today: you won',
+      'Socks optional, {n}',
     ]);
     expect(greetNight, <String>[
       'Still up, {n}?',
@@ -80,6 +113,14 @@ void main() {
       'Moon says hi, {n}',
       'Hello, night owl',
       'One more scroll?',
+      'Even wifi is yawning',
+      'Pillow is on hold, {n}',
+      'Sleep called. Twice.',
+      'Past your bedtime, {n}?',
+      'The fridge heard you',
+      'Stars are on shift',
+      'Dreams are loading',
+      'Plotting something, {n}?',
     ]);
     expect(greetDone, <String>[
       'All done. Show-off.',
@@ -89,6 +130,12 @@ void main() {
       'Mic drop, {n}',
       'Now we dance',
       'Tick, tick, boom',
+      'Who are you, {n}?',
+      'Zero left. Iconic.',
+      'The list wants a rematch',
+      'Smug is allowed, {n}',
+      'Bow. Curtain. Snack.',
+      'List went very quiet',
     ]);
     expect(greetEmpty, <String>[
       'Blissfully empty',
@@ -96,22 +143,38 @@ void main() {
       'All yours, {n}',
       'So much nothing',
       'A blank page, {n}',
+      'Nothing. Glorious.',
+      'Even I have no notes',
+      'Free as a bird, {n}',
+      'Plot missing, enjoy',
+      'Your list is on holiday',
+      'Nap-shaped day, {n}?',
     ]);
     expect(greetMonday, <String>[
       'Monday. We meet again.',
       'Monday, but make it fun',
       'Be nice, Monday',
+      'Monday found us, {n}',
+      'Monday? In this economy?',
+      'New week, who dis?',
     ]);
     expect(greetFriday, <String>[
       'Friday! Finally.',
       'Almost weekend, {n}',
       'Friday feeling, {n}?',
+      "Friday o'clock, {n}",
+      'Smells like weekend',
+      'Friday looks good on you',
     ]);
     expect(greetWeekend, <String>[
       'No alarms, right?',
       'Weekend mode, {n}',
       'Pyjamas count, {n}',
       "Today's plan: vibes",
+      'Zero emails, {n}',
+      'Weekday? Never met her',
+      'Do less, {n}',
+      'Brunch counts as a plan',
     ]);
   });
 
@@ -191,12 +254,12 @@ void main() {
         greetingLines(GreetingPool.morning, monday),
         containsAll(greetMonday),
       );
-      expect(greetingLines(GreetingPool.morning, monday).length, 17);
+      expect(greetingLines(GreetingPool.morning, monday).length, 30);
       expect(
         greetingLines(GreetingPool.afternoon, friday),
         containsAll(greetFriday),
       );
-      expect(greetingLines(GreetingPool.afternoon, friday).length, 17);
+      expect(greetingLines(GreetingPool.afternoon, friday).length, 30);
       expect(
         greetingLines(GreetingPool.morning, saturday),
         containsAll(greetWeekend),

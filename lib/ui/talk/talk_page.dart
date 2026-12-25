@@ -75,6 +75,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
   double _topBarHeight = 0;
   double _bottomBarHeight = 0;
   bool _measureScheduled = false;
+  double _keyboard = 0;
 
   // Read once in initState: ref must not be used in dispose.
   late final Assistant _assistant;
@@ -498,6 +499,8 @@ class _TalkPageState extends ConsumerState<TalkPage>
       return;
     }
     _draft.clear();
+    // Whoever sends something wants to see it and its answer.
+    _atBottom = true;
     setState(() {
       _heardInBox = false;
       _spoke = false;
@@ -877,6 +880,11 @@ class _TalkPageState extends ConsumerState<TalkPage>
       bottom: keyboard + _bottomBarHeight + 12,
     );
     _scheduleMeasure();
+    if (keyboard != _keyboard) {
+      _keyboard = keyboard;
+      // The keyboard must not slide over the last message.
+      if (_atBottom) _maybeScroll();
+    }
 
     final Widget content = BackdropGroup(
       child: Stack(
@@ -902,6 +910,32 @@ class _TalkPageState extends ConsumerState<TalkPage>
               ),
             ),
           ),
+          // Messages fade out under the phone's own status bar, so its clock
+          // and icons stay readable.
+          if (mq.padding.top > 0)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: topOffset,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  key: const ValueKey<String>('talk-status-fade'),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: <double>[0, mq.padding.top / topOffset, 1],
+                      colors: <Color>[
+                        c.ground,
+                        c.ground,
+                        c.ground.withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             left: 16,
             top: topOffset,

@@ -27,6 +27,16 @@ const List<String> greetMorning = <String>[
   'Hi, sleepyhead',
   "Sun's up, so are we",
   'Fresh day, {n}',
+  'The bed let you go?',
+  'Eyes open. Bold move.',
+  'Loading {n}... 12%',
+  'Toast is a good start',
+  'The pillow sends love',
+  'Birds started without us',
+  'Snooze lost. You won.',
+  'You look awake-ish',
+  'Brain still buffering?',
+  'Main character time, {n}',
 ];
 
 /// Afternoon, from 12 pm.
@@ -45,6 +55,16 @@ const List<String> greetAfternoon = <String>[
   'The plot thickens, {n}',
   'Miss me?',
   "Ta-da, it's me",
+  'Tea break, {n}?',
+  'Lunch was real, right?',
+  'Still pretending to work?',
+  "Snack o'clock, {n}?",
+  "Blink. It's afternoon.",
+  'The day has a plot now',
+  'Act two, {n}',
+  'Caffeine wearing off?',
+  'Oh, hello again',
+  'Water first, {n}',
 ];
 
 /// Evening, from 5 pm.
@@ -63,6 +83,16 @@ const List<String> greetEvening = <String>[
   'Soft landing, {n}',
   'Feet up, {n}?',
   'The sofa misses you',
+  'Day: survived',
+  'Pyjamas are calling',
+  "That's a wrap, {n}",
+  'Couch reservation for {n}',
+  'Snacks have clocked in',
+  'Officially off duty?',
+  'The kettle is ready',
+  'Sunset did its thing',
+  'You vs today: you won',
+  'Socks optional, {n}',
 ];
 
 /// Late, from 10 pm to 5 am.
@@ -77,6 +107,14 @@ const List<String> greetNight = <String>[
   'Moon says hi, {n}',
   'Hello, night owl',
   'One more scroll?',
+  'Even wifi is yawning',
+  'Pillow is on hold, {n}',
+  'Sleep called. Twice.',
+  'Past your bedtime, {n}?',
+  'The fridge heard you',
+  'Stars are on shift',
+  'Dreams are loading',
+  'Plotting something, {n}?',
 ];
 
 /// Every item on Today is ticked and nothing is late or unpaid.
@@ -88,6 +126,12 @@ const List<String> greetDone = <String>[
   'Mic drop, {n}',
   'Now we dance',
   'Tick, tick, boom',
+  'Who are you, {n}?',
+  'Zero left. Iconic.',
+  'The list wants a rematch',
+  'Smug is allowed, {n}',
+  'Bow. Curtain. Snack.',
+  'List went very quiet',
 ];
 
 /// Today has nothing on it and nothing is late or unpaid.
@@ -97,6 +141,12 @@ const List<String> greetEmpty = <String>[
   'All yours, {n}',
   'So much nothing',
   'A blank page, {n}',
+  'Nothing. Glorious.',
+  'Even I have no notes',
+  'Free as a bird, {n}',
+  'Plot missing, enjoy',
+  'Your list is on holiday',
+  'Nap-shaped day, {n}?',
 ];
 
 /// These join the part-of-day pool from 5 am on the day itself.
@@ -104,17 +154,27 @@ const List<String> greetMonday = <String>[
   'Monday. We meet again.',
   'Monday, but make it fun',
   'Be nice, Monday',
+  'Monday found us, {n}',
+  'Monday? In this economy?',
+  'New week, who dis?',
 ];
 const List<String> greetFriday = <String>[
   'Friday! Finally.',
   'Almost weekend, {n}',
   'Friday feeling, {n}?',
+  "Friday o'clock, {n}",
+  'Smells like weekend',
+  'Friday looks good on you',
 ];
 const List<String> greetWeekend = <String>[
   'No alarms, right?',
   'Weekend mode, {n}',
   'Pyjamas count, {n}',
   "Today's plan: vibes",
+  'Zero emails, {n}',
+  'Weekday? Never met her',
+  'Do less, {n}',
+  'Brunch counts as a plan',
 ];
 
 /// The four parts of the day, by the phone's local clock.

@@ -87,7 +87,7 @@ extension _StepRunner on AssistantEngine {
           await _store.addText(
             step.question,
             null,
-            suggestions: const <String>['3 months', '6 months', 'A year'],
+            suggestions: const <String>['This month', '3 months', 'A year'],
             extra: <String, Object?>{
               'wishAsk': <String, Object?>{'name': name, 'price': priceMinor},
             },

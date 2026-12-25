@@ -373,6 +373,7 @@ String _wishPlanDetail({
     final int needed = monthly > 0 ? (priceMinor + monthly - 1) ~/ monthly : 1;
     months = needed < 1 ? 1 : needed;
   }
+  if (months == 1) return '${formatMinor(monthly, currency)} this month';
   final String ready = wishAddMonths(current, months - 1);
   final p = parseDay('$ready-01');
   final String month = _monthNames[p.month - 1];

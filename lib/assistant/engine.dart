@@ -444,8 +444,15 @@ class AssistantEngine implements Assistant {
                 monthlyMinor = null;
               }
               taken = true;
+            } else if (answer.months != null) {
+              // The time came first: keep it and ask only for the price.
+              months = answer.months;
+              monthlyMinor = null;
+              taken = true;
             }
           } else if (answer.months != null) {
+            // Said together with a price, that price is the newer one.
+            priceMinor = answer.amountMinor ?? priceMinor;
             months = answer.months;
             monthlyMinor = null;
             taken = true;

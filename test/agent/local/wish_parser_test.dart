@@ -241,8 +241,39 @@ void main() {
       expect(answer.amountMinor, 500000);
       expect(answer.monthly, isTrue);
     });
+    test('days and weeks are whole months, this one included', () {
+      for (final (String said, int months) in const <(String, int)>[
+        ('a week', 1),
+        ('within a week', 1),
+        ('with in a week', 1),
+        ('in 10 days', 1),
+        ('3 weeks', 1),
+        ('6 weeks', 2),
+        ('this month', 1),
+        ('by next month', 2),
+        ('maybe in 2 months', 2),
+      ]) {
+        expect(parseWishAnswer(said)?.months, months, reason: said);
+      }
+    });
+    test('a price and a time in a loose sentence', () {
+      for (final String said in const <String>[
+        'with in a week and price is maybe 200',
+        'price is about Rs 200, within a week',
+        'it costs 200 and I need it in a week',
+        '200 in a week',
+      ]) {
+        final answer = parseWishAnswer(said);
+        expect(answer?.amountMinor, 20000, reason: said);
+        expect(answer?.months, 1, reason: said);
+      }
+    });
     test('anything else', () {
       expect(parseWishAnswer('call mum'), isNull);
+      expect(parseWishAnswer('call mum in a week'), isNull);
+      expect(parseWishAnswer('gym at 5'), isNull);
+      expect(parseWishAnswer('spent 200 on lunch'), isNull);
+      expect(parseWishAnswer('200 and 300'), isNull);
       expect(parseWishAnswer('I want a coffee'), isNull);
     });
   });

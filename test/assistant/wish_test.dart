@@ -86,8 +86,8 @@ void main() {
       'month.',
     );
     expect(await rig.engine.watchHints().first, [
+      'This month',
       '3 months',
-      '6 months',
       'A year',
     ]);
 
@@ -138,6 +138,48 @@ void main() {
     expect(await env.db.select(env.db.tasks).get(), isNotEmpty);
     await rig.engine.send('18,000');
     expect(await env.wishes.wishes(), isEmpty);
+  });
+
+  test('a wish for a week is planned for this month', () async {
+    for (final (String first, String then) in const <(String, String)>[
+      ('200', 'within a week'),
+      ('with in a week and price is maybe 200', ''),
+      ('in a week', '200'),
+      ('200', 'This month'),
+    ]) {
+      final Env fresh = Env(now: DateTime.utc(2025, 12, 22, 9));
+      final Rig rig = Rig(fresh);
+      await rig.engine.send('I want a camera');
+      await rig.engine.send(first);
+      if (then.isNotEmpty) await rig.engine.send(then);
+      final Wish wish = (await fresh.wishes.wishes()).single;
+      expect(wish.name, 'Camera', reason: first);
+      expect(wish.priceMinor, 20000, reason: first);
+      expect(wish.targetMonth, '2025-12', reason: first);
+      expect(lastCard(await rig.chat()).detail, 'Rs 200 this month');
+      await fresh.close();
+    }
+  });
+
+  test('a missing price is asked once, with nothing called added', () async {
+    final FakeAi fake = FakeAi()
+      ..script.add(
+        claudeText(
+          understandText([
+            aiAction(action: 'add_wish', wish: 'Tripod'),
+          ], answer: 'Added it. Tell me the price or how many months.'),
+        ),
+      );
+    final Rig rig = Rig(env, transport: fake.transport);
+    await rig.saveClaudeKey();
+    await rig.engine.send('I need to buy a tripod for my desk');
+    expect(textsOf(await rig.chat()), <String>[
+      "What's the price of the tripod?",
+    ]);
+    expect(await env.wishes.wishes(), isEmpty);
+    // The answer is read here, so nothing more is asked of the service.
+    await rig.engine.send('with in a week and price is maybe 200');
+    expect((await env.wishes.wishes()).single.priceMinor, 20000);
   });
 
   test('the AI can add a wish and move money', () async {

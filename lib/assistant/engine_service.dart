@@ -120,8 +120,12 @@ extension _ServiceAnswers on AssistantEngine {
     // Words next to a change can claim more than the change did, so only a
     // service that also asked something keeps them beside a write. A list
     // speaks for itself, unless the user also asked for advice.
+    // Aurora asks for what is missing in its own words, so the service's
+    // words would ask the same thing twice, or call it done too early.
+    final bool asksItself = plan.any(_asksForMore);
     final showWords =
         answer.isNotEmpty &&
+        !asksItself &&
         (!changesData || value.hasQuestion) &&
         (!hasList || _adviceQuestion(parsed));
     if (showWords) steps.add(SayStep(answer, suggestions: value.suggestions));
@@ -136,6 +140,17 @@ extension _ServiceAnswers on AssistantEngine {
     }
     return steps;
   }
+
+  /// True for the steps that ask the user for something that is missing.
+  bool _asksForMore(Step step) => switch (step) {
+    AskTitleStep() ||
+    AskTimerLengthStep() ||
+    AskTimerPickStep() ||
+    AskWishPriceStep() ||
+    AskWishDurationStep() ||
+    AskWishPickStep() => true,
+    _ => false,
+  };
 
   /// A service gives 0 when no "minutes before" was said. The parser uses the
   /// user's own setting then, so a service's task does too.

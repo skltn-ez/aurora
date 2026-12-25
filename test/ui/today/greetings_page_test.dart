@@ -255,14 +255,16 @@ void main() {
       who: 'user',
     );
     await tester.pumpAndSettle();
+    // One full round shows every line of the part of the day and of Monday.
+    final int pool = greetMorning.length + greetMonday.length;
     final Set<String> seen = <String>{};
-    for (int i = 0; i < 7; i++) {
+    for (int i = 0; i < pool; i++) {
       seen.add(_greeting(tester));
       await tester.tap(find.byType(GreetingTitle));
       await tester.pumpAndSettle();
     }
-    expect(seen, hasLength(7));
-    expect(seen, contains('Monday. We meet again.'));
+    expect(seen, hasLength(pool));
+    expect(seen, containsAll(greetMonday.map((String l) => greetWith(l, ''))));
   });
 
   testWidgets('setting off shows the plain first line and cannot be tapped', (
@@ -332,7 +334,7 @@ void main() {
 
     for (final double width in <double>[170, 210]) {
       for (final double scale in <double>[1, 2]) {
-        testWidgets('all 36 lines fit at ${width.toInt()} wide x$scale', (
+        testWidgets('all lines fit at ${width.toInt()} wide x$scale', (
           WidgetTester tester,
         ) async {
           for (final String line in lines) {

@@ -66,6 +66,25 @@ int? _monthCount(String raw) {
   return words[low];
 }
 
+/// The plan of a wish counts whole months, this one included. A few days or
+/// weeks are this month; longer ones are rounded up. Null for no time at all.
+int? _planMonths(int count, String unit) {
+  if (count < 1) return null;
+  final String u = unit.toLowerCase();
+  final int months = u.startsWith('year')
+      ? count * 12
+      : u.startsWith('month')
+      ? count
+      : ((u.startsWith('week') ? count * 7 : count) + 29) ~/ 30;
+  return months > 60 ? 60 : months;
+}
+
+const String _spanUnit = r'(days?|weeks?|months?|years?)';
+
+/// "with in a week" is how "within a week" is often typed or heard.
+String _joinWithin(String text) =>
+    text.replaceAll(RegExp(r'\bwith\s+in\b', caseSensitive: false), 'within');
+
 String _clean(String text) => text
     .trim()
     .replaceAll(RegExp(r'\s+'), ' ')
@@ -189,7 +208,7 @@ LocalAgentResult? parseWish(
   List<String> wishNames = const <String>[],
   List<FoodEntry> foodEntries = const <FoodEntry>[],
 }) {
-  final String rest = _clean(text);
+  final String rest = _joinWithin(_clean(text));
   if (rest.isEmpty) return null;
 
   final LocalAgentResult? question = _question(rest);
@@ -284,7 +303,7 @@ AddWish? _readWishBody(
   ).firstMatch(body);
   final RegExpMatch? span = RegExp(
     ',?\\s*(?:(?:in|within|over|for|by)\\s+)?($_wordNumber)\\s*'
-    r'(months?|years?)\b',
+    '$_spanUnit\\b',
     caseSensitive: false,
   ).firstMatch(body);
 
@@ -299,17 +318,14 @@ AddWish? _readWishBody(
     // Remove the span from the same text by finding it again in [left].
     final RegExp spanAgain = RegExp(
       ',?\\s*(?:(?:in|within|over|for|by)\\s+)?($_wordNumber)\\s*'
-      r'(months?|years?)\b',
+      '$_spanUnit\\b',
       caseSensitive: false,
     );
     final RegExpMatch? again = spanAgain.firstMatch(left);
     if (again != null) {
       final int? count = _monthCount(again.group(1)!);
       if (count != null) {
-        final bool years = again.group(2)!.toLowerCase().startsWith('year');
-        months = count * (years ? 12 : 1);
-        if (months < 1) months = null;
-        if (months != null && months > 60) months = 60;
+        months = _planMonths(count, again.group(2)!);
       }
       left = left.replaceRange(again.start, again.end, ' ');
     }
@@ -387,7 +403,7 @@ LocalAgentResult? _question(String rest) {
 /// The plan fields a short answer adds to a wish question. Null when the
 /// message is not an answer to either wish question.
 ({int? amountMinor, bool monthly, int? months})? parseWishAnswer(String text) {
-  final String rest = _clean(text).replaceFirst(
+  final String rest = _joinWithin(_clean(text)).replaceFirst(
     RegExp(
       "^(?:please|ok|okay|well|it's|its|about|around|roughly|"
       'put|set|save|take|add)\\s+',
@@ -400,7 +416,7 @@ LocalAgentResult? _question(String rest) {
   // "80,000 in 8 months": the price and the time in one answer.
   final RegExpMatch? both = RegExp(
     '^($_amountSrc)\\s*,?\\s*(?:in|within|over|for|by|and)\\s+'
-    '($_wordNumber\\s*(?:months?|years?))\$',
+    '($_wordNumber\\s*(?:days?|weeks?|months?|years?))\$',
     caseSensitive: false,
   ).firstMatch(rest);
   if (both != null) {
@@ -412,17 +428,15 @@ LocalAgentResult? _question(String rest) {
 
   // "8 months", "a year", "in 2 years".
   final RegExpMatch? span = RegExp(
-    '^(?:in|within|over|for|by|about)?\\s*($_wordNumber)\\s*'
-    r'(months?|years?)$',
+    '^(?:in|within|over|for|by|about)?\\s*($_wordNumber)\\s*$_spanUnit\$',
     caseSensitive: false,
   ).firstMatch(rest);
   if (span != null) {
     final int? count = _monthCount(span.group(1)!);
-    if (count == null || count < 1) return null;
-    final bool years = span.group(2)!.toLowerCase().startsWith('year');
-    int months = count * (years ? 12 : 1);
-    if (months < 1) months = 1;
-    if (months > 60) months = 60;
+    final int? months = count == null
+        ? null
+        : _planMonths(count, span.group(2)!);
+    if (months == null) return null;
     return (amountMinor: null, monthly: false, months: months);
   }
 
@@ -449,5 +463,59 @@ LocalAgentResult? _question(String rest) {
     if (minor == null || minor <= 0) return null;
     return (amountMinor: minor, monthly: false, months: null);
   }
-  return null;
+  return _looseWishAnswer(rest);
+}
+
+/// Words that may stand around a price or a time without changing them.
+const Set<String> _answerWords = <String>{
+  'a', 'about', 'and', 'approximately', 'around', 'be', 'buy', 'cost', //
+  'costs', 'get', 'guess', 'have', 'i', 'is', 'it', "it's", 'its', 'just',
+  'like', 'maybe', 'need', 'ok', 'okay', 'only', 'perhaps', 'please',
+  'price', 'probably', 'roughly', 'rupees', 'should', 'so', 'take',
+  'takes', 'the', 'then', 'think', 'time', 'to', 'want', 'well', 'will',
+  'would',
+};
+
+/// "within a week and the price is maybe 200": a price and a time in any
+/// order, or one of them, in a sentence that says nothing else.
+({int? amountMinor, bool monthly, int? months})? _looseWishAnswer(String rest) {
+  String left = rest;
+  int? months;
+  final RegExpMatch? named = RegExp(
+    r'\b(?:by\s+|in\s+|within\s+)?(this\s+(?:week|month)|next\s+(?:week|month))\b',
+    caseSensitive: false,
+  ).firstMatch(left);
+  final RegExpMatch? span = RegExp(
+    '\\b(?:(?:in|within|over|for|by)\\s+)?($_wordNumber)\\s*$_spanUnit\\b',
+    caseSensitive: false,
+  ).firstMatch(left);
+  if (named != null) {
+    final String said = named.group(1)!.toLowerCase();
+    months = said.startsWith('next') && said.endsWith('month') ? 2 : 1;
+    left = left.replaceRange(named.start, named.end, ' ');
+  } else if (span != null) {
+    final int? count = _monthCount(span.group(1)!);
+    months = count == null ? null : _planMonths(count, span.group(2)!);
+    if (months == null) return null;
+    left = left.replaceRange(span.start, span.end, ' ');
+  }
+
+  int? minor;
+  final RegExpMatch? amount = RegExp(
+    _amountSrc,
+    caseSensitive: false,
+  ).firstMatch(left);
+  if (amount != null) {
+    minor = _amountOf(amount.group(1)!, amount.group(2));
+    if (minor == null || minor <= 0) return null;
+    left = left.replaceRange(amount.start, amount.end, ' ');
+  }
+  if (minor == null && months == null) return null;
+  final Iterable<String> words = left
+      .toLowerCase()
+      .replaceAll('\u2019', "'")
+      .split(RegExp(r'[\s,;:.]+'))
+      .where((String w) => w.isNotEmpty);
+  if (!words.every(_answerWords.contains)) return null;
+  return (amountMinor: minor, monthly: false, months: months);
 }
