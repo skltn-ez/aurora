@@ -383,6 +383,8 @@ void main() {
           tasks: <String>['t'],
           habits: <String>['h'],
           habitLines: <String>['hl'],
+          habitHistory: <String>['hh'],
+          pastDays: <String>['pd'],
           foodToday: <String>['f'],
           foodGoals: <String>['fg'],
           spendingThisMonth: <String>['s'],
@@ -404,6 +406,26 @@ void main() {
         keysOf(((encoded['data'] as Map).cast<String, Object?>())),
         constructorParams(source, 'AiAppData'),
       );
+    });
+
+    test('missing habit history and past days decode to empty lists', () {
+      final Map<String, Object?> encoded = encodeAiRequest(
+        AiRequest(
+          text: 'hello',
+          today: DateTime(2026, 12, 24),
+          timeZone: 'UTC',
+          data: const AiAppData(habits: <String>['Water']),
+        ),
+      );
+      final Map<String, Object?> data = (encoded['data'] as Map)
+          .cast<String, Object?>();
+      data.remove('habitHistory');
+      data.remove('pastDays');
+
+      final AiRequest back = decodeAiRequest(encoded);
+
+      expect(back.data.habitHistory, isEmpty);
+      expect(back.data.pastDays, isEmpty);
     });
 
     test('AiUnderstanding keeps every field', () {

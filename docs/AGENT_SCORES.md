@@ -115,6 +115,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 24 Dec | 88b phone settings page and notification | Agentastic, Particle-1, high | screens and Android | yes, with fixes | Show code could crash a running app, and the service was refused when Wi-Fi came late | 28 min |
 | 24 Dec | 88c browser app | Agentastic, Particle-1, high | screens | yes, with fixes | kept the dead database after a reconnect, and a reload always opened Today | 29 min |
 | 24 Dec | 88d pages for a laptop | Agentastic, Particle-1, high | screens | yes, unchanged | clean, with 967 tests passing | 28 min |
+| 27 Dec | 90 Talk sees past days | OpenCode, Freepi deepseek-v4.1-flash | logic | no | stopped to ask four times, wrote one test file that did not compile and nothing in the app | about 15 min |
+| 27 Dec | 90 Talk sees past days | Agentastic, Particle-1, high | logic | yes, with fixes | counting rules right; "log 2 glasses" and "remind me on Friday" also sent past days, and a day out of reach was called empty | 57 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

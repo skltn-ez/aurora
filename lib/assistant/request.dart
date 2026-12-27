@@ -1,7 +1,8 @@
 /// What may leave the phone with a request to an AI service, and only that:
 /// the words, today, the time zone, open tasks for the next 7 days (at most
-/// 30 titles), category and habit names, the facts the request needs, and
-/// money or food only when the question is about them.
+/// 30 titles), category and habit names, habit history, the facts the request
+/// needs, and money or food only when the question is about them. Past days
+/// go only when the question is about them.
 library;
 
 import 'dart:convert';
@@ -9,6 +10,7 @@ import 'dart:convert';
 import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/matching.dart';
+import 'package:aurora/assistant/past_days.dart';
 import 'package:aurora/assistant/timer_state.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
@@ -66,6 +68,8 @@ class RequestBuilder {
     final habitRows = (await db.select(db.habits).get()).take(20).toList();
     final habits = [for (final h in habitRows) h.name];
     final habitLines = await _habitLines(habitRows, today);
+    final past = PastDays(db: db, ctx: ctx, tasks: tasks, money: money);
+    final habitHistory = await past.habitLines();
 
     final facts = await memory.factsForRequest(words: text, limit: 5);
     for (final f in facts) {
@@ -80,6 +84,16 @@ class RequestBuilder {
     ];
 
     final recent = await _recentMessages(text, replaces: replaces);
+    final pastTexts = <String>[
+      if (past.asksAboutPast(text)) text,
+      for (final line in recent)
+        if (line.startsWith('User: ') && past.asksAboutPast(line.substring(6)))
+          line.substring(6),
+    ];
+    final reach = pastTexts.any(past.spansMonth) ? 31 : 14;
+    final pastDays = pastTexts.isEmpty
+        ? const <String>[]
+        : [...await past.dayLines(reach), past.coverLine(reach)];
     // "I believe I have set it" belongs to the food talk just before it.
     final aboutFood =
         _foodWords.hasMatch(text) || recent.any(_foodWords.hasMatch);
@@ -105,6 +119,8 @@ class RequestBuilder {
         tasks: open,
         habits: habits,
         habitLines: habitLines,
+        habitHistory: habitHistory,
+        pastDays: pastDays,
         foodToday: foodToday,
         foodGoals: foodGoals,
         spendingThisMonth: spending,

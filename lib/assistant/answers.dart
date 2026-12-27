@@ -6,6 +6,7 @@ library;
 import 'package:aurora/agent/local/local_agent.dart';
 import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/matching.dart';
+import 'package:aurora/assistant/past_days.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
 
@@ -29,11 +30,19 @@ class Answers {
   final SettingsRepository settings;
 
   late final WishRepository _wishes = WishRepository(db, ctx, settings);
+  late final PastDays _past = PastDays(
+    db: db,
+    ctx: ctx,
+    tasks: tasks,
+    money: money,
+  );
 
   Future<String> answer(QuestionKind kind) => switch (kind) {
     QuestionKind.whatsNext => _whatsNext(),
     QuestionKind.tomorrow => _tomorrow(),
     QuestionKind.today => _today(),
+    QuestionKind.yesterday => _yesterday(),
+    QuestionKind.consistency => _consistency(),
     QuestionKind.foodLeft => _foodLeft(),
     QuestionKind.budgetLeft => _budgetLeft(),
     QuestionKind.weekSummary => _week(),
@@ -231,6 +240,149 @@ class Answers {
       if (events > 0) '$events ${events == 1 ? 'event' : 'events'}',
     ];
     return 'Today: ${parts.join(', ')}.';
+  }
+
+  Future<String> _yesterday() async {
+    final String today = ctx.today();
+    final String day = addDays(today, -1);
+    final String heading = _dayHeading(day);
+    final List<String> lines = <String>[];
+
+    final List<Habit> habitRows = await db.select(db.habits).get();
+    final List<HabitEntry> allEntries = await db.select(db.habitEntries).get();
+    final List<HabitStep> allSteps = await db.select(db.habitSteps).get();
+    final Map<String, int> stepCounts = {};
+    for (final s in allSteps) {
+      stepCounts[s.habitId] = (stepCounts[s.habitId] ?? 0) + 1;
+    }
+    final Map<String, List<HabitEntry>> entriesByHabit = {};
+    for (final e in allEntries) {
+      (entriesByHabit[e.habitId] ??= []).add(e);
+    }
+    var keptHabits = 0;
+    var plannedHabits = 0;
+    final List<String> missed = <String>[];
+    for (final h in habitRows) {
+      final List<HabitEntry> entries =
+          entriesByHabit[h.id] ?? const <HabitEntry>[];
+      final String began = _past.beginDay(h, entries) ?? today;
+      final counts = _past.countDays(
+        habit: h,
+        stepCount: stepCounts[h.id] ?? 0,
+        entriesByDay: {for (final e in entries) e.day: e},
+        beganDay: began,
+        fromDay: day,
+        toDay: day,
+      );
+      if (counts.planned == 0) continue;
+      plannedHabits += counts.planned;
+      keptHabits += counts.kept;
+      if (counts.kept < counts.planned) missed.add(clipName(h.name, 50));
+    }
+    if (plannedHabits > 0) {
+      final String missedText = missed.isEmpty
+          ? ''
+          : ', missed ${joinNames(missed)}';
+      lines.add('- **Habits**: $keptHabits of $plannedHabits kept$missedText');
+    }
+
+    final occ = await tasks.occurrencesBetween(day, day);
+    if (occ.isNotEmpty) {
+      final int done = occ.where((o) => o.done).length;
+      final List<String> left = [
+        for (final o in occ)
+          if (!o.done) clipName(o.task.title, 50),
+      ];
+      final String leftText = left.isEmpty ? '' : ', left: ${joinNames(left)}';
+      lines.add('- **Tasks**: $done of ${occ.length} done$leftText');
+    }
+
+    final List<Meal> meals = await (db.select(
+      db.meals,
+    )..where((m) => m.day.equals(day))).get();
+    if (meals.isNotEmpty) {
+      final List<String> ids = [for (final m in meals) m.id];
+      final items = await (db.select(
+        db.mealItems,
+      )..where((i) => i.mealId.isIn(ids))).get();
+      if (items.isNotEmpty) {
+        final int kcal = items
+            .fold<double>(0, (s, i) => s + i.kcal * i.servings)
+            .round();
+        lines.add('- **Food**: $kcal kcal');
+      }
+    }
+
+    final List<MoneyTransaction> expenses = await (db.select(
+      db.transactions,
+    )..where((t) => t.kind.equals('expense') & t.day.equals(day))).get();
+    if (expenses.isNotEmpty) {
+      final int total = expenses.fold<int>(0, (s, t) => s + t.amountMinor);
+      lines.add('- **Spent**: ${await money.cash(total)}');
+    }
+
+    if (lines.isEmpty) {
+      return 'Nothing was logged yesterday, $heading.';
+    }
+    return 'Yesterday, $heading:\n${lines.join('\n')}';
+  }
+
+  Future<String> _consistency() async {
+    final String today = ctx.today();
+    final List<Habit> habits = await db.select(db.habits).get();
+    if (habits.isEmpty) return 'No habits are saved yet.';
+    final List<HabitEntry> allEntries = await db.select(db.habitEntries).get();
+    final List<HabitStep> allSteps = await db.select(db.habitSteps).get();
+    final Map<String, int> stepCounts = {};
+    for (final s in allSteps) {
+      stepCounts[s.habitId] = (stepCounts[s.habitId] ?? 0) + 1;
+    }
+    final Map<String, List<HabitEntry>> entriesByHabit = {};
+    for (final e in allEntries) {
+      (entriesByHabit[e.habitId] ??= []).add(e);
+    }
+    final String from = addDays(today, -7);
+    final String to = addDays(today, -1);
+    final List<({Habit habit, int kept, int planned})> rows = [];
+    for (final h in habits) {
+      final List<HabitEntry> entries =
+          entriesByHabit[h.id] ?? const <HabitEntry>[];
+      final String began = _past.beginDay(h, entries) ?? today;
+      final counts = _past.countDays(
+        habit: h,
+        stepCount: stepCounts[h.id] ?? 0,
+        entriesByDay: {for (final e in entries) e.day: e},
+        beganDay: began,
+        fromDay: from,
+        toDay: to,
+      );
+      if (counts.planned == 0) continue;
+      rows.add((habit: h, kept: counts.kept, planned: counts.planned));
+    }
+    if (rows.isEmpty) {
+      return 'Your habits only started today, so there is nothing to compare '
+          'yet.';
+    }
+    rows.sort((a, b) {
+      final c = b.kept.compareTo(a.kept);
+      if (c != 0) return c;
+      final p = b.planned.compareTo(a.planned);
+      if (p != 0) return p;
+      return a.habit.name.toLowerCase().compareTo(b.habit.name.toLowerCase());
+    });
+    final shown = rows.take(8).toList();
+    final more = rows.length - shown.length;
+    final HabitRepository repo = HabitRepository(db, ctx);
+    final List<String> lines = [];
+    for (final r in shown) {
+      final int streak = await repo.streak(r.habit.id);
+      lines.add(
+        '- **${clipName(r.habit.name, 50)}**: ${r.kept} of ${r.planned} '
+        'days, streak $streak',
+      );
+    }
+    if (more > 0) lines.add('- And $more more in Habits');
+    return 'Last 7 days, not counting today:\n${lines.join('\n')}';
   }
 
   Future<String> _foodLeft() async {

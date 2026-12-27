@@ -155,6 +155,8 @@ final class AiAppData {
     this.tasks = const <String>[],
     this.habits = const <String>[],
     this.habitLines = const <String>[],
+    this.habitHistory = const <String>[],
+    this.pastDays = const <String>[],
     this.foodToday = const <String>[],
     this.foodGoals = const <String>[],
     this.spendingThisMonth = const <String>[],
@@ -171,6 +173,14 @@ final class AiAppData {
   /// One line per habit with its state today, such as "Coffee: at most 2
   /// cups a day, 4 today, 2 over". The prompt shows these when they are set.
   final List<String> habitLines;
+
+  /// One line per habit with its kept days and recent history, such as
+  /// "Water: kept 3 of 6 planned days in the last 7...". Earlier days only.
+  final List<String> habitHistory;
+
+  /// One line per earlier day with tasks, food and spending. Sent only when
+  /// the question is about past days.
+  final List<String> pastDays;
   final List<String> foodToday;
 
   /// The daily calorie and macro goals with what is left of each today.

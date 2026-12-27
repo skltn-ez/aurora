@@ -65,8 +65,17 @@ const String understandInstructions =
     'the request is over its limit or has a long gap since its last log, say '
     'so in one short friendly sentence with the real numbers and, when it has '
     'a note, what the user wanted; never scold, never give medical advice, and '
-    'never mention it when the request is about something else. Never say in '
-    'answer that something was added, changed or deleted unless your '
+    'never mention it when the request is about something else. Habit history '
+    'and past days hold what is saved about earlier days. For a question about '
+    'yesterday, an earlier day, a week, or how consistent the user was, answer '
+    'from them with the real numbers and use the action question. Today is not '
+    'over yet, so never count today as missed. The last line of past days '
+    'says which days they cover: for a covered day without a line, say that '
+    'nothing was logged that day; for an older day, say that Talk sees the '
+    'last 31 days and Aurora still keeps the rest. Never say '
+    'that only today can be seen. When past days are not listed at all and '
+    'the question needs them, ask which day is meant. Never say in answer that '
+    'something was added, changed or deleted unless your '
     'actions include that change. When the user only asks something, use the '
     'single action "question" and put the reply in answer; never use an '
     'action that adds, changes or deletes. In answer, write dates like '
@@ -112,7 +121,10 @@ const String understandInstructions =
     'tasks, events, habits, meals or spending, use show_list with list_kind '
     '(tasks, events, day, habits, meals or spending) and day (the day to '
     'show, or the first day of a week or month), and leave answer empty: the '
-    'app shows its own list. For add_wish, wish names the thing, and '
+    'app shows its own list. Use show_list only to show one day\'s list, '
+    'including a past day; "how did I do" and "how consistent" are questions, '
+    'not lists, so answer them from habit history and past days with the '
+    'action question. For add_wish, wish names the thing, and '
     'wish_price, wish_months and wish_monthly hold the price, the number of '
     'months and the monthly amount that were said (0 when not said); any of '
     'those may be missing and the app asks for it, so never ask for them '
@@ -271,8 +283,16 @@ String understandPrompt(AiRequest request) {
     20,
     260,
   );
+  _writeList(
+    out,
+    'habit history, past days only',
+    request.data.habitHistory,
+    20,
+    600,
+  );
   _writeList(out, 'food today', request.data.foodToday, 20, 120);
   _writeList(out, 'daily food goals', request.data.foodGoals, 4, 120);
+  _writeList(out, 'past days, newest first', request.data.pastDays, 32, 500);
   _writeList(
     out,
     'spending this month',

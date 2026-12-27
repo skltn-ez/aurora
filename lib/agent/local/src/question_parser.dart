@@ -7,6 +7,7 @@ import 'models.dart';
 String _questionText(String text) {
   return text
       .trim()
+      .replaceAll('\u2019', "'")
       .replaceAll(RegExp(r'\s+'), ' ')
       .replaceAll(RegExp(r'[?!.]+$'), '')
       .toLowerCase();
@@ -41,6 +42,28 @@ LocalAgentResult? parseQuestion(String text) {
     r'\bwhat are\b.{0,20}\b(memories|facts?)\b',
   ).hasMatch(low)) {
     return const ListFacts();
+  }
+
+  // "How was yesterday", "show yesterday's logs" and the like are about a
+  // whole past day, not a list of one type of thing.
+  if (RegExp(
+    r"^(?:how was yesterday|"
+    r'how did i do yesterday|'
+    r'what did i do yesterday|'
+    r'what did i log yesterday|'
+    r"(?:(?:show|see|list|view|can you see|u can'?t see|you can'?t see) )?"
+    r"(?:me )?yesterday'?s? logs?)$",
+  ).hasMatch(low)) {
+    return const Question(kind: QuestionKind.yesterday);
+  }
+
+  // Consistency questions come before the week summary, which also reads
+  // "this week".
+  if (RegExp(
+    r'\bhow consistent\b|\bam i consistent\b|\bmy consistency\b|'
+    r'\bhow are my habits going\b|\bmy streaks?\b',
+  ).hasMatch(low)) {
+    return const Question(kind: QuestionKind.consistency);
   }
 
   // A week summary is distinctive enough to not need a question mark,

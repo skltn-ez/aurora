@@ -594,6 +594,8 @@ enum QuestionKind {
   whatsNext,
   tomorrow,
   today,
+  yesterday,
+  consistency,
   foodLeft,
   budgetLeft,
   weekSummary,
