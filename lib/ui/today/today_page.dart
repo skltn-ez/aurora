@@ -10,9 +10,11 @@ import 'package:aurora/data/data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../agent/checkins/checkin_action.dart';
 import '../shared/shared.dart';
 import 'agenda_data.dart';
 import 'calendar_names.dart';
+import 'change_sheet.dart';
 import 'greetings.dart';
 import 'group_filter.dart';
 import 'plan_rows.dart';
@@ -586,7 +588,11 @@ class _TodayPageState extends ConsumerState<TodayPage> {
     Suggestion suggestion,
   ) {
     final Map<String, Object?>? payload = decodePayload(suggestion.payload);
-    final bool canAct = payload?['rows'] is List || widget.onAccept != null;
+    final bool canAct =
+        payload?['rows'] is List ||
+        (checkInActionOf(payload) is OpenDay
+            ? widget.onOpenAgenda != null
+            : widget.onAccept != null);
     return SuggestionBanner(
       title: suggestion.title,
       body: suggestion.body,
@@ -598,6 +604,7 @@ class _TodayPageState extends ConsumerState<TodayPage> {
               suggestion,
               payload,
               onAccept: widget.onAccept,
+              onOpenAgenda: widget.onOpenAgenda,
             )
           : null,
       dismissLabel: 'Dismiss suggestion',

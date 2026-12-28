@@ -7,7 +7,9 @@ import 'package:aurora/data/data.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../agent/checkins/checkin_action.dart';
 import 'agenda_data.dart';
+import 'change_sheet.dart';
 import 'event_sheet.dart';
 import 'plan_sheet.dart';
 import 'task_sheet.dart';
@@ -78,18 +80,36 @@ Future<void> toggleTaskOccurrence(
   }
 }
 
-/// The banner action: suggestions with plan rows open the plan sheet,
-/// row-less ones go to [onAccept] when the page provides one (the suggestion
-/// engine is not built yet), and anything else is accepted straight away.
+/// The banner action. Suggestions with plan rows open the plan sheet; a
+/// check-in action opens the change sheet, where View only shows the change
+/// and nothing happens until its button is pressed. An open-day action just
+/// goes to [onOpenAgenda], since it changes no data. Anything else goes to
+/// [onAccept] when the page provides one, and is accepted straight away
+/// otherwise.
 void acceptSuggestion(
   BuildContext context,
   WidgetRef ref,
   Suggestion suggestion,
   Map<String, Object?>? payload, {
   void Function(Suggestion suggestion)? onAccept,
+  VoidCallback? onOpenAgenda,
 }) {
   if (payload != null && payload['rows'] is List) {
     showPlanSheet(context, suggestion);
+    return;
+  }
+  final CheckInAction? action = checkInActionOf(payload);
+  if (action is OpenDay) {
+    onOpenAgenda?.call();
+    return;
+  }
+  if (action != null && onAccept != null) {
+    showChangeSheet(
+      context,
+      suggestion,
+      action,
+      onAccept: () => onAccept(suggestion),
+    );
     return;
   }
   if (onAccept != null) {
