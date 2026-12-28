@@ -199,6 +199,7 @@ class FoodMealsCard extends StatelessWidget {
     required this.onOpenPhoto,
     required this.onOpenTalk,
     this.onScanBarcode,
+    this.onAddFood,
   });
 
   final List<MealBundle> meals;
@@ -208,6 +209,9 @@ class FoodMealsCard extends StatelessWidget {
 
   /// Always offered, even when meals are already logged.
   final VoidCallback? onScanBarcode;
+
+  /// "Add food yourself": type the totals by hand. Always offered when set.
+  final VoidCallback? onAddFood;
 
   @override
   Widget build(BuildContext context) {
@@ -275,6 +279,18 @@ class FoodMealsCard extends StatelessWidget {
                       ),
                     ),
                 ],
+              ),
+            ),
+          if (onAddFood != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 6),
+              child: AuroraPillButton(
+                label: 'Add food yourself',
+                kind: AuroraPillButtonKind.soft,
+                minHeight: 54,
+                expanded: true,
+                icon: const Icon(Icons.edit_outlined, size: 22),
+                onPressed: onAddFood,
               ),
             ),
           if (meals.isEmpty && onOpenTalk != null)

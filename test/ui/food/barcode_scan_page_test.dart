@@ -353,6 +353,56 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a whole can per serving in ml keeps the typed calories', (
+    WidgetTester tester,
+  ) async {
+    final _Scan scan = await _pump(tester, answer: const BarcodeNotFound());
+    scan.camera.emit(_code);
+    await _settle(tester);
+    await tester.tap(find.text('Type it in'));
+    await _settle(tester);
+
+    await tester.enterText(find.byType(TextField).at(0), 'Fizzy can');
+    await tester.enterText(find.byType(TextField).at(1), '200');
+    // The preview shows what a whole-can figure does in the 100 ml column.
+    await tester.ensureVisible(find.text('Per 100 ml'));
+    await tester.tap(find.text('Per 100 ml'));
+    await tester.pump();
+    await tester.enterText(find.byType(TextField).at(5), '330');
+    await tester.pump();
+    expect(find.text('1 serving (330 ml) is 660 kcal.'), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Per serving'));
+    await tester.tap(find.text('Per serving'));
+    await tester.pump();
+    expect(find.textContaining('is 660 kcal'), findsNothing);
+    await tester.ensureVisible(find.text('ml'));
+    await tester.tap(find.text('ml'));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await _settle(tester);
+    await tester.tap(find.text('Add'));
+    await _settle(tester);
+
+    final MealItem item =
+        (await scan.env.db.select(scan.env.db.mealItems).get()).single;
+    expect(item.name, 'Fizzy can, 330 ml');
+    expect(item.kcal, 200);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('offline can go straight to typing the values', (
+    WidgetTester tester,
+  ) async {
+    final _Scan scan = await _pump(tester, answer: const BarcodeOffline());
+    scan.camera.emit(_code);
+    await _settle(tester);
+    await tester.tap(find.text('Type it in'));
+    await _settle(tester);
+    expect(find.text('Use the values printed on the pack.'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Try again looks the same code up again', (
     WidgetTester tester,
   ) async {

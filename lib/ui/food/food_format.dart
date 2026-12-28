@@ -19,3 +19,14 @@ String formatServings(double servings) {
       ? rounded.toInt().toString()
       : rounded.toStringAsFixed(1);
 }
+
+/// The meal a new food is counted as for [now], by time of day: breakfast in
+/// the morning, lunch at midday, dinner in the evening, a snack otherwise.
+/// The barcode result sheet and "Add food yourself" both start from it.
+String mealKindForTime(DateTime now) {
+  final int minutes = now.hour * 60 + now.minute;
+  if (minutes >= 4 * 60 && minutes < 11 * 60) return 'Breakfast';
+  if (minutes >= 11 * 60 && minutes < 16 * 60) return 'Lunch';
+  if (minutes >= 16 * 60 && minutes < 21 * 60) return 'Dinner';
+  return 'Snack';
+}

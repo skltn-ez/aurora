@@ -118,6 +118,8 @@ Everyone's reports say "done" too early. Always run the tests again and read the
 | 27 Dec | 90 Talk sees past days | OpenCode, Freepi deepseek-v4.1-flash | logic | no | stopped to ask four times, wrote one test file that did not compile and nothing in the app | about 15 min |
 | 27 Dec | 90 Talk sees past days | Agentastic, Particle-1, high | logic | yes, with fixes | counting rules right; "log 2 glasses" and "remind me on Friday" also sent past days, and a day out of reach was called empty | 57 min |
 | 28 Dec | View shows the change first | OpenCode, Freepi deepseek-v4.1-flash | screens | yes, unfinished | sheet and tests right first time; stopped to ask twice and left out the last file, which Claude added, and one test tapped off screen | 3 min |
+| 28 Dec | 91a Talk sees saved food | Freepi, deepseek-v4.1-flash | logic | mostly | good code, did not compile until one import was fixed, stopped to ask in every round | about 15 min |
+| 28 Dec | 91b food with own nutrition | Freepi, deepseek-v4.1-flash | UI | no | rounded grams to the nearest half when editing, a missing import, last parts finished in review, stopped to ask in every round | about 20 min |
 
 ## The same small task for every free model
 Task: which service reads photos, the sheet when none does, and tests for both. 18 extra tests were kept secret.

@@ -386,6 +386,7 @@ void main() {
           habitHistory: <String>['hh'],
           pastDays: <String>['pd'],
           foodToday: <String>['f'],
+          foodBefore: <String>['fb'],
           foodGoals: <String>['fg'],
           spendingThisMonth: <String>['s'],
           groups: <String>['g'],

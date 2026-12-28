@@ -3,17 +3,25 @@
 /// 30 titles), category and habit names, habit history, the facts the request
 /// needs, and money or food only when the question is about them. Past days
 /// go only when the question is about them.
+///
+/// Food is about the question when it names a food word or a food the user
+/// already saved today or in the 30 days before, however it was saved. Food
+/// today carries the full saved numbers, so a logged drink never comes back
+/// as an estimate, and an earlier occurrence of a named food goes along with
+/// its day. Any other request sends no food at all.
 library;
 
 import 'dart:convert';
 
 import 'package:aurora/assistant/cards.dart';
+import 'package:aurora/assistant/food_names.dart';
 import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/matching.dart';
 import 'package:aurora/assistant/past_days.dart';
 import 'package:aurora/assistant/timer_state.dart';
 import 'package:aurora/agent/remote/remote_agent.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
+import 'package:aurora/data/data.dart' as data show MealItem;
 import 'package:drift/drift.dart';
 
 final RegExp _moneyWords = RegExp(
@@ -24,7 +32,8 @@ final RegExp _moneyWords = RegExp(
 
 final RegExp _foodWords = RegExp(
   r'\b(food|eat|ate|eaten|meals?|kcal|calories?|lunch|dinner|breakfast|'
-  r'snack|hungry|protein|carbs?|fat|intake|diet|nutrition|macros?)\b',
+  r'snack|hungry|protein|carbs?|fat|intake|diet|nutrition|macros?|drank|'
+  r'drinks?|logged|cal|cals|barcode|scan|scanned)\b',
   caseSensitive: false,
 );
 
@@ -95,9 +104,24 @@ class RequestBuilder {
         ? const <String>[]
         : [...await past.dayLines(reach), past.coverLine(reach)];
     // "I believe I have set it" belongs to the food talk just before it.
+    // A saved food named in the words counts too, so "log redbull" is about
+    // food even though redbull is not a food word.
+    final saved = await _savedFoods(today);
+    final userLines = <String>[
+      for (final line in recent)
+        if (line.startsWith('User: ')) line.substring(6),
+    ];
+    bool namesSaved(String value) =>
+        saved.any((f) => mentionsFood(value, f.name));
     final aboutFood =
-        _foodWords.hasMatch(text) || recent.any(_foodWords.hasMatch);
-    final foodToday = aboutFood ? await _foodToday(today) : <String>[];
+        _foodWords.hasMatch(text) ||
+        recent.any(_foodWords.hasMatch) ||
+        namesSaved(text) ||
+        userLines.any(namesSaved);
+    final foodToday = aboutFood ? _foodToday(today, saved) : <String>[];
+    final foodBefore = aboutFood
+        ? _foodBefore(today, saved, <String>[text, ...userLines])
+        : <String>[];
     final foodGoals = aboutFood ? await _foodGoals(today) : <String>[];
     final timerLines = await _timerLines();
     final wishLines = await _wishLines();
@@ -122,6 +146,7 @@ class RequestBuilder {
         habitHistory: habitHistory,
         pastDays: pastDays,
         foodToday: foodToday,
+        foodBefore: foodBefore,
         foodGoals: foodGoals,
         spendingThisMonth: spending,
         groups: groupNames,
@@ -295,16 +320,113 @@ class RequestBuilder {
     return out;
   }
 
-  Future<List<String>> _foodToday(String today) async {
+  /// The earliest day that still counts: today and the 30 days before it.
+  String _earliestSaved(String today) => addDays(today, -30);
+
+  /// Every saved item of today and the 30 days before, oldest meal first.
+  ///
+  /// One query for the meals of those 31 days and one for their items, so the
+  /// whole items table is never read.
+  Future<List<_SavedFood>> _savedFoods(String today) async {
     final meals = await (db.select(
       db.meals,
-    )..where((m) => m.day.equals(today))).get();
-    if (meals.isEmpty) return const [];
-    final items = await db.select(db.mealItems).get();
-    final ids = {for (final m in meals) m.id};
+    )..where((m) => m.day.isBiggerOrEqualValue(_earliestSaved(today)))).get();
+    if (meals.isEmpty) return const <_SavedFood>[];
+    final order = <String, int>{};
+    final sorted = <Meal>[...meals]
+      ..sort((a, b) {
+        final byDay = a.day.compareTo(b.day);
+        if (byDay != 0) return byDay;
+        return a.createdAtUtc.compareTo(b.createdAtUtc);
+      });
+    final byId = <String, Meal>{};
+    for (var i = 0; i < sorted.length; i++) {
+      byId[sorted[i].id] = sorted[i];
+      order[sorted[i].id] = i;
+    }
+    final items = await (db.select(
+      db.mealItems,
+    )..where((i) => i.mealId.isIn(byId.keys))).get();
+    // Same meal order as the meals, then the order the items were saved in.
+    items.sort(
+      (a, b) => (order[a.mealId] ?? 0).compareTo(order[b.mealId] ?? 0),
+    );
     return [
-      for (final i in items)
-        if (ids.contains(i.mealId)) i.name,
+      for (final item in items)
+        _SavedFood(name: item.name, meal: byId[item.mealId]!, item: item),
     ];
   }
+
+  /// The meals saved on [today] with their full numbers, one line per item.
+  List<String> _foodToday(String today, List<_SavedFood> saved) => <String>[
+    for (final f in saved)
+      if (f.meal.day == today) _foodLine(f),
+  ];
+
+  /// The named items from the 30 days before [today], newest first, one line
+  /// per different name and at most five.
+  List<String> _foodBefore(
+    String today,
+    List<_SavedFood> saved,
+    List<String> texts,
+  ) {
+    final seen = <String>{};
+    final out = <String>[];
+    for (final f in saved.reversed) {
+      if (f.meal.day == today || out.length >= 5) continue;
+      if (!texts.any((t) => mentionsFood(t, f.name))) continue;
+      if (!seen.add(f.name.toLowerCase())) continue;
+      out.add('${f.meal.day}: ${_foodLine(f, withMeal: false)}');
+    }
+    return out;
+  }
+
+  /// One saved item as a line: meal type, name, amount, calories and macros.
+  ///
+  /// Numbers are per item times its servings. The name is clipped so the
+  /// numbers always fit in 120 characters.
+  String _foodLine(_SavedFood f, {bool withMeal = true}) {
+    final data.MealItem item = f.item;
+    String number(double value) {
+      final String text = value.toStringAsFixed(1);
+      return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+    }
+
+    final String servings = item.servings == 1
+        ? ''
+        : ', ${number(item.servings)} servings';
+    final String numbers =
+        '${(item.kcal * item.servings).round()} kcal, '
+        '${number(item.proteinG * item.servings)} g protein, '
+        '${number(item.carbsG * item.servings)} g carbs, '
+        '${number(item.fatG * item.servings)} g fat';
+    final String meal = f.meal.mealType.isEmpty ? 'Meal' : f.meal.mealType;
+    final int room =
+        120 -
+        (withMeal ? meal.length + 2 : 0) -
+        numbers.length -
+        servings.length -
+        2;
+    final String name = item.name.length > 60
+        ? item.name.substring(0, 60)
+        : item.name;
+    final String clipped = name.length > room && room > 0
+        ? name.substring(0, room)
+        : name;
+    final String body = '$clipped$servings, $numbers';
+    return withMeal ? '$meal: $body' : body;
+  }
+}
+
+/// One saved meal item with the meal it belongs to.
+class _SavedFood {
+  const _SavedFood({
+    required this.name,
+    required this.meal,
+    required this.item,
+  });
+
+  final String name;
+  final Meal meal;
+  final data.MealItem item;
 }

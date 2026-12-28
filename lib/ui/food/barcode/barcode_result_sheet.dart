@@ -79,7 +79,7 @@ class _BarcodeResultSheetState extends ConsumerState<BarcodeResultSheet> {
     super.initState();
     _product = widget.product;
     _amounts = amountsFor(_product);
-    _kind = _kindFor(ref.read(appClockProvider).now());
+    _kind = mealKindForTime(ref.read(appClockProvider).now());
   }
 
   @override
@@ -87,15 +87,6 @@ class _BarcodeResultSheetState extends ConsumerState<BarcodeResultSheet> {
     _own.dispose();
     _kcal.dispose();
     super.dispose();
-  }
-
-  /// The meal for the time of day, as the photo flow picks it.
-  static String _kindFor(DateTime now) {
-    final int minutes = now.hour * 60 + now.minute;
-    if (minutes >= 4 * 60 && minutes < 11 * 60) return 'Breakfast';
-    if (minutes >= 11 * 60 && minutes < 16 * 60) return 'Lunch';
-    if (minutes >= 16 * 60 && minutes < 21 * 60) return 'Dinner';
-    return 'Snack';
   }
 
   double? get _ownValue {

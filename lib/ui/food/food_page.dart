@@ -12,6 +12,7 @@ import '../../data/data.dart';
 import '../money/money_format.dart' show formatLongDay;
 import '../money/money_providers.dart' show dayKeyProvider;
 import '../shared/shared.dart';
+import 'custom_food_sheet.dart';
 import 'food_providers.dart';
 import 'food_sections.dart';
 import 'meal_sheet.dart';
@@ -95,6 +96,7 @@ class FoodPage extends ConsumerWidget {
           onOpenPhoto: onOpenPhoto,
           onOpenTalk: onOpenTalk,
           onScanBarcode: onScanBarcode ?? () => context.push('/barcode'),
+          onAddFood: () => showCustomFoodSheet(context),
         ),
       );
       if (tipsOn && openTips.isNotEmpty) {

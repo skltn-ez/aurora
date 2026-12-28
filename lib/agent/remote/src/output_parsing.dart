@@ -110,7 +110,13 @@ const String understandInstructions =
     'food goals are listed below when the request is about food: use those '
     'real numbers and never say that no goal is saved. Goals are changed in '
     'Settings, under Daily goals, not by you. When the user says calories, protein, carbs '
-    'or fat for a food, use exactly those numbers. For start_timer, '
+    'or fat for a food, use exactly those numbers. Food today lists every meal saved today, '
+    'whether it was typed by hand, scanned or added in Talk, so never say that you cannot '
+    'see it. When the user logs a food that is listed in food today or in same food on '
+    'earlier days and gives no numbers, use the saved numbers, scaled when the amount '
+    'differs, and not your own estimate. When that food is already in food today, still '
+    'do what was asked and mention in answer that one is already saved today. '
+    'For start_timer, '
     'timer_seconds is the length from 1 to 86400 and timer_name is what it '
     'is for ("" when none). For change_timer, timer_change is cancel, pause, '
     'resume or add_time, timer_name names the timer ("" for the only active '
@@ -291,6 +297,7 @@ String understandPrompt(AiRequest request) {
     600,
   );
   _writeList(out, 'food today', request.data.foodToday, 20, 120);
+  _writeList(out, 'same food on earlier days', request.data.foodBefore, 5, 120);
   _writeList(out, 'daily food goals', request.data.foodGoals, 4, 120);
   _writeList(out, 'past days, newest first', request.data.pastDays, 32, 500);
   _writeList(

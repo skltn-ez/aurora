@@ -9,7 +9,7 @@ import '../../shared/shared.dart';
 
 enum BarcodeNotFoundAction { typeItIn, scanAgain }
 
-enum BarcodeProblemAction { tryAgain, typeTheNumber }
+enum BarcodeProblemAction { tryAgain, typeItIn, typeTheNumber }
 
 Widget _header(
   BuildContext context,
@@ -90,7 +90,7 @@ Future<BarcodeNotFoundAction?> showBarcodeNotFoundSheet(BuildContext context) {
   );
 }
 
-/// Busy, offline or otherwise failed. Shows [message] and offers both ways on.
+/// Busy, offline or otherwise failed. Shows [message] and the ways on.
 Future<BarcodeProblemAction?> showBarcodeProblemSheet(
   BuildContext context, {
   required String message,
@@ -122,6 +122,15 @@ Future<BarcodeProblemAction?> showBarcodeProblemSheet(
               minHeight: 54,
               onPressed: () =>
                   Navigator.of(sheetContext).pop(BarcodeProblemAction.tryAgain),
+            ),
+            const SizedBox(height: 8),
+            AuroraPillButton(
+              label: 'Type it in',
+              kind: AuroraPillButtonKind.soft,
+              expanded: true,
+              minHeight: 54,
+              onPressed: () =>
+                  Navigator.of(sheetContext).pop(BarcodeProblemAction.typeItIn),
             ),
             const SizedBox(height: 8),
             AuroraPillButton(

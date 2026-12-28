@@ -271,6 +271,8 @@ class _BarcodeScanPageState extends ConsumerState<BarcodeScanPage>
     );
     if (!mounted) return;
     switch (action) {
+      case BarcodeProblemAction.typeItIn:
+        await _typeIn(code);
       case BarcodeProblemAction.typeTheNumber:
         await _askForNumber();
       case BarcodeProblemAction.tryAgain:

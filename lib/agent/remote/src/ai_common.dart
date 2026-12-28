@@ -158,6 +158,7 @@ final class AiAppData {
     this.habitHistory = const <String>[],
     this.pastDays = const <String>[],
     this.foodToday = const <String>[],
+    this.foodBefore = const <String>[],
     this.foodGoals = const <String>[],
     this.spendingThisMonth = const <String>[],
     this.groups = const <String>[],
@@ -181,7 +182,17 @@ final class AiAppData {
   /// One line per earlier day with tasks, food and spending. Sent only when
   /// the question is about past days.
   final List<String> pastDays;
+
+  /// One line per item saved today, with its meal type, amount, calories and
+  /// macros: "Snack: Redbull, 330 ml, 660 kcal, 0 g protein, 200 g carbs,
+  /// 0 g fat". Sent for every request about food, however the item was saved.
   final List<String> foodToday;
+
+  /// One line per different food named in the request that was saved in the
+  /// 30 days before today, newest first, at most five, each starting with its
+  /// day: "2025-12-20: Redbull, 330 ml, 660 kcal, 0 g protein, 200 g carbs,
+  /// 0 g fat". Empty when nothing named in the request was saved earlier.
+  final List<String> foodBefore;
 
   /// The daily calorie and macro goals with what is left of each today.
   final List<String> foodGoals;

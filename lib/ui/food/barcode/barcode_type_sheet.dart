@@ -58,6 +58,10 @@ class _BarcodeTypeSheetState extends ConsumerState<_BarcodeTypeSheet> {
   late final TextEditingController _fat;
   late final TextEditingController _servingSize;
   late _Basis _basis;
+
+  /// The unit a serving is measured in: grams or millilitres. A pack in ml
+  /// (a can, a bottle) needs the millilitre column; the rest are grams.
+  late String _unit;
   String? _error;
   bool _saving = false;
 
@@ -69,6 +73,7 @@ class _BarcodeTypeSheetState extends ConsumerState<_BarcodeTypeSheet> {
     _basis = p?.per100 != null
         ? (p!.unitOfServing == 'ml' ? _Basis.per100ml : _Basis.per100g)
         : _Basis.perServing;
+    _unit = p?.unitOfServing ?? 'g';
     _name = TextEditingController(text: p?.name ?? '');
     _kcal = TextEditingController(text: _text(base?.kcal));
     _protein = TextEditingController(text: _text(base?.proteinG));
@@ -133,9 +138,11 @@ class _BarcodeTypeSheetState extends ConsumerState<_BarcodeTypeSheet> {
       return;
     }
     final FoodProduct? initial = widget.initial;
-    final String unit = _basis == _Basis.per100ml
-        ? 'ml'
-        : (initial?.unitOfServing ?? 'g');
+    final String unit = switch (_basis) {
+      _Basis.per100g => 'g',
+      _Basis.per100ml => 'ml',
+      _Basis.perServing => _unit,
+    };
     final Nutriments nutrients = Nutriments(
       kcal: kcal,
       proteinG: protein,
@@ -170,6 +177,21 @@ class _BarcodeTypeSheetState extends ConsumerState<_BarcodeTypeSheet> {
       return;
     }
     if (mounted) Navigator.of(context).pop(product);
+  }
+
+  /// `1 serving (330 ml) is 660 kcal.` while a per-100 basis has both the
+  /// calories and the serving size, so the trap of a whole-can column shows
+  /// up before saving. Null when either is missing or out of range.
+  String? _previewLine(String unit) {
+    if (_basis == _Basis.perServing) return null;
+    final double? kcal = _number(_kcal);
+    final double? serving = _number(_servingSize);
+    if (kcal == null || serving == null) return null;
+    if (!kcal.isFinite || kcal < 0 || kcal > 1000) return null;
+    if (!serving.isFinite || serving <= 0 || serving > 5000) return null;
+    final double total = kcal * serving / 100;
+    return '1 serving (${formatProductNumber(serving)} $unit) is '
+        '${formatProductNumber(total.roundToDouble())} kcal.';
   }
 
   Widget _header(AuroraTheme theme) {
@@ -246,11 +268,20 @@ class _BarcodeTypeSheetState extends ConsumerState<_BarcodeTypeSheet> {
               ),
               AuroraChip(
                 label: 'Per serving',
-                selected: _basis == _Basis.perServing,
+                selected: perServing,
                 semanticLabel: 'Values per serving',
                 onPressed: () => setState(() => _basis = _Basis.perServing),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            perServing
+                ? 'Use this when the calories are for the whole can, packet '
+                      'or portion.'
+                : 'Use the column for 100 $unit on the pack. If the calories '
+                      'are for the whole can or packet, choose Per serving.',
+            style: theme.text.body14.copyWith(color: c.mute),
           ),
           const SizedBox(height: 16),
           AuroraTextField(
@@ -259,6 +290,7 @@ class _BarcodeTypeSheetState extends ConsumerState<_BarcodeTypeSheet> {
             hintText: perServing ? 'kcal per serving' : 'kcal per 100 $unit',
             semanticLabel: 'Calories',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
           AuroraTextField(
@@ -285,13 +317,42 @@ class _BarcodeTypeSheetState extends ConsumerState<_BarcodeTypeSheet> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
           ),
           const SizedBox(height: 12),
+          if (perServing) ...<Widget>[
+            Wrap(
+              spacing: 8,
+              children: <Widget>[
+                AuroraChip(
+                  label: 'g',
+                  selected: _unit == 'g',
+                  semanticLabel: 'Serving size in grams',
+                  onPressed: () => setState(() => _unit = 'g'),
+                ),
+                AuroraChip(
+                  label: 'ml',
+                  selected: _unit == 'ml',
+                  semanticLabel: 'Serving size in millilitres',
+                  onPressed: () => setState(() => _unit = 'ml'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+          ],
           AuroraTextField(
             controller: _servingSize,
             label: 'Serving size ($unit)',
             hintText: 'Optional',
             semanticLabel: 'Serving size in $unit',
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
           ),
+          if (_previewLine(unit) case final String line)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                line,
+                style: theme.text.body14.copyWith(color: c.mute),
+              ),
+            ),
           if (_error != null)
             Semantics(
               liveRegion: true,

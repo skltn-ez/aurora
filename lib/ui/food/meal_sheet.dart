@@ -11,6 +11,7 @@ import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../money/money_undo.dart';
 import '../shared/shared.dart';
+import 'custom_food_sheet.dart';
 import 'food_format.dart';
 import 'food_providers.dart';
 import 'food_sections.dart';
@@ -190,6 +191,16 @@ class _MealSheet extends ConsumerWidget {
                     (FoodRepository repo) => repo.deleteItem(item.id),
                     message: '${item.name} removed',
                   ),
+                  onChange: () async {
+                    final bool saved = await showCustomFoodSheet(
+                      context,
+                      item: item,
+                    );
+                    // The toast's Undo sits behind this sheet, so close it.
+                    if (saved && sheetContext.mounted) {
+                      Navigator.of(sheetContext).pop();
+                    }
+                  },
                 ),
               const SizedBox(height: 4),
               Text(
@@ -262,11 +273,13 @@ class _ItemBlock extends StatelessWidget {
     required this.item,
     required this.onServings,
     required this.onRemove,
+    required this.onChange,
   });
 
   final MealItem item;
   final ValueChanged<double> onServings;
   final VoidCallback onRemove;
+  final VoidCallback onChange;
 
   @override
   Widget build(BuildContext context) {
@@ -278,21 +291,37 @@ class _ItemBlock extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  item.name,
-                  style: theme.text.body16.copyWith(
-                    color: c.ink,
-                    fontWeight: FontWeight.w600,
+            child: AuroraPressable(
+              semanticLabel: 'Change values of ${item.name}',
+              semanticHint: 'Opens the values you typed',
+              onTap: onChange,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      Text(
+                        item.name,
+                        style: theme.text.body16.copyWith(
+                          color: c.ink,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        '${formatKcal(kcal)} kcal',
+                        style: theme.text.body15.copyWith(color: c.mute2),
+                      ),
+                      Text(
+                        'Change values',
+                        style: theme.text.link.copyWith(color: c.link),
+                      ),
+                    ],
                   ),
                 ),
-                Text(
-                  '${formatKcal(kcal)} kcal',
-                  style: theme.text.body15.copyWith(color: c.mute2),
-                ),
-              ],
+              ),
             ),
           ),
           _Stepper(
