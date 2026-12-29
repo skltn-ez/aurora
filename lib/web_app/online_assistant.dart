@@ -156,6 +156,14 @@ final class OnlineAssistant implements Assistant {
   Future<void> clearChat() => _inner.clearChat();
 
   @override
+  Future<DeletedMessages> deleteMessages(Set<String>? ids) =>
+      _inner.deleteMessages(ids);
+
+  @override
+  Future<void> restoreMessages(DeletedMessages deleted) =>
+      _inner.restoreMessages(deleted);
+
+  @override
   Future<PhotoReadiness> photoReadiness() => _inner.photoReadiness();
 
   @override

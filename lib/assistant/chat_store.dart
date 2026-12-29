@@ -11,6 +11,24 @@ import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/data/data.dart' hide MealItem;
 import 'package:drift/drift.dart';
 
+/// The rows [ChatStore.deleteMessages] took out.
+final class DeletedRows extends DeletedMessages {
+  DeletedRows(this.rows, this.cut, {required this.top, required this.left})
+    : super(rows.length);
+
+  final List<ChatMessage> rows;
+
+  /// Rows that stayed but can't be corrected any more, as they were before.
+  final List<ChatMessage> cut;
+
+  /// The highest [ChatMessage.seq] before the delete, and after it.
+  final int top;
+  final int left;
+
+  /// Whether the newest message went.
+  bool get newest => left < top;
+}
+
 class ChatStore {
   ChatStore(this.db, this.chat);
 
@@ -36,6 +54,90 @@ class ChatStore {
     if (ids.isEmpty) return;
     await (db.delete(db.chatMessages)..where((m) => m.id.isIn(ids))).go();
   }
+
+  /// Deletes the rows with [ids], or every row when [ids] is null.
+  Future<DeletedRows> deleteMessages(Set<String>? ids) =>
+      db.transaction(() async {
+        final all = await (db.select(
+          db.chatMessages,
+        )..orderBy([(m) => OrderingTerm.asc(m.seq)])).get();
+        final gone = <ChatMessage>[];
+        final cut = <String, ChatMessage>{};
+        // The message each answer belongs to, and the one it would follow
+        // once the deleted rows are out.
+        ChatMessage? asked;
+        ChatMessage? before;
+        var askedGone = false;
+        var left = 0;
+        for (final row in all) {
+          final deleted = ids == null || ids.contains(row.id);
+          if (deleted) {
+            gone.add(row);
+          } else {
+            left = row.seq;
+          }
+          if (row.who == 'me') {
+            asked = row;
+            askedGone = deleted;
+            if (!deleted) before = row;
+          } else if (deleted != askedGone) {
+            final ChatMessage? touched = deleted ? asked : before;
+            if (touched != null) cut[touched.id] = touched;
+          }
+        }
+        final kept = <ChatMessage>[];
+        for (final row in cut.values) {
+          final payload = row.payload == null ? null : _decode(row.payload!);
+          if (payload is! Map || payload['heard'] != true) continue;
+          kept.add(row);
+          await _setPayload(row.id, jsonEncode({...payload, turnCutKey: true}));
+        }
+        for (final row in gone) {
+          await (db.delete(
+            db.chatMessages,
+          )..where((m) => m.id.equals(row.id))).go();
+        }
+        return DeletedRows(
+          gone,
+          kept,
+          top: all.isEmpty ? 0 : all.last.seq,
+          left: left,
+        );
+      });
+
+  /// Puts back what [deleteMessages] took out. Messages sent since then stay
+  /// below the ones that come back.
+  Future<void> restoreMessages(DeletedRows deleted) => db.transaction(() async {
+    if (deleted.newest) {
+      // New rows count on from the highest number left, so they may have
+      // taken the numbers of the deleted ones.
+      final since = await (db.select(
+        db.chatMessages,
+      )..where((m) => m.seq.isBiggerThanValue(deleted.left))).get();
+      for (final row in since) {
+        await (db.update(
+          db.chatMessages,
+        )..where((m) => m.id.equals(row.id))).write(
+          ChatMessagesCompanion(
+            seq: Value(row.seq + deleted.top - deleted.left),
+          ),
+        );
+      }
+    }
+    for (final row in deleted.rows) {
+      await db
+          .into(db.chatMessages)
+          .insert(row, mode: InsertMode.insertOrIgnore);
+    }
+    for (final row in deleted.cut) {
+      await _setPayload(row.id, row.payload);
+    }
+  });
+
+  Future<void> _setPayload(String id, String? payload) =>
+      (db.update(db.chatMessages)..where((m) => m.id.equals(id))).write(
+        ChatMessagesCompanion(payload: Value(payload)),
+      );
 
   Future<String> addText(
     String text,

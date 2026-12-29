@@ -590,7 +590,8 @@ List<ChatEntry> entriesFrom(
       finishTurn();
       currentUserId = row.id;
       final payload = _decodeMap(row.payload);
-      currentFixable = payload?['heard'] == true;
+      currentFixable =
+          payload?['heard'] == true && payload?[turnCutKey] != true;
       continue;
     }
     if (currentUserId != null && row.who == 'card') {
@@ -699,6 +700,11 @@ TextAction? _textAction(Object? raw) => switch (raw) {
   'openMemory' => TextAction.openMemory,
   _ => null,
 };
+
+/// Set on a heard message when part of its answer was deleted, or when the
+/// answer of a deleted message now follows it. Correcting it would no longer
+/// take back exactly what it added, so it can't be corrected any more.
+const String turnCutKey = 'cut';
 
 /// The JSON for a user row's marks.
 Map<String, Object?> marksPayload(List<TextMark> marks, {bool heard = false}) =>
