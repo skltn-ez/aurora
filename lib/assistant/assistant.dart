@@ -55,6 +55,14 @@ abstract interface class Assistant {
   /// Clear the conversation. What was added stays.
   Future<void> clearChat();
 
+  /// Delete the messages with [ids], or the whole conversation when [ids] is
+  /// null. Only the messages go: tasks, meals and anything else they added
+  /// stay. The result takes them back with [restoreMessages].
+  Future<DeletedMessages> deleteMessages(Set<String>? ids);
+
+  /// Put deleted messages back where they were.
+  Future<void> restoreMessages(DeletedMessages deleted);
+
   /// Whether a photo can be read now, and why not.
   Future<PhotoReadiness> photoReadiness();
 
@@ -81,6 +89,13 @@ enum UndoAnswer {
 
   /// Already taken back, or the app has restarted since.
   gone,
+}
+
+/// Messages that were just deleted, kept so Undo can bring them back.
+base class DeletedMessages {
+  const DeletedMessages(this.count);
+
+  final int count;
 }
 
 sealed class ChatEntry {

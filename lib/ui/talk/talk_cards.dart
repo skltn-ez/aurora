@@ -69,6 +69,45 @@ class TalkCardView extends ConsumerWidget {
     final Bill? bill = _billFor(ref);
     final String title = _billTitle(entry.title, bill);
 
+    // Large text has no room for the buttons beside the detail.
+    final bool stacked = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    final List<Widget> links = <Widget>[
+      if (live && entry.canEdit && onEdit != null)
+        _CardLink(label: 'Edit', onTap: onEdit),
+      if (live && entry.canUndo && onUndo != null)
+        _CardLink(label: 'Undo', onTap: onUndo),
+    ];
+    final Widget detail = Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: entry.kind == CardKind.meal
+              ? const Color(0x00000000)
+              : c.peach,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Semantics(
+          label: entry.detail,
+          excludeSemantics: true,
+          child: entry.kind == CardKind.meal
+              ? Text(
+                  entry.detail,
+                  style: theme.text.body15Medium.copyWith(color: c.mute2),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : TalkMoneyText(
+                  text: entry.detail,
+                  style: theme.text.body15Medium.copyWith(color: c.ink),
+                  currency: currency,
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                ),
+        ),
+      ),
+    );
+
     return Align(
       alignment: Alignment.centerLeft,
       child: AnimatedOpacity(
@@ -123,56 +162,19 @@ class TalkCardView extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 4),
-              Row(
-                children: <Widget>[
-                  if (entry.detail.isNotEmpty)
-                    Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: entry.kind == CardKind.meal
-                                ? const Color(0x00000000)
-                                : c.peach,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Semantics(
-                            label: entry.detail,
-                            excludeSemantics: true,
-                            child: entry.kind == CardKind.meal
-                                ? Text(
-                                    entry.detail,
-                                    style: theme.text.body15Medium.copyWith(
-                                      color: c.mute2,
-                                    ),
-                                    maxLines: 4,
-                                    overflow: TextOverflow.ellipsis,
-                                  )
-                                : TalkMoneyText(
-                                    text: entry.detail,
-                                    style: theme.text.body15Medium.copyWith(
-                                      color: c.ink,
-                                    ),
-                                    currency: currency,
-                                    maxLines: 4,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    const Spacer(),
-                  if (live && entry.canEdit && onEdit != null)
-                    _CardLink(label: 'Edit', onTap: onEdit),
-                  if (live && entry.canUndo && onUndo != null)
-                    _CardLink(label: 'Undo', onTap: onUndo),
-                ],
-              ),
+              if (stacked) ...<Widget>[
+                if (entry.detail.isNotEmpty) detail,
+                Wrap(children: links),
+              ] else
+                Row(
+                  children: <Widget>[
+                    if (entry.detail.isNotEmpty)
+                      Expanded(child: detail)
+                    else
+                      const Spacer(),
+                    ...links,
+                  ],
+                ),
               if (asking) ...<Widget>[
                 const SizedBox(height: 8),
                 // A Wrap, so the two buttons drop onto two lines at large

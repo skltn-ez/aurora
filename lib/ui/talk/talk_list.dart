@@ -14,6 +14,7 @@ import '../money/wish_sheet.dart';
 import '../shared/shared.dart';
 import '../today/event_sheet.dart';
 import '../today/task_sheet.dart';
+import 'talk_select.dart';
 import 'talk_widgets.dart';
 
 class TalkChatList extends ConsumerWidget {
@@ -30,6 +31,8 @@ class TalkChatList extends ConsumerWidget {
     this.onEdit,
     this.fixingId,
     this.onFix,
+    this.selected,
+    this.onSelect,
     this.padding = EdgeInsets.zero,
   });
 
@@ -52,6 +55,12 @@ class TalkChatList extends ConsumerWidget {
 
   /// Starts correcting a heard message.
   final ValueChanged<UserEntry>? onFix;
+
+  /// The messages picked for deleting, or null when none are being picked.
+  final Set<String>? selected;
+
+  /// Picks or unpicks a message: a long press, or a tap while picking.
+  final ValueChanged<ChatEntry>? onSelect;
 
   /// Room kept clear for the floating top bar and bottom controls.
   final EdgeInsets padding;
@@ -93,7 +102,7 @@ class TalkChatList extends ConsumerWidget {
         for (final ChatEntry entry in entries)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: _tile(context, ref, entry),
+            child: _selectable(entry, _tile(context, ref, entry)),
           ),
         if (thinking)
           const Padding(
@@ -101,6 +110,22 @@ class TalkChatList extends ConsumerWidget {
             child: TalkThinkingBubble(),
           ),
       ],
+    );
+  }
+
+  Widget _selectable(ChatEntry entry, Widget tile) {
+    final ValueChanged<ChatEntry>? select = onSelect;
+    if (select == null) return tile;
+    return TalkSelectable(
+      key: ValueKey<String>('talk-message-${entry.id}'),
+      label: switch (entry) {
+        UserEntry user => 'You: ${user.text}',
+        TextEntry text => text.text,
+        CardEntry card => '${card.label}. ${card.title}. ${card.detail}',
+      },
+      selected: selected?.contains(entry.id),
+      onSelect: () => select(entry),
+      child: tile,
     );
   }
 

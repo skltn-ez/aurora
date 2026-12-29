@@ -101,7 +101,9 @@ extension _Replacement on AssistantEngine {
     }
     if (user == null || user.who != 'me') return false;
     final payload = _decodeMap(user.payload);
-    if (payload?['heard'] != true) return false;
+    if (payload?['heard'] != true || payload?[turnCutKey] == true) {
+      return false;
+    }
     for (final r in rows) {
       if (!turn.contains(r.id) || r.who != 'card') continue;
       final p = CardPayload.fromJson(_decodeMap(r.payload));
