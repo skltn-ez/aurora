@@ -5554,6 +5554,42 @@ class $CalendarEventsTable extends CalendarEvents
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _locationMeta = const VerificationMeta(
+    'location',
+  );
+  @override
+  late final GeneratedColumn<String> location = GeneratedColumn<String>(
+    'location',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ownLocationMeta = const VerificationMeta(
+    'ownLocation',
+  );
+  @override
+  late final GeneratedColumn<String> ownLocation = GeneratedColumn<String>(
+    'own_location',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ownLocationAllMeta = const VerificationMeta(
+    'ownLocationAll',
+  );
+  @override
+  late final GeneratedColumn<bool> ownLocationAll = GeneratedColumn<bool>(
+    'own_location_all',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("own_location_all" IN (0, 1))',
+    ),
+  );
   static const VerificationMeta _createdAtUtcMeta = const VerificationMeta(
     'createdAtUtc',
   );
@@ -5588,6 +5624,9 @@ class $CalendarEventsTable extends CalendarEvents
     source,
     externalId,
     reminderLeadMinutes,
+    location,
+    ownLocation,
+    ownLocationAll,
     createdAtUtc,
     updatedAtUtc,
   ];
@@ -5674,6 +5713,30 @@ class $CalendarEventsTable extends CalendarEvents
         ),
       );
     }
+    if (data.containsKey('location')) {
+      context.handle(
+        _locationMeta,
+        location.isAcceptableOrUnknown(data['location']!, _locationMeta),
+      );
+    }
+    if (data.containsKey('own_location')) {
+      context.handle(
+        _ownLocationMeta,
+        ownLocation.isAcceptableOrUnknown(
+          data['own_location']!,
+          _ownLocationMeta,
+        ),
+      );
+    }
+    if (data.containsKey('own_location_all')) {
+      context.handle(
+        _ownLocationAllMeta,
+        ownLocationAll.isAcceptableOrUnknown(
+          data['own_location_all']!,
+          _ownLocationAllMeta,
+        ),
+      );
+    }
     if (data.containsKey('created_at_utc')) {
       context.handle(
         _createdAtUtcMeta,
@@ -5745,6 +5808,18 @@ class $CalendarEventsTable extends CalendarEvents
         DriftSqlType.int,
         data['${effectivePrefix}reminder_lead_minutes'],
       )!,
+      location: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}location'],
+      ),
+      ownLocation: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}own_location'],
+      ),
+      ownLocationAll: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}own_location_all'],
+      ),
       createdAtUtc: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}created_at_utc'],
@@ -5781,6 +5856,17 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
 
   /// Minutes before start to remind, 0 = none.
   final int reminderLeadMinutes;
+
+  /// Where it is, as the calendar says. Follows every sync.
+  final String? location;
+
+  /// The place the user typed. Kept in Aurora, never written to a calendar,
+  /// and shown instead of [location].
+  final String? ownLocation;
+
+  /// True when [ownLocation] is meant for every event with this title, so an
+  /// event that syncs in later gets it too.
+  final bool? ownLocationAll;
   final String createdAtUtc;
   final String updatedAtUtc;
   const CalendarEvent({
@@ -5794,6 +5880,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
     required this.source,
     this.externalId,
     required this.reminderLeadMinutes,
+    this.location,
+    this.ownLocation,
+    this.ownLocationAll,
     required this.createdAtUtc,
     required this.updatedAtUtc,
   });
@@ -5818,6 +5907,15 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       map['external_id'] = Variable<String>(externalId);
     }
     map['reminder_lead_minutes'] = Variable<int>(reminderLeadMinutes);
+    if (!nullToAbsent || location != null) {
+      map['location'] = Variable<String>(location);
+    }
+    if (!nullToAbsent || ownLocation != null) {
+      map['own_location'] = Variable<String>(ownLocation);
+    }
+    if (!nullToAbsent || ownLocationAll != null) {
+      map['own_location_all'] = Variable<bool>(ownLocationAll);
+    }
     map['created_at_utc'] = Variable<String>(createdAtUtc);
     map['updated_at_utc'] = Variable<String>(updatedAtUtc);
     return map;
@@ -5843,6 +5941,15 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
           ? const Value.absent()
           : Value(externalId),
       reminderLeadMinutes: Value(reminderLeadMinutes),
+      location: location == null && nullToAbsent
+          ? const Value.absent()
+          : Value(location),
+      ownLocation: ownLocation == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownLocation),
+      ownLocationAll: ownLocationAll == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ownLocationAll),
       createdAtUtc: Value(createdAtUtc),
       updatedAtUtc: Value(updatedAtUtc),
     );
@@ -5866,6 +5973,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       reminderLeadMinutes: serializer.fromJson<int>(
         json['reminderLeadMinutes'],
       ),
+      location: serializer.fromJson<String?>(json['location']),
+      ownLocation: serializer.fromJson<String?>(json['ownLocation']),
+      ownLocationAll: serializer.fromJson<bool?>(json['ownLocationAll']),
       createdAtUtc: serializer.fromJson<String>(json['createdAtUtc']),
       updatedAtUtc: serializer.fromJson<String>(json['updatedAtUtc']),
     );
@@ -5884,6 +5994,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       'source': serializer.toJson<String>(source),
       'externalId': serializer.toJson<String?>(externalId),
       'reminderLeadMinutes': serializer.toJson<int>(reminderLeadMinutes),
+      'location': serializer.toJson<String?>(location),
+      'ownLocation': serializer.toJson<String?>(ownLocation),
+      'ownLocationAll': serializer.toJson<bool?>(ownLocationAll),
       'createdAtUtc': serializer.toJson<String>(createdAtUtc),
       'updatedAtUtc': serializer.toJson<String>(updatedAtUtc),
     };
@@ -5900,6 +6013,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
     String? source,
     Value<String?> externalId = const Value.absent(),
     int? reminderLeadMinutes,
+    Value<String?> location = const Value.absent(),
+    Value<String?> ownLocation = const Value.absent(),
+    Value<bool?> ownLocationAll = const Value.absent(),
     String? createdAtUtc,
     String? updatedAtUtc,
   }) => CalendarEvent(
@@ -5913,6 +6029,11 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
     source: source ?? this.source,
     externalId: externalId.present ? externalId.value : this.externalId,
     reminderLeadMinutes: reminderLeadMinutes ?? this.reminderLeadMinutes,
+    location: location.present ? location.value : this.location,
+    ownLocation: ownLocation.present ? ownLocation.value : this.ownLocation,
+    ownLocationAll: ownLocationAll.present
+        ? ownLocationAll.value
+        : this.ownLocationAll,
     createdAtUtc: createdAtUtc ?? this.createdAtUtc,
     updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
   );
@@ -5936,6 +6057,13 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
       reminderLeadMinutes: data.reminderLeadMinutes.present
           ? data.reminderLeadMinutes.value
           : this.reminderLeadMinutes,
+      location: data.location.present ? data.location.value : this.location,
+      ownLocation: data.ownLocation.present
+          ? data.ownLocation.value
+          : this.ownLocation,
+      ownLocationAll: data.ownLocationAll.present
+          ? data.ownLocationAll.value
+          : this.ownLocationAll,
       createdAtUtc: data.createdAtUtc.present
           ? data.createdAtUtc.value
           : this.createdAtUtc,
@@ -5958,6 +6086,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
           ..write('source: $source, ')
           ..write('externalId: $externalId, ')
           ..write('reminderLeadMinutes: $reminderLeadMinutes, ')
+          ..write('location: $location, ')
+          ..write('ownLocation: $ownLocation, ')
+          ..write('ownLocationAll: $ownLocationAll, ')
           ..write('createdAtUtc: $createdAtUtc, ')
           ..write('updatedAtUtc: $updatedAtUtc')
           ..write(')'))
@@ -5976,6 +6107,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
     source,
     externalId,
     reminderLeadMinutes,
+    location,
+    ownLocation,
+    ownLocationAll,
     createdAtUtc,
     updatedAtUtc,
   );
@@ -5993,6 +6127,9 @@ class CalendarEvent extends DataClass implements Insertable<CalendarEvent> {
           other.source == this.source &&
           other.externalId == this.externalId &&
           other.reminderLeadMinutes == this.reminderLeadMinutes &&
+          other.location == this.location &&
+          other.ownLocation == this.ownLocation &&
+          other.ownLocationAll == this.ownLocationAll &&
           other.createdAtUtc == this.createdAtUtc &&
           other.updatedAtUtc == this.updatedAtUtc);
 }
@@ -6008,6 +6145,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
   final Value<String> source;
   final Value<String?> externalId;
   final Value<int> reminderLeadMinutes;
+  final Value<String?> location;
+  final Value<String?> ownLocation;
+  final Value<bool?> ownLocationAll;
   final Value<String> createdAtUtc;
   final Value<String> updatedAtUtc;
   final Value<int> rowid;
@@ -6022,6 +6162,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     this.source = const Value.absent(),
     this.externalId = const Value.absent(),
     this.reminderLeadMinutes = const Value.absent(),
+    this.location = const Value.absent(),
+    this.ownLocation = const Value.absent(),
+    this.ownLocationAll = const Value.absent(),
     this.createdAtUtc = const Value.absent(),
     this.updatedAtUtc = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -6037,6 +6180,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     required String source,
     this.externalId = const Value.absent(),
     this.reminderLeadMinutes = const Value.absent(),
+    this.location = const Value.absent(),
+    this.ownLocation = const Value.absent(),
+    this.ownLocationAll = const Value.absent(),
     required String createdAtUtc,
     required String updatedAtUtc,
     this.rowid = const Value.absent(),
@@ -6057,6 +6203,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     Expression<String>? source,
     Expression<String>? externalId,
     Expression<int>? reminderLeadMinutes,
+    Expression<String>? location,
+    Expression<String>? ownLocation,
+    Expression<bool>? ownLocationAll,
     Expression<String>? createdAtUtc,
     Expression<String>? updatedAtUtc,
     Expression<int>? rowid,
@@ -6073,6 +6222,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
       if (externalId != null) 'external_id': externalId,
       if (reminderLeadMinutes != null)
         'reminder_lead_minutes': reminderLeadMinutes,
+      if (location != null) 'location': location,
+      if (ownLocation != null) 'own_location': ownLocation,
+      if (ownLocationAll != null) 'own_location_all': ownLocationAll,
       if (createdAtUtc != null) 'created_at_utc': createdAtUtc,
       if (updatedAtUtc != null) 'updated_at_utc': updatedAtUtc,
       if (rowid != null) 'rowid': rowid,
@@ -6090,6 +6242,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     Value<String>? source,
     Value<String?>? externalId,
     Value<int>? reminderLeadMinutes,
+    Value<String?>? location,
+    Value<String?>? ownLocation,
+    Value<bool?>? ownLocationAll,
     Value<String>? createdAtUtc,
     Value<String>? updatedAtUtc,
     Value<int>? rowid,
@@ -6105,6 +6260,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
       source: source ?? this.source,
       externalId: externalId ?? this.externalId,
       reminderLeadMinutes: reminderLeadMinutes ?? this.reminderLeadMinutes,
+      location: location ?? this.location,
+      ownLocation: ownLocation ?? this.ownLocation,
+      ownLocationAll: ownLocationAll ?? this.ownLocationAll,
       createdAtUtc: createdAtUtc ?? this.createdAtUtc,
       updatedAtUtc: updatedAtUtc ?? this.updatedAtUtc,
       rowid: rowid ?? this.rowid,
@@ -6144,6 +6302,15 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
     if (reminderLeadMinutes.present) {
       map['reminder_lead_minutes'] = Variable<int>(reminderLeadMinutes.value);
     }
+    if (location.present) {
+      map['location'] = Variable<String>(location.value);
+    }
+    if (ownLocation.present) {
+      map['own_location'] = Variable<String>(ownLocation.value);
+    }
+    if (ownLocationAll.present) {
+      map['own_location_all'] = Variable<bool>(ownLocationAll.value);
+    }
     if (createdAtUtc.present) {
       map['created_at_utc'] = Variable<String>(createdAtUtc.value);
     }
@@ -6169,6 +6336,9 @@ class CalendarEventsCompanion extends UpdateCompanion<CalendarEvent> {
           ..write('source: $source, ')
           ..write('externalId: $externalId, ')
           ..write('reminderLeadMinutes: $reminderLeadMinutes, ')
+          ..write('location: $location, ')
+          ..write('ownLocation: $ownLocation, ')
+          ..write('ownLocationAll: $ownLocationAll, ')
           ..write('createdAtUtc: $createdAtUtc, ')
           ..write('updatedAtUtc: $updatedAtUtc, ')
           ..write('rowid: $rowid')
@@ -15742,6 +15912,9 @@ typedef $$CalendarEventsTableCreateCompanionBuilder =
       required String source,
       Value<String?> externalId,
       Value<int> reminderLeadMinutes,
+      Value<String?> location,
+      Value<String?> ownLocation,
+      Value<bool?> ownLocationAll,
       required String createdAtUtc,
       required String updatedAtUtc,
       Value<int> rowid,
@@ -15758,6 +15931,9 @@ typedef $$CalendarEventsTableUpdateCompanionBuilder =
       Value<String> source,
       Value<String?> externalId,
       Value<int> reminderLeadMinutes,
+      Value<String?> location,
+      Value<String?> ownLocation,
+      Value<bool?> ownLocationAll,
       Value<String> createdAtUtc,
       Value<String> updatedAtUtc,
       Value<int> rowid,
@@ -15819,6 +15995,21 @@ class $$CalendarEventsTableFilterComposer
 
   ColumnFilters<int> get reminderLeadMinutes => $composableBuilder(
     column: $table.reminderLeadMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get location => $composableBuilder(
+    column: $table.location,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownLocation => $composableBuilder(
+    column: $table.ownLocation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get ownLocationAll => $composableBuilder(
+    column: $table.ownLocationAll,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -15892,6 +16083,21 @@ class $$CalendarEventsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get location => $composableBuilder(
+    column: $table.location,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownLocation => $composableBuilder(
+    column: $table.ownLocation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get ownLocationAll => $composableBuilder(
+    column: $table.ownLocationAll,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get createdAtUtc => $composableBuilder(
     column: $table.createdAtUtc,
     builder: (column) => ColumnOrderings(column),
@@ -15947,6 +16153,19 @@ class $$CalendarEventsTableAnnotationComposer
 
   GeneratedColumn<int> get reminderLeadMinutes => $composableBuilder(
     column: $table.reminderLeadMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get location =>
+      $composableBuilder(column: $table.location, builder: (column) => column);
+
+  GeneratedColumn<String> get ownLocation => $composableBuilder(
+    column: $table.ownLocation,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get ownLocationAll => $composableBuilder(
+    column: $table.ownLocationAll,
     builder: (column) => column,
   );
 
@@ -16008,6 +16227,9 @@ class $$CalendarEventsTableTableManager
                 Value<String> source = const Value.absent(),
                 Value<String?> externalId = const Value.absent(),
                 Value<int> reminderLeadMinutes = const Value.absent(),
+                Value<String?> location = const Value.absent(),
+                Value<String?> ownLocation = const Value.absent(),
+                Value<bool?> ownLocationAll = const Value.absent(),
                 Value<String> createdAtUtc = const Value.absent(),
                 Value<String> updatedAtUtc = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -16022,6 +16244,9 @@ class $$CalendarEventsTableTableManager
                 source: source,
                 externalId: externalId,
                 reminderLeadMinutes: reminderLeadMinutes,
+                location: location,
+                ownLocation: ownLocation,
+                ownLocationAll: ownLocationAll,
                 createdAtUtc: createdAtUtc,
                 updatedAtUtc: updatedAtUtc,
                 rowid: rowid,
@@ -16038,6 +16263,9 @@ class $$CalendarEventsTableTableManager
                 required String source,
                 Value<String?> externalId = const Value.absent(),
                 Value<int> reminderLeadMinutes = const Value.absent(),
+                Value<String?> location = const Value.absent(),
+                Value<String?> ownLocation = const Value.absent(),
+                Value<bool?> ownLocationAll = const Value.absent(),
                 required String createdAtUtc,
                 required String updatedAtUtc,
                 Value<int> rowid = const Value.absent(),
@@ -16052,6 +16280,9 @@ class $$CalendarEventsTableTableManager
                 source: source,
                 externalId: externalId,
                 reminderLeadMinutes: reminderLeadMinutes,
+                location: location,
+                ownLocation: ownLocation,
+                ownLocationAll: ownLocationAll,
                 createdAtUtc: createdAtUtc,
                 updatedAtUtc: updatedAtUtc,
                 rowid: rowid,

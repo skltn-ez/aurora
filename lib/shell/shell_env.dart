@@ -14,6 +14,7 @@ import 'package:aurora/link/link_ports.dart';
 import 'package:aurora/online/online_config.dart';
 import 'package:aurora/online/online_ports.dart';
 import 'package:aurora/online/phone/online_phone.dart';
+import 'package:aurora/platform/calendar/calendar.dart';
 import 'package:aurora/platform/computer_service/computer_service.dart';
 import 'package:aurora/platform/voice/voice.dart';
 import 'package:aurora/platform/voice/src/voice_service.dart';
@@ -30,6 +31,7 @@ import 'package:aurora/ui/photo/photo_reader_provider.dart';
 import 'package:aurora/ui/settings/keys_pane.dart';
 import 'package:aurora/ui/settings/settings_services.dart';
 import 'package:aurora/ui/today/calendar_names.dart';
+import 'package:aurora/ui/today/event_details.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -328,6 +330,27 @@ final shellEnvProvider = Provider<ShellEnv>(
   (ref) => throw UnimplementedError('override shellEnvProvider'),
 );
 
+/// Reads the notes and the repeat rule of one event. Null when the event is
+/// gone, sits in another calendar now, or the calendar can't be read.
+Future<EventDetails?> readEventDetails(
+  CalendarNative native,
+  EventDetailsKey key,
+) async {
+  final int? id = CalendarSync.eventIdOf(key.externalId);
+  if (id == null || id <= 0) return null;
+  try {
+    final NativeEventInstance? event = await native.readEvent(id);
+    if (event == null || event.calendarId != key.source) return null;
+    return EventDetails(
+      notes: plainNotes(event.description),
+      repeats: repeatText(event.rrule),
+    );
+  } catch (_) {
+    // No calendar permission: the sheet still shows what Aurora has.
+    return null;
+  }
+}
+
 /// Puts the screens under a [ProviderScope] bound to [env]: every provider a
 /// page reads is overridden with the wired part.
 Widget shellScope({
@@ -365,6 +388,11 @@ Widget shellScope({
           for (final CalendarChoice c in s.calendars) c.id: ?c.color,
         },
       ),
+    ),
+    // Notes and repeats of one event, read from the phone when it is opened.
+    eventDetailsProvider.overrideWith(
+      (Ref ref, EventDetailsKey key) =>
+          readEventDetails(MethodChannelCalendarNative(), key),
     ),
     dataPortProvider.overrideWithValue(env.data),
     computerLinkProvider.overrideWithValue(env.computerLink),

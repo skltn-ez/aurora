@@ -48,6 +48,7 @@ class AgendaItem {
     this.sourceCalendarIds = const <String>[],
     this.done = false,
     this.reminderLeadMinutes = 0,
+    this.location,
   });
 
   final String key;
@@ -71,6 +72,9 @@ class AgendaItem {
   final List<String> sourceCalendarIds;
   final bool done;
   final int reminderLeadMinutes;
+
+  /// Where an event is: the place the user typed, or the calendar's.
+  final String? location;
 }
 
 /// One day in a habit's 28-day grid.

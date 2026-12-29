@@ -50,6 +50,12 @@ List<List<CalendarEvent>> groupEventRows(
   defaultZone: defaultZone,
 );
 
+/// Where a group of rows that are the same event is: the place the user typed
+/// on any of them, otherwise the first one a calendar gives.
+String? locationOfGroup(List<CalendarEvent> group) =>
+    group.map((CalendarEvent e) => e.ownLocation).nonNulls.firstOrNull ??
+    group.map((CalendarEvent e) => e.location).nonNulls.firstOrNull;
+
 /// One merged row for a group of rows that are the same event. The first
 /// row (lowest id) gives the title and time; the longest reminder lead wins.
 AgendaItem agendaItemOfGroup(List<CalendarEvent> group) {
@@ -73,6 +79,7 @@ AgendaItem agendaItemOfGroup(List<CalendarEvent> group) {
     reminderLeadMinutes: group
         .map((CalendarEvent e) => e.reminderLeadMinutes)
         .reduce((int a, int b) => a > b ? a : b),
+    location: locationOfGroup(group),
   );
 }
 
@@ -197,8 +204,97 @@ class CalendarRepository {
     );
   });
 
+  /// How many separate events have the same title as row [id], itself
+  /// included. Copies of one event in several calendars count once.
+  Future<int> sameTitleCount(String id) async {
+    final row = await byId(id);
+    if (row == null) return 0;
+    return groupEventRows(
+      await _sameTitleRows(row.title),
+      zones: ctx.zones,
+      defaultZone: ctx.zoneName,
+    ).length;
+  }
+
+  Future<List<CalendarEvent>> _sameTitleRows(String title) async {
+    final key = normalizedEventTitle(title);
+    final all = await db.select(db.calendarEvents).get();
+    return [
+      for (final e in all)
+        if (normalizedEventTitle(e.title) == key) e,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+  }
+
+  /// Sets the user's own place on every stored copy of event [id], and with
+  /// [everyOne] on every event with its title, now and later. Null or blank
+  /// removes it, so the calendar's place shows again. One change-log entry,
+  /// so one Undo restores them all. Never written to the phone's calendars.
+  Future<void> setOwnLocation(
+    String id,
+    String? place, {
+    bool everyOne = false,
+    String who = 'user',
+  }) => db.transaction(() async {
+    final group = await sameEventRows(id);
+    if (group.isEmpty) return;
+    final trimmed = place?.trim() ?? '';
+    final String? value = trimmed.isEmpty ? null : trimmed;
+    final bool? all = everyOne && value != null ? true : null;
+    final rows = <CalendarEvent>[
+      for (final row
+          in everyOne ? await _sameTitleRows(group.first.title) : group)
+        if (row.ownLocation != value || row.ownLocationAll != all) row,
+    ];
+    if (rows.isEmpty) return;
+    final before = <String, Object?>{};
+    final after = <String, Object?>{};
+    for (final row in rows) {
+      final target = 'event:${row.id}';
+      before[target] = await _snap.event(row.id);
+      await (db.update(
+        db.calendarEvents,
+      )..where((e) => e.id.equals(row.id))).write(
+        CalendarEventsCompanion(
+          ownLocation: Value(value),
+          ownLocationAll: Value(all),
+          updatedAtUtc: Value(ctx.clock().toUtc().toIso8601String()),
+        ),
+      );
+      after[target] = await _snap.event(row.id);
+    }
+    await _recorder.record(
+      who: who,
+      kind: 'calendar',
+      summary: 'Edited ${group.first.title}',
+      before: before,
+      after: after,
+    );
+  });
+
+  /// Stores the place the calendar gives for row [id]. Sync bookkeeping, so
+  /// it is not in the user's history.
+  Future<void> setCalendarLocation(String id, String? location) =>
+      (db.update(db.calendarEvents)..where((e) => e.id.equals(id))).write(
+        CalendarEventsCompanion(location: Value(location)),
+      );
+
+  /// The place the user gave every event called [title], if any.
+  Future<String?> _placeForTitle(String title) async {
+    final rows = await (db.select(
+      db.calendarEvents,
+    )..where((e) => e.ownLocationAll.equals(true))).get();
+    final key = normalizedEventTitle(title);
+    final same = rows.where((e) => normalizedEventTitle(e.title) == key);
+    if (same.isEmpty) return null;
+    return same
+        .reduce((a, b) => a.updatedAtUtc.compareTo(b.updatedAtUtc) >= 0 ? a : b)
+        .ownLocation;
+  }
+
   /// Insert or update an event coming from a calendar account. [externalId]
   /// + [source] identify it on that account so sync makes no duplicates.
+  /// [location] is the calendar's place; left out, the stored one stays. The
+  /// user's own place always stays.
   Future<CalendarEvent> upsertEvent({
     String? id,
     required String title,
@@ -210,6 +306,7 @@ class CalendarRepository {
     required String source,
     String? externalId,
     int reminderLeadMinutes = 0,
+    Value<String?> location = const Value.absent(),
     String who = 'aurora',
     bool logChange = true,
   }) => db.transaction(() async {
@@ -226,6 +323,9 @@ class CalendarRepository {
     }
     final eid = existing?.id ?? id ?? newId();
     final now = ctx.clock().toUtc().toIso8601String();
+    final String? placeForAll = existing == null
+        ? await _placeForTitle(title)
+        : null;
     final row = CalendarEvent(
       id: eid,
       title: title,
@@ -237,6 +337,10 @@ class CalendarRepository {
       source: source,
       externalId: externalId,
       reminderLeadMinutes: reminderLeadMinutes,
+      location: location.present ? location.value : existing?.location,
+      ownLocation: existing?.ownLocation ?? placeForAll,
+      ownLocationAll:
+          existing?.ownLocationAll ?? (placeForAll == null ? null : true),
       createdAtUtc: existing?.createdAtUtc ?? now,
       updatedAtUtc: now,
     );

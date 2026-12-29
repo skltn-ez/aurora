@@ -244,7 +244,7 @@ PlanRow? _eventRow(
     title: e.title,
     day: e.day,
     minutes: e.startMinutes,
-    sub: '$state, $from',
+    sub: <String>[state, ?shortPlace(e.location), from].join(', '),
     over: over,
     event: e,
   );

@@ -569,7 +569,7 @@ Future<void> _seedCopyData(Env env) async {
           decidedAtUtc: '2026-12-23T13:00:00Z',
         ),
       );
-  await env.calendar.upsertEvent(
+  final external = await env.calendar.upsertEvent(
     title: 'External',
     day: day,
     startMinutes: 600,
@@ -579,7 +579,9 @@ Future<void> _seedCopyData(Env env) async {
     source: 'phone',
     externalId: 'event-1',
     reminderLeadMinutes: 5,
+    location: const Value('Room 4'),
   );
+  await env.calendar.setOwnLocation(external.id, 'Lab 2', everyOne: true);
   await env.calendar.upsertEvent(
     title: 'Aurora event',
     day: day,

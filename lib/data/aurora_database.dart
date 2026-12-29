@@ -1,4 +1,4 @@
-/// Aurora's drift database: schema version 6, foreign keys on, repositories
+/// Aurora's drift database: schema version 9, foreign keys on, repositories
 /// in `lib/data/repositories/` on top.
 library;
 
@@ -53,7 +53,7 @@ class AuroraDatabase extends _$AuroraDatabase {
   factory AuroraDatabase.open() => AuroraDatabase(openOnDevice());
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -110,6 +110,17 @@ class AuroraDatabase extends _$AuroraDatabase {
           "|| '0' WHERE key = 'online.cursor' AND instr(value, ':') > 0",
         );
         await customStatement('UPDATE sync_state SET applying = 0');
+      }
+      if (from < 9) {
+        for (final column in <GeneratedColumn>[
+          calendarEvents.location,
+          calendarEvents.ownLocation,
+          calendarEvents.ownLocationAll,
+        ]) {
+          if (!await _hasColumn('calendar_events', column.name)) {
+            await m.addColumn(calendarEvents, column);
+          }
+        }
       }
     },
     beforeOpen: (details) async {
@@ -191,6 +202,14 @@ class AuroraDatabase extends _$AuroraDatabase {
     final rows = await customSelect(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
       variables: <Variable>[Variable<String>(name)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect(
+      'SELECT name FROM pragma_table_info(?) WHERE name = ?',
+      variables: <Variable>[Variable<String>(table), Variable<String>(column)],
     ).get();
     return rows.isNotEmpty;
   }

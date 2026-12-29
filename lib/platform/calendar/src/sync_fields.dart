@@ -80,6 +80,12 @@ extension CalendarSyncFields on CalendarSync {
     return CalendarSync.eventKey(calId, eventId, beginMs);
   }
 
+  /// The place of a pulled event, null when it has none.
+  static String? placeOf(NativeEventInstance inst) {
+    final String text = inst.location?.trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+
   static String? _zoneKey(String? tz, bool allDay, String zone) =>
       allDay || tz == null || tz.isEmpty || tz == zone ? null : tz;
 

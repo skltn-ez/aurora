@@ -212,6 +212,43 @@ final eventGroupLeadProvider = FutureProvider.autoDispose.family<int?, String>((
       .reduce((int a, int b) => a > b ? a : b);
 });
 
+/// What the event sheet's Place part starts from. [own] is the place the user
+/// typed, [calendar] the calendar's, [forAll] whether [own] is for every event
+/// with this title, and [sameTitle] how many such events there are.
+typedef EventPlace = ({
+  String? own,
+  String? calendar,
+  bool forAll,
+  int sameTitle,
+});
+
+final eventPlaceProvider = FutureProvider.autoDispose
+    .family<EventPlace?, String>((ref, id) async {
+      final CalendarRepository repo = ref.watch(calendarRepositoryProvider);
+      final List<CalendarEvent> rows = await repo.sameEventRows(id);
+      if (rows.isEmpty) return null;
+      return (
+        own: rows.map((CalendarEvent e) => e.ownLocation).nonNulls.firstOrNull,
+        calendar: rows
+            .map((CalendarEvent e) => e.location)
+            .nonNulls
+            .firstOrNull,
+        forAll: rows.any((CalendarEvent e) => e.ownLocationAll ?? false),
+        sameTitle: await repo.sameTitleCount(id),
+      );
+    });
+
+/// `2 h 30 min` style length, empty when the event has no end.
+String lengthText(int? startMinutes, int? endMinutes) {
+  if (startMinutes == null || endMinutes == null) return '';
+  final int minutes = endMinutes - startMinutes;
+  if (minutes <= 0) return '';
+  return <String>[
+    if (minutes >= 60) '${minutes ~/ 60} h',
+    if (minutes % 60 != 0) '${minutes % 60} min',
+  ].join(' ');
+}
+
 /// Decode a suggestion payload JSON object, tolerating bad input.
 Map<String, Object?>? decodePayload(String? payload) {
   if (payload == null || payload.isEmpty) return null;

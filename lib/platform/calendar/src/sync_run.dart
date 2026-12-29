@@ -131,6 +131,7 @@ extension CalendarSyncRun on CalendarSync {
       final inst = entry.value;
       final prov = _fieldsOfInstance(inst, zone);
       final provSig = prov.signature;
+      final String? place = CalendarSyncFields.placeOf(inst);
       final row = byExtId[extId];
       final st = state[extId];
       final calWritable = byId[inst.calendarId]?.writable ?? false;
@@ -180,6 +181,7 @@ extension CalendarSyncRun on CalendarSync {
             allDay: prov.allDay,
             timeZone: prov.timeZone,
             source: inst.calendarId,
+            location: Value(place),
             externalId: extId,
             who: 'aurora',
             logChange: false,
@@ -206,6 +208,11 @@ extension CalendarSyncRun on CalendarSync {
 
       if (!remoteChanged && !localChanged) {
         state[extId] = provSig;
+        // The place is not part of the signature, because Aurora never writes
+        // it back.
+        if (row.location != place) {
+          await _calendars.setCalendarLocation(row.id, place);
+        }
         continue;
       }
       if (remoteChanged && !localChanged) {
@@ -218,6 +225,7 @@ extension CalendarSyncRun on CalendarSync {
           allDay: prov.allDay,
           timeZone: prov.timeZone,
           source: inst.calendarId,
+          location: Value(place),
           externalId: extId,
           who: 'aurora',
           logChange: false,
@@ -287,6 +295,7 @@ extension CalendarSyncRun on CalendarSync {
           allDay: prov.allDay,
           timeZone: prov.timeZone,
           source: inst.calendarId,
+          location: Value(place),
           externalId: extId,
           who: 'aurora',
         );

@@ -303,6 +303,17 @@ class CalendarEvents extends Table {
   IntColumn get reminderLeadMinutes =>
       integer().withDefault(const Constant(0))();
 
+  /// Where it is, as the calendar says. Follows every sync.
+  TextColumn get location => text().nullable()();
+
+  /// The place the user typed. Kept in Aurora, never written to a calendar,
+  /// and shown instead of [location].
+  TextColumn get ownLocation => text().nullable()();
+
+  /// True when [ownLocation] is meant for every event with this title, so an
+  /// event that syncs in later gets it too.
+  BoolColumn get ownLocationAll => boolean().nullable()();
+
   TextColumn get createdAtUtc => text()();
   TextColumn get updatedAtUtc => text()();
 

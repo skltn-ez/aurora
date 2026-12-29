@@ -62,6 +62,26 @@ String whatsNextAhead(
   return 'In $hours hour${wait < 90 ? '' : 's'}';
 }
 
+/// A place as it fits in a list row: the part before the first comma or line
+/// break, or "Online" for a link. Null when there is no place.
+String? shortPlace(String? place) {
+  final String text = place?.trim() ?? '';
+  if (text.isEmpty) return null;
+  if (webLinkIn(text) == text) return 'Online';
+  final String first = text.split(RegExp(r'[,\n]')).first.trim();
+  return first.isEmpty ? text : first;
+}
+
+/// The first https link in [text], without the punctuation that follows it.
+String? webLinkIn(String? text) {
+  final String? raw = RegExp(r'https://[^\s<>"]+')
+      .firstMatch(text ?? '')
+      ?.group(0)
+      ?.replaceFirst(RegExp(r'[.,;:!?)\]]+$'), '');
+  final Uri? uri = raw == null ? null : Uri.tryParse(raw);
+  return uri == null || uri.host.isEmpty ? null : raw;
+}
+
 /// The muted line under the "What's next" title. An event shows its time span
 /// and the calendars it came from, by name.
 String whatsNextSub(
@@ -75,7 +95,11 @@ String whatsNextSub(
     final ids = item.sourceCalendarIds.isNotEmpty
         ? item.sourceCalendarIds
         : <String>[item.sourceAccount ?? ''];
-    return '${eventSpan(item)}, ${calendarNamesText(ids, names)}';
+    return <String>[
+      eventSpan(item),
+      ?shortPlace(item.location),
+      calendarNamesText(ids, names),
+    ].join(', ');
   }
   return '${clockText(start)}, task';
 }
