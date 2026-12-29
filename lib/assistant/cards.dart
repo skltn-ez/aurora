@@ -310,8 +310,10 @@ String labelFor(AssistantAction a, CardState state) => switch (state) {
   DeleteLastTaskAction(:final title) => (title, 'The newest task'),
   AddMealAction(:final mealType, :final lines) => (
     lines.map((l) => l.name).join(', '),
-    '${lines.fold<int>(0, (s, l) => s + l.kcal)} kcal'
-        '${_proteinDetail(lines)}, $mealType',
+    '${lines.any((l) => l.estimated) ? 'About ' : ''}'
+        '${lines.fold<int>(0, (s, l) => s + l.kcal)} kcal'
+        '${_proteinDetail(lines)}, $mealType'
+        '${lines.any((l) => l.estimated) ? ', estimate' : ''}',
   ),
   AddSpendingAction(
     :final income,

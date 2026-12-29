@@ -110,7 +110,16 @@ const String understandInstructions =
     'food goals are listed below when the request is about food: use those '
     'real numbers and never say that no goal is saved. Goals are changed in '
     'Settings, under Daily goals, not by you. When the user says calories, protein, carbs '
-    'or fat for a food, use exactly those numbers. Food today lists every meal saved today, '
+    'or fat for a food, use exactly those numbers. "Log" followed by a food or drink '
+    'is add_meal, never log_habit, unless a listed habit has that name. When the user '
+    'does not know the amount or the nutrition, still log it at once with your best '
+    'estimate and do not ask: take one usual serving, or judge the pack size from the '
+    'price, the currency and the country or time zone. Never give kcal 0 for something '
+    'that has calories; a saved 0 kcal for such a food only means unknown, so estimate '
+    'it again. Set estimated true on an item when its numbers are your own estimate, '
+    'and false when the user said them or they were saved. When a price is said with '
+    'a food, add add_spending too. For add_spending, note names what was bought, such '
+    'as the food, and is never empty when that is known. Food today lists every meal saved today, '
     'whether it was typed by hand, scanned or added in Talk, so never say that you cannot '
     'see it. When the user logs a food that is listed in food today or in same food on '
     'earlier days and gives no numbers, use the saved numbers, scaled when the amount '
@@ -402,7 +411,10 @@ Map<String, Object?> _actionSchema() => <String, Object?>{
     'note': _string,
     'currency': _string,
     'meal_type': _enum(const {'breakfast', 'lunch', 'dinner', 'snack'}),
-    'items': <String, Object?>{'type': 'array', 'items': _foodItemSchema()},
+    'items': <String, Object?>{
+      'type': 'array',
+      'items': _foodItemSchema(marksEstimates: true),
+    },
     'fact': _string,
     'fact_topic': _enum(const {'routine', 'food', 'money', 'talk'}),
     'habit_note': _string,
@@ -430,19 +442,21 @@ Map<String, Object?> _actionSchema() => <String, Object?>{
   },
 };
 
-Map<String, Object?> _foodItemSchema() => <String, Object?>{
-  'type': 'object',
-  'additionalProperties': false,
-  'required': _foodItemKeys.toList(),
-  'properties': <String, Object?>{
-    'name': _string,
-    'quantity': _number,
-    'kcal': _number,
-    'protein': _number,
-    'carbs': _number,
-    'fat': _number,
-  },
-};
+Map<String, Object?> _foodItemSchema({bool marksEstimates = false}) =>
+    <String, Object?>{
+      'type': 'object',
+      'additionalProperties': false,
+      'required': <String>[..._foodItemKeys, if (marksEstimates) 'estimated'],
+      'properties': <String, Object?>{
+        'name': _string,
+        'quantity': _number,
+        'kcal': _number,
+        'protein': _number,
+        'carbs': _number,
+        'fat': _number,
+        if (marksEstimates) 'estimated': <String, Object?>{'type': 'boolean'},
+      },
+    };
 
 /// JSON schema for a food photo.
 Map<String, Object?> foodPhotoSchema() => <String, Object?>{
@@ -1153,9 +1167,15 @@ List<MealItem> _items(
         if (entry is! Map<String, Object?>) {
           throw const AiError(AiErrorKind.badResponse);
         }
-        _checkKeys(entry, _foodItemKeys);
+        _checkKeys(
+          <String, Object?>{...entry}..remove('estimated'),
+          _foodItemKeys,
+        );
         final String name = _str(entry, 'name', max: 80);
-        final double quantity = _num(entry, 'quantity', min: 0.01, max: 1000);
+        // An unknown amount comes back as 0 or -1. It means one serving, and
+        // must not cost the user the whole answer.
+        final double amount = _num(entry, 'quantity', min: -1, max: 1000);
+        final double quantity = amount < 0.01 ? 1 : amount;
         final double kcal = _num(entry, 'kcal', min: -1, max: 10000);
         if (kcal < 0) {
           return MealItem(name: name, quantity: quantity);
@@ -1167,6 +1187,8 @@ List<MealItem> _items(
           protein: _nutrient(entry, 'protein'),
           carbs: _nutrient(entry, 'carbs'),
           fat: _nutrient(entry, 'fat'),
+          // Older answers and photos leave it out.
+          estimated: entry['estimated'] == true,
         );
       })
       .toList(growable: false);

@@ -4,7 +4,9 @@ library;
 
 import 'package:aurora/data/habit_times.dart';
 
+import 'food_parser.dart' show parseFoodLog;
 import 'models.dart';
+import 'money_parser.dart' show saidPrice;
 import 'repeat_parser.dart';
 import 'text_utils.dart';
 import 'time_parser.dart';
@@ -641,6 +643,19 @@ LocalAgentResult? parseHabitLog(
       // "i drank coffee" is a meal, not a habit log, unless a known habit
       // matched above.
       return null;
+    }
+    // "log a Lays chips, it was Rs 50" is food, not a habit's name.
+    if (verb == 'log' || verb == 'record') {
+      final LocalAgentResult? food = parseFoodLog(trimmed, rest, now, context);
+      if (food != null) return food;
+      if (saidPrice(rest) != null) {
+        return const NotUnderstood(
+          asks: true,
+          suggestion:
+              'Is that something you ate or something you bought? Say '
+              '"I had ..." or "spent 50 on ...".',
+        );
+      }
     }
     final String cleaned = remainder
         .replaceAll(

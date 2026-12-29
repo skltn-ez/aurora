@@ -1210,7 +1210,8 @@ void main() {
       ok: null,
     ),
     (
-      name: 'meal item quantity zero',
+      // An unknown amount means one serving; the rest of the answer is kept.
+      name: 'meal item quantity zero is one serving',
       answer: _answer(<Object?>[
         _act(<String, Object?>{
           'action': 'add_meal',
@@ -1226,7 +1227,11 @@ void main() {
           ],
         }),
       ]),
-      ok: null,
+      ok: (AiUnderstanding u) {
+        final MealItem rice = (u.result! as AddMeal).items.single;
+        expect(rice.quantity, 1);
+        expect(rice.kcal, 300);
+      },
     ),
     (
       name: 'meal item quantity as text',

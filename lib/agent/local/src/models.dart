@@ -98,6 +98,7 @@ class MealItem {
     this.protein,
     this.carbs,
     this.fat,
+    this.estimated = false,
   });
 
   final String name;
@@ -108,6 +109,9 @@ class MealItem {
   final double? protein;
   final double? carbs;
   final double? fat;
+
+  /// True when the values are a guess the user should see marked as one.
+  final bool estimated;
 
   bool get isKnown => kcal != null;
 

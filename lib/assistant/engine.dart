@@ -18,6 +18,7 @@ import 'package:aurora/assistant/assistant.dart';
 import 'package:aurora/assistant/cards.dart';
 import 'package:aurora/assistant/chat_store.dart';
 import 'package:aurora/assistant/day_question.dart';
+import 'package:aurora/assistant/food_estimates.dart';
 import 'package:aurora/assistant/group_words.dart';
 import 'package:aurora/assistant/habit_state.dart';
 import 'package:aurora/assistant/hints.dart';

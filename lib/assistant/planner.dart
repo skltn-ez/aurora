@@ -445,6 +445,7 @@ class Planner {
               protein: i.protein ?? 0,
               carbs: i.carbs ?? 0,
               fat: i.fat ?? 0,
+              estimated: i.estimated,
             ),
         ],
       ),

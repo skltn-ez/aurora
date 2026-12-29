@@ -444,6 +444,7 @@ final class MealLine {
     this.protein = 0,
     this.carbs = 0,
     this.fat = 0,
+    this.estimated = false,
   });
 
   final String name;
@@ -452,12 +453,16 @@ final class MealLine {
   final double carbs;
   final double fat;
 
+  /// True when the values are a guess, shown as one on the card.
+  final bool estimated;
+
   Map<String, Object?> toJson() => {
     'name': name,
     'kcal': kcal,
     'p': protein,
     'c': carbs,
     'f': fat,
+    if (estimated) 'est': true,
   };
 }
 

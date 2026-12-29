@@ -645,3 +645,23 @@ LocalAgentResult? parseMoney(
     spans: spans,
   );
 }
+
+/// The one amount in [text] that names its currency ("50 Rs"), as minor
+/// units and the currency, or null.
+(int, String)? saidPrice(String text) {
+  for (final RegExpMatch match in _amountPattern.allMatches(text)) {
+    if (match.start > 0 && _isAlphaNumeric(text.codeUnitAt(match.start - 1))) {
+      continue;
+    }
+    final String? currency = _normalizeCurrency(
+      match.group(1) ?? match.group(2) ?? match.group(5),
+    );
+    if (currency == null) continue;
+    final String? scale = match.group(4);
+    final int? minor = scale == null
+        ? parseMinorUnits(match.group(3)!)
+        : _scaledMinorUnits(match.group(3)!, _multiplierOf(scale));
+    if (minor != null && minor > 0) return (minor, currency);
+  }
+  return null;
+}

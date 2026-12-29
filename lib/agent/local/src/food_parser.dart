@@ -1,9 +1,11 @@
 /// Internal meal and food parsing for the local agent.
 library;
 
+import 'day_parser.dart' show dateOnly;
 import 'food_index.dart';
 import 'habit_parser.dart';
 import 'models.dart';
+import 'money_parser.dart' show saidPrice;
 import 'text_utils.dart';
 import 'time_parser.dart';
 
@@ -430,5 +432,95 @@ MealParseOutcome parseMeal(
       mealType: type,
       spans: AgentSpans(title: titleSpan),
     ),
+  );
+}
+
+/// Where the food's name ends in "log a Lays chips too idk the amount but it
+/// was 50 Rs in Nepal".
+final RegExp _afterFoodName = RegExp(
+  r"\s*(?:[,;.!]|\b(?:too|also|as\s+well|idk|dunno|not\s+sure|no\s+idea|"
+  r"i\s+(?:do\s+not|don'?t|dont)|but|it|which|that|"
+  r"for|from|worth|costs?|costing|today|just\s+now)\b|"
+  r"\b(?:rs\.?|npr|inr)\s*\d|\d[\d,.]*\s*(?:rs|npr|inr|rupees?)\b).*$",
+  caseSensitive: false,
+);
+
+/// The built-in values for the known food [name] is or ends with ("Lays
+/// chips" is chips), kept under its own name and marked as an estimate.
+/// Null when no food is known, or the food has no calories.
+/// With [exactOnly], only the whole name counts: "diet coke" is not coke.
+MealItem? estimateByName(
+  String name,
+  double quantity, {
+  List<FoodEntry> extras = const <FoodEntry>[],
+  bool exactOnly = false,
+}) {
+  final FoodIndex index = FoodIndex(extras);
+  final List<String> words = collapseWhitespace(name).split(' ');
+  FoodEntry? entry = index.matchWithin(name);
+  for (int i = 1; !exactOnly && entry == null && i < words.length; i++) {
+    entry = index.lookup(words.sublist(i).join(' '));
+  }
+  if (entry == null || entry.kcal <= 0) return null;
+  // A large number is grams or a typing slip, not that many servings.
+  final double q = quantity > 20 ? 1 : quantity;
+  return MealItem(
+    name: name,
+    quantity: q,
+    kcal: entry.kcal * q,
+    protein: entry.protein * q,
+    carbs: entry.carbs * q,
+    fat: entry.fat * q,
+    estimated: true,
+  );
+}
+
+/// "log a Lays chips too, it was 50 Rs": a food said after "log", with its
+/// price as spending when one was said. [rest] is what follows the verb.
+/// Null unless every food named is known.
+LocalAgentResult? parseFoodLog(
+  String text,
+  String rest,
+  DateTime now,
+  LocalAgentContext context,
+) {
+  final String phrase = rest.replaceFirst(_afterFoodName, '').trim();
+  if (phrase.isEmpty) return null;
+  final FoodIndex index = FoodIndex(context.foodEntries);
+  final List<MealItem> items = <MealItem>[];
+  for (final String chunk in _splitFoodPhrase(phrase, index)) {
+    final MealItem? read = _itemFromChunk(chunk, index);
+    // A weight cannot be turned into servings, so it stays unknown.
+    if (read == null ||
+        read.quantity > 20 ||
+        _parseQuantity(_cleanChunk(chunk)).measured) {
+      return null;
+    }
+    final MealItem? item = estimateByName(
+      read.name,
+      read.quantity,
+      extras: context.foodEntries,
+    );
+    if (item == null) return null;
+    items.add(item);
+  }
+  if (items.isEmpty) return null;
+  final AddMeal meal = AddMeal(
+    items: List<MealItem>.unmodifiable(items),
+    mealType: _explicitMealType(text) ?? mealTypeForHour(now.hour),
+  );
+  final (int, String)? price = saidPrice(rest);
+  if (price == null) return meal;
+  return Several(
+    results: <LocalAgentResult>[
+      meal,
+      AddSpending(
+        amountMinorUnits: price.$1,
+        category: 'Eating out',
+        note: items.map((MealItem i) => i.name).join(', '),
+        day: dateOnly(now),
+        currency: price.$2,
+      ),
+    ],
   );
 }

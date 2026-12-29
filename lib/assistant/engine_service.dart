@@ -96,8 +96,9 @@ extension _ServiceAnswers on AssistantEngine {
     }
     final plan = <Step>[];
     final unchanged = <String>[];
+    final LocalAgentResult? given = value.result;
     final result = _withDefaultLead(
-      value.result,
+      given == null ? null : repairFood(given, text),
       await settings.getInt(SettingKeys.reminderLeadMinutes, fallback: 10),
     );
     if (result != null && result is! NotUnderstood) {

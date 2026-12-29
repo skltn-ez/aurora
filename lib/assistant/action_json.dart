@@ -243,6 +243,7 @@ List<MealLine> _lines(Object? raw) {
           protein: _num(e, 'p'),
           carbs: _num(e, 'c'),
           fat: _num(e, 'f'),
+          estimated: e['est'] == true,
         )
       else
         throw const FormatException('item'),

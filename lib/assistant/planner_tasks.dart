@@ -237,7 +237,8 @@ extension _TaskSteps on Planner {
     if (m is FoundTask) return _completeTask(m.open, fromService);
     return SayStep(
       'There is no habit called "${r.habit}" yet. '
-      'Add it first, such as "every day ...".',
+      'Add it first, such as "every day ...". '
+      'If it is something you ate, say "I had ...".',
     );
   }
 

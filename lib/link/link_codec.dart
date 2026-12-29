@@ -270,6 +270,7 @@ Map<String, Object?> encodeLocalResult(LocalAgentResult r) {
             'protein': item.protein,
             'carbs': item.carbs,
             'fat': item.fat,
+            'estimated': item.estimated,
           },
       ],
       'mealType': r.mealType.name,
@@ -455,6 +456,8 @@ LocalAgentResult decodeLocalResult(Object? raw) {
             protein: _optDouble(item['protein']),
             carbs: _optDouble(item['carbs']),
             fat: _optDouble(item['fat']),
+            // Left out by versions before 0.1.23.
+            estimated: item['estimated'] == true,
           ),
       ],
       mealType: MealType.values.byName(m['mealType'] as String),
