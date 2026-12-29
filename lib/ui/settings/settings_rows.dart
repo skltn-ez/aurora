@@ -178,6 +178,7 @@ class SettingsStepperRow extends StatelessWidget {
     required this.value,
     required this.onDecrease,
     required this.onIncrease,
+    this.onValueTap,
     this.removeLabel,
     this.onRemove,
   });
@@ -187,6 +188,7 @@ class SettingsStepperRow extends StatelessWidget {
   final String value;
   final VoidCallback? onDecrease;
   final VoidCallback? onIncrease;
+  final VoidCallback? onValueTap;
   final String? removeLabel;
   final VoidCallback? onRemove;
 
@@ -203,6 +205,7 @@ class SettingsStepperRow extends StatelessWidget {
         valueMinWidth: 78,
         onDecrease: onDecrease,
         onIncrease: onIncrease,
+        onValueTap: onValueTap,
       ),
     );
   }

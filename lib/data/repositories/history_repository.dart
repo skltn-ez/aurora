@@ -5,6 +5,7 @@ import 'package:drift/drift.dart';
 
 import '../aurora_database.dart';
 import '../change_log.dart';
+import '../history_view.dart';
 import '../models.dart';
 import '../snapshots.dart';
 import '../time.dart';
@@ -21,37 +22,29 @@ class HistoryRepository {
   late final _applier = ChangeApplier(db);
   late final _recorder = ChangeRecorder(db, ctx);
 
-  ChangeEntry _entry(ChangeLog row) => ChangeEntry(
-    id: row.id,
-    seq: row.seq,
-    atUtc: row.atUtc,
-    day: row.day,
-    who: row.who,
-    kind: row.kind,
-    summary: row.summary,
-    undone: row.undone,
-    undoOf: row.undoOf,
-  );
-
   /// Change history, newest first. Only rows written while tracking was on
-  /// are shown; rows kept for session Undo stay hidden.
+  /// are shown; rows kept for session Undo stay hidden. See [readableHistory]
+  /// for what becomes an entry; the filters apply after that, so an entry is
+  /// the same one under every filter.
   Stream<List<ChangeEntry>> watchHistory({
     String? kind,
     String? who,
     String? fromDay,
     String? toDay,
   }) => watchTables(db, [db.changeLogs], () async {
-    final q = db.select(db.changeLogs)..where((c) => c.visible.equals(true));
-    if (kind != null) q.where((c) => c.kind.equals(kind));
-    if (who != null) q.where((c) => c.who.equals(who));
-    if (fromDay != null) {
-      q.where((c) => c.day.isBiggerThanValue(fromDay) | c.day.equals(fromDay));
-    }
-    if (toDay != null) {
-      q.where((c) => c.day.isSmallerThanValue(toDay) | c.day.equals(toDay));
-    }
-    final rows = await (q..orderBy([(c) => OrderingTerm.desc(c.seq)])).get();
-    return rows.map(_entry).toList();
+    final rows =
+        await (db.select(db.changeLogs)
+              ..where((c) => c.visible.equals(true))
+              ..orderBy([(c) => OrderingTerm.desc(c.seq)]))
+            .get();
+    return [
+      for (final e in readableHistory(rows))
+        if ((kind == null || e.kind == kind) &&
+            (who == null || e.who == who) &&
+            (fromDay == null || e.day.compareTo(fromDay) >= 0) &&
+            (toDay == null || e.day.compareTo(toDay) <= 0))
+          e,
+    ];
   });
 
   /// The live state of [target], scoped to [day] when the change was a
@@ -66,7 +59,19 @@ class HistoryRepository {
 
   /// Undo a change-log row. Safe to call twice ([UndoAlreadyDone]) and
   /// refuses with [UndoConflict] when the entity changed again later.
-  Future<UndoResult> undo(String changeId) => db.transaction(() async {
+  Future<UndoResult> undo(String changeId) => _undo(changeId, const []);
+
+  /// Undo a history entry. One that stands for several steps goes back to
+  /// before the first of them, as one change.
+  Future<UndoResult> undoEntry(ChangeEntry entry) =>
+      _undo(entry.id, entry.earlierIds);
+
+  /// [earlier] are the steps before [changeId], newest first. Each must have
+  /// ended where the next one began, or nothing is undone.
+  Future<UndoResult> _undo(
+    String changeId,
+    List<String> earlier,
+  ) => db.transaction(() async {
     final row = await (db.select(
       db.changeLogs,
     )..where((c) => c.id.equals(changeId))).getSingleOrNull();
@@ -76,8 +81,19 @@ class HistoryRepository {
     final targets = await (db.select(
       db.changeTargets,
     )..where((t) => t.changeId.equals(changeId))).get();
-    final before = decodeChangeState(row.beforeState);
+    var before = decodeChangeState(row.beforeState);
     final after = decodeChangeState(row.afterState);
+    for (final id in earlier) {
+      final step = await (db.select(
+        db.changeLogs,
+      )..where((c) => c.id.equals(id))).getSingleOrNull();
+      if (step == null) return UndoNotFound(id);
+      if (step.undone) return UndoAlreadyDone(id);
+      if (!jsonEquals(decodeChangeState(step.afterState), before)) {
+        return UndoConflict(changeId, 'its steps no longer fit together');
+      }
+      before = decodeChangeState(step.beforeState);
+    }
 
     // Safety: the entity must still look exactly like the change left it.
     // If anything moved it since, undo would destroy that later work.
@@ -160,9 +176,9 @@ class HistoryRepository {
       data['state'] = MemoryProposalStates.reverted;
     }
 
-    await (db.update(db.changeLogs)..where((c) => c.id.equals(changeId))).write(
-      const ChangeLogsCompanion(undone: Value(true)),
-    );
+    await (db.update(db.changeLogs)
+          ..where((c) => c.id.isIn([changeId, ...earlier])))
+        .write(const ChangeLogsCompanion(undone: Value(true)));
 
     // Undoing an undo row is a redo: the original change is live again.
     final originalId = row.undoOf;
@@ -235,23 +251,26 @@ class HistoryRepository {
   }
 
   /// Analytics: changes per day for the last 7 local days (oldest first),
-  /// totals, the aurora share and per-kind counts. Visible rows only.
+  /// totals, the aurora share and per-kind counts. Counts the entries
+  /// [watchHistory] shows, so the numbers and the list agree.
   Stream<AnalyticsSummary> watchAnalytics() =>
       watchTables(db, [db.changeLogs], () async {
         final today = ctx.today();
         final from = addDays(today, -6);
         final rows =
-            await (db.select(db.changeLogs)..where(
-                  (c) =>
-                      c.visible.equals(true) &
-                      (c.day.isBiggerThanValue(from) | c.day.equals(from)) &
-                      (c.day.isSmallerThanValue(today) | c.day.equals(today)),
-                ))
+            await (db.select(db.changeLogs)
+                  ..where(
+                    (c) =>
+                        c.visible.equals(true) &
+                        (c.day.isBiggerThanValue(from) | c.day.equals(from)) &
+                        (c.day.isSmallerThanValue(today) | c.day.equals(today)),
+                  )
+                  ..orderBy([(c) => OrderingTerm.desc(c.seq)]))
                 .get();
         final daily = List<int>.filled(7, 0);
         var byAurora = 0;
         final byKind = <String, int>{};
-        for (final r in rows) {
+        for (final r in readableHistory(rows)) {
           final i = daysBetween(from, r.day);
           if (i >= 0 && i < 7) daily[i]++;
           if (r.who == 'aurora') byAurora++;

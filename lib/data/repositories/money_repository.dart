@@ -122,13 +122,19 @@ class MoneyRepository {
     final before = {target: await _snap.category(category.id)};
     final old = await categoryById(category.id);
     if (old == null) throw StateError('category ${category.id} is gone');
+    // Nothing to save, so nothing to write down either.
+    if (old == category) return;
     String summary;
     if (old.monthlyLimitMinor != category.monthlyLimitMinor &&
         category.monthlyLimitMinor != null) {
       summary =
           '${category.name} limit changed to ${await cash(category.monthlyLimitMinor!)}';
     } else {
-      summary = '${category.name} changed';
+      summary = old.name != category.name
+          ? '${old.name} renamed to ${category.name}'
+          : old.monthlyLimitMinor != category.monthlyLimitMinor
+          ? '${category.name} limit removed'
+          : '${category.name} changed';
     }
     await (db.update(db.categories)..where((c) => c.id.equals(category.id)))
         .write(category.toCompanion(false));

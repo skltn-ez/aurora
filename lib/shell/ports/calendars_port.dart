@@ -224,7 +224,16 @@ final class AuroraCalendarsPort implements CalendarsPort {
       }
     }
     pick ??= writable.isEmpty ? null : writable.first;
-    await _settings.setString(SettingKeys.calendarHome, pick?.id ?? '');
+    await _settings.setString(
+      SettingKeys.calendarHome,
+      pick?.id ?? '',
+      valueName: _nameOf(pick),
+    );
+  }
+
+  static String? _nameOf(NativeCalendar? c) {
+    final String name = c?.displayName.trim() ?? '';
+    return name.isEmpty ? null : name;
   }
 
   @override
@@ -260,7 +269,17 @@ final class AuroraCalendarsPort implements CalendarsPort {
             (CalendarChoice c) =>
                 c.id == home && c.writable && chosen.contains(c.id),
           );
-      if (homeChosen) await _settings.setString(SettingKeys.calendarHome, home);
+      if (homeChosen) {
+        final String name = mine
+            .firstWhere((CalendarChoice c) => c.id == home)
+            .name
+            .trim();
+        await _settings.setString(
+          SettingKeys.calendarHome,
+          home,
+          valueName: name.isEmpty ? null : name,
+        );
+      }
       await _ensureHome(all);
     }
     await syncNow();
@@ -322,11 +341,17 @@ final class AuroraCalendarsPort implements CalendarsPort {
     final Set<String> selected = <String>{
       ..._selectionOf(await _settings.getString(calendarSelectionKey)),
     };
-    final bool ok = (await _phoneCalendars()).any(
-      (NativeCalendar c) =>
-          c.id == calendarId && c.writable && selected.contains(c.id),
-    );
-    if (ok) await _settings.setString(SettingKeys.calendarHome, calendarId);
+    for (final NativeCalendar c in await _phoneCalendars()) {
+      if (c.id != calendarId || !c.writable || !selected.contains(c.id)) {
+        continue;
+      }
+      await _settings.setString(
+        SettingKeys.calendarHome,
+        calendarId,
+        valueName: _nameOf(c),
+      );
+      return;
+    }
   }
 
   @override

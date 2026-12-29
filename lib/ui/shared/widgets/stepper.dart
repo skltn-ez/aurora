@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../aurora_theme.dart';
 import '../fonts.dart';
 import 'icon_button.dart';
+import 'pressable.dart';
 
 /// A minus / value / plus control.
 class AuroraStepper extends StatelessWidget {
@@ -17,6 +18,7 @@ class AuroraStepper extends StatelessWidget {
     this.valueMinWidth = 92,
     this.decreaseLabel,
     this.increaseLabel,
+    this.onValueTap,
   });
 
   final String value;
@@ -26,6 +28,9 @@ class AuroraStepper extends StatelessWidget {
   final double valueMinWidth;
   final String? decreaseLabel;
   final String? increaseLabel;
+
+  /// Opens a place to type the value. The value is underlined when set.
+  final VoidCallback? onValueTap;
 
   @override
   Widget build(BuildContext context) {
@@ -62,12 +67,19 @@ class AuroraStepper extends StatelessWidget {
                   value,
                   maxLines: 1,
                   softWrap: false,
-                  style: auroraSans(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    height: 1.35,
-                    color: c.ink,
-                  ),
+                  style:
+                      auroraSans(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        height: 1.35,
+                        color: c.ink,
+                      ).copyWith(
+                        decoration: onValueTap == null
+                            ? null
+                            : TextDecoration.underline,
+                        decorationStyle: TextDecorationStyle.dotted,
+                        decorationColor: c.mute,
+                      ),
                 ),
               ),
             ),
@@ -88,7 +100,21 @@ class AuroraStepper extends StatelessWidget {
               foregroundColor: c.ink,
               iconSize: 16,
             ),
-            valueBox,
+            if (onValueTap == null)
+              valueBox
+            else
+              AuroraPressable(
+                onTap: onValueTap,
+                semanticLabel: 'Type $semanticLabel, now $value',
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Center(
+                    widthFactor: 1,
+                    heightFactor: 1,
+                    child: valueBox,
+                  ),
+                ),
+              ),
             AuroraIconButton(
               icon: CustomPaint(
                 size: const Size(16, 16),

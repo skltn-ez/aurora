@@ -193,7 +193,7 @@ class _AnalyticsPaneState extends ConsumerState<AnalyticsPane> {
     );
     if (messenger == null) return;
     final bool laptop = LaptopLayout.of(context);
-    undoChange(ref.read(historyRepositoryProvider), e.id)
+    undoChange(ref.read(historyRepositoryProvider), e)
         .then((String? refusal) {
           showMoneyToast(messenger, refusal ?? 'Undone', laptop: laptop);
         })

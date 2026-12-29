@@ -204,6 +204,7 @@ class ChangeEntry {
     required this.summary,
     required this.undone,
     this.undoOf,
+    this.earlierIds = const <String>[],
   });
 
   final String id;
@@ -222,6 +223,10 @@ class ChangeEntry {
   /// The change this row undid, when it is an undo row. Screens hide Undo
   /// on those rows.
   final String? undoOf;
+
+  /// Earlier steps of the same adjustment that this entry stands for, newest
+  /// first. Undo goes back to before the oldest of them.
+  final List<String> earlierIds;
 }
 
 /// Analytics totals: changes per day for the last 7 days and per kind.

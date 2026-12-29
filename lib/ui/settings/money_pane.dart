@@ -2,6 +2,8 @@
 /// category, removable income categories the user added, and New category.
 library;
 
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../money/category_sheet.dart';
+import '../money/limit_sheet.dart';
 import '../money/money_format.dart';
 import '../money/money_providers.dart';
 import '../shared/shared.dart';
@@ -20,7 +23,8 @@ import 'settings_values.dart';
 /// One tap on a category limit: 500 major units, in minor units.
 const int _limitStepMinor = 50000;
 
-/// The smallest limit, matching the category sheet's floor.
+/// Where the minus button stops, matching the category sheet. A typed limit
+/// may be lower.
 const int _limitFloorMinor = 50000;
 
 /// Settings > Money.
@@ -118,13 +122,23 @@ class MoneyPane extends ConsumerWidget {
       rows.add(
         SettingsStepperRow(
           label: cat.name,
-          value: formatWhole(limit, currency: currency),
+          value: formatMinor(limit, currency: currency),
+          onValueTap: () => _typeLimit(context, ref, cat, limit, currency),
           removeLabel: cat.builtin ? null : 'Remove',
           onRemove: cat.builtin
               ? null
               : () => _dropExpense(context, ref, cat, cats),
-          onDecrease: () => _setLimit(context, ref, cat, limit, -1, currency),
-          onIncrease: () => _setLimit(context, ref, cat, limit, 1, currency),
+          onDecrease: limit <= _limitFloorMinor
+              ? null
+              : () => _saveLimit(
+                  context,
+                  ref,
+                  cat,
+                  math.max(_limitFloorMinor, limit - _limitStepMinor),
+                  currency,
+                ),
+          onIncrease: () =>
+              _saveLimit(context, ref, cat, limit + _limitStepMinor, currency),
         ),
       );
     }
@@ -151,23 +165,35 @@ class MoneyPane extends ConsumerWidget {
     return settingsPaneBody(
       rows,
       'Your monthly budget is these limits added up: '
-      '${formatWhole(budget, currency: currency)}.',
+      '${formatMinor(budget, currency: currency)}.',
     );
   }
 
-  Future<void> _setLimit(
+  /// Lets the person type the limit instead of stepping to it.
+  Future<void> _typeLimit(
     BuildContext context,
     WidgetRef ref,
     Category cat,
     int current,
-    int direction,
     String currency,
   ) async {
-    final int next = direction < 0
-        ? (current <= _limitFloorMinor
-              ? _limitFloorMinor
-              : current - _limitStepMinor)
-        : current + _limitStepMinor;
+    final int? typed = await showLimitSheet(
+      context,
+      name: cat.name,
+      currentMinor: current,
+      currency: currency,
+    );
+    if (typed == null || typed == current || !context.mounted) return;
+    await _saveLimit(context, ref, cat, typed, currency);
+  }
+
+  Future<void> _saveLimit(
+    BuildContext context,
+    WidgetRef ref,
+    Category cat,
+    int next,
+    String currency,
+  ) async {
     final ScaffoldMessengerState messenger = ScaffoldMessenger.of(context);
     final HistoryRepository history = ref.read(historyRepositoryProvider);
     final MoneyRepository repo = ref.read(moneyRepositoryProvider);
@@ -177,7 +203,7 @@ class MoneyPane extends ConsumerWidget {
       write: () => repo.updateCategory(
         cat.copyWith(monthlyLimitMinor: Value<int?>(next)),
       ),
-      message: '${cat.name} limit ${formatWhole(next, currency: currency)}',
+      message: '${cat.name} limit ${formatMinor(next, currency: currency)}',
       failureMessage: "Couldn't save that. Try again.",
     );
   }

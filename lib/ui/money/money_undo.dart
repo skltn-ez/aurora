@@ -68,11 +68,10 @@ VoidCallback undoAction(
       });
 };
 
-/// Undoes one change-log row directly — the Insights history list works on
-/// single rows. Returns a short message when Undo could not be applied, or
+/// Undoes one entry of the Analytics history, with every step it stands for. Returns a short message when Undo could not be applied, or
 /// null when it worked.
-Future<String?> undoChange(HistoryRepository history, String changeId) async {
-  final UndoResult result = await history.undo(changeId);
+Future<String?> undoChange(HistoryRepository history, ChangeEntry entry) async {
+  final UndoResult result = await history.undoEntry(entry);
   if (result is UndoApplied) return null;
   return _undoRefusal(result);
 }

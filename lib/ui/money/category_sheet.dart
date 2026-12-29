@@ -4,6 +4,8 @@
 /// Add button) can pick it.
 library;
 
+import 'dart:math' as math;
+
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +13,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app_providers.dart';
 import '../../data/data.dart';
 import '../shared/shared.dart';
+import 'limit_sheet.dart';
 import 'money_format.dart';
 import 'money_providers.dart';
 import 'money_undo.dart';
@@ -18,7 +21,8 @@ import 'money_undo.dart';
 /// How far one tap on the limit stepper moves it: Rs 500 in minor units.
 const int _limitStepMinor = 50000;
 
-/// The smallest limit the stepper allows, Rs 500 — the design's floor.
+/// Where the minus button stops, Rs 500 — the design's floor. A typed limit
+/// may be lower.
 const int _limitFloorMinor = 50000;
 
 /// Opens the category sheet. [categoryId] edits that category; without it a
@@ -80,6 +84,17 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
         : widget.kind == 'expense'
         ? 200000
         : null;
+  }
+
+  Future<void> _typeLimit(int current, String currency) async {
+    final int? typed = await showLimitSheet(
+      context,
+      name: _name.text.trim(),
+      currentMinor: current,
+      currency: currency,
+    );
+    if (typed == null || !mounted) return;
+    setState(() => _limitMinor = typed);
   }
 
   bool _taken(List<Category> cats, String kind, String name) {
@@ -306,15 +321,17 @@ class _CategorySheetState extends ConsumerState<_CategorySheet> {
                   ),
                   Flexible(
                     child: AuroraStepper(
-                      value: formatWhole(limitShown, currency: currency),
+                      value: formatMinor(limitShown, currency: currency),
                       semanticLabel: 'monthly limit',
                       valueMinWidth: 84,
-                      onDecrease: limitShown <= 0
+                      onValueTap: () => _typeLimit(limitShown, currency),
+                      onDecrease: limitShown <= _limitFloorMinor
                           ? null
                           : () => setState(
-                              () => _limitMinor = limitShown <= _limitFloorMinor
-                                  ? _limitFloorMinor
-                                  : limitShown - _limitStepMinor,
+                              () => _limitMinor = math.max(
+                                _limitFloorMinor,
+                                limitShown - _limitStepMinor,
+                              ),
                             ),
                       onIncrease: () => setState(
                         () => _limitMinor = limitShown + _limitStepMinor,

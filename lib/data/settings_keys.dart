@@ -93,3 +93,20 @@ const Set<String> phoneOnlySettings = <String>{
   SettingKeys.timerLastShown,
   SettingKeys.greetingState,
 };
+
+/// Notes the app keeps for itself: when it last synced or checked, and the
+/// zone it read from the phone. Nobody set these, so history leaves them out.
+const Set<String> _appNotes = <String>{
+  'welcomeDone',
+  'calendarLastSync',
+  'calendarSyncFailed',
+  'updateLastCheckedAt',
+  'reminderZone',
+  SettingKeys.timeZone,
+};
+
+/// Whether [key] is the app's own bookkeeping and not a choice of the user.
+bool isInternalSetting(String key) =>
+    phoneOnlySettings.contains(key) ||
+    _appNotes.contains(key) ||
+    key.startsWith('online.');

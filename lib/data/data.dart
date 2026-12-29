@@ -7,6 +7,7 @@ export 'defaults.dart';
 export 'habit_times.dart';
 export 'event_identity.dart';
 export 'export.dart';
+export 'history_view.dart';
 export 'ids.dart';
 export 'models.dart';
 export 'read_aloud.dart';
