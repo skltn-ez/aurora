@@ -99,6 +99,25 @@ class FakeAssistant implements Assistant {
   @override
   Future<void> clearChat() async => clearChatCalls++;
 
+  /// What each delete asked for; null stands for the whole conversation.
+  final List<Set<String>?> deletes = <Set<String>?>[];
+  List<ChatEntry> _beforeDelete = <ChatEntry>[];
+
+  @override
+  Future<DeletedMessages> deleteMessages(Set<String>? ids) async {
+    deletes.add(ids);
+    _beforeDelete = chat;
+    emit(<ChatEntry>[
+      for (final ChatEntry e in chat)
+        if (ids != null && !ids.contains(e.id)) e,
+    ]);
+    return DeletedMessages(_beforeDelete.length - chat.length);
+  }
+
+  @override
+  Future<void> restoreMessages(DeletedMessages deleted) async =>
+      emit(_beforeDelete);
+
   @override
   Future<PhotoReadiness> photoReadiness() async {
     readinessCalls++;
