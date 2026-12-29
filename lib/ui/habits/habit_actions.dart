@@ -96,9 +96,13 @@ class HabitActions {
   );
 
   /// Save changes to an existing habit. [steps] replaces the routine steps
-  /// (pass an empty list for habits that are not routines).
-  Future<void> update(Habit habit, {required List<String> steps}) =>
-      habits.updateHabit(habit, steps: steps);
+  /// (pass an empty list for habits that are not routines), and [stepsFrom]
+  /// says where each of them was before.
+  Future<void> update(
+    Habit habit, {
+    required List<String> steps,
+    List<int?>? stepsFrom,
+  }) => habits.updateHabit(habit, steps: steps, stepsFrom: stepsFrom);
 
   Future<void> delete(String habitId) => habits.deleteHabit(habitId);
 }

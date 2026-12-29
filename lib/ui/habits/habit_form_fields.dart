@@ -115,86 +115,104 @@ class HabitGoalBlock extends StatelessWidget {
   }
 }
 
-/// The ordered routine step fields with their remove buttons and "Add a
-/// step" link.
-class HabitStepsEditor extends StatelessWidget {
+/// The ordered routine step fields with their drag handles, remove buttons and
+/// "Add a step" link.
+class HabitStepsEditor extends StatefulWidget {
   const HabitStepsEditor({
     super.key,
     required this.steps,
     required this.onAddStep,
     required this.onDropStep,
+    required this.onMoveStep,
   });
 
   final List<TextEditingController> steps;
   final VoidCallback onAddStep;
   final ValueChanged<int> onDropStep;
 
+  /// Moves the step at `from` so that it ends up at index `to`.
+  final void Function(int from, int to) onMoveStep;
+
+  @override
+  State<HabitStepsEditor> createState() => _HabitStepsEditorState();
+}
+
+class _HabitStepsEditorState extends State<HabitStepsEditor> {
+  /// The list itself never scrolls, the sheet around it does, so a drag near
+  /// the sheet's edge has to scroll the sheet.
+  EdgeDraggingAutoScroller? _scroller;
+  bool _dragging = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ScrollableState? sheet = Scrollable.maybeOf(context);
+    if (sheet == _scroller?.scrollable) return;
+    _scroller?.stopAutoScroll();
+    _scroller = sheet == null
+        ? null
+        : EdgeDraggingAutoScroller(sheet, velocityScalar: 30);
+  }
+
+  @override
+  void dispose() {
+    _scroller?.stopAutoScroll();
+    super.dispose();
+  }
+
+  void _dragStarted(int _) {
+    _dragging = true;
+    // An open keyboard would cover half the list.
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  void _dragEnded(int _) {
+    _dragging = false;
+    _scroller?.stopAutoScroll();
+  }
+
+  void _pointerMoved(PointerMoveEvent event) {
+    if (!_dragging) return;
+    _scroller?.startAutoScrollIfNecessary(
+      Rect.fromCenter(center: event.position, width: 1, height: 72),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final AuroraTheme theme = AuroraTheme.of(context);
     final AuroraColors c = theme.colors;
+    final List<TextEditingController> steps = widget.steps;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 8,
       children: <Widget>[
-        for (int i = 0; i < steps.length; i++)
-          Container(
-            padding: const EdgeInsets.only(right: 2),
-            decoration: BoxDecoration(
-              color: c.soft,
-              borderRadius: BorderRadius.circular(theme.radii.r16),
-            ),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: Row(
-                    children: <Widget>[
-                      const SizedBox(width: 16),
-                      Text(
-                        '${i + 1}.',
-                        style: theme.text.body16.copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: c.mute,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: AuroraTextField(
-                          key: ValueKey<Object>(steps[i]),
-                          controller: steps[i],
-                          hintText: 'What comes next?',
-                          semanticLabel: 'Step ${i + 1}',
-                          style: theme.text.body16,
-                          filled: false,
-                          borderRadius: 6,
-                          minHeight: 46,
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (steps.length > 1)
-                  Semantics(
-                    button: true,
-                    label: 'Remove step ${i + 1}',
-                    child: GestureDetector(
-                      onTap: () => onDropStep(i),
-                      behavior: HitTestBehavior.opaque,
-                      child: SizedBox(
-                        width: 44,
-                        height: 46,
-                        child: Center(
-                          child: Icon(Icons.close, size: 16, color: c.mute3),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
+        Listener(
+          onPointerMove: _pointerMoved,
+          child: ReorderableListView.builder(
+            shrinkWrap: true,
+            primary: false,
+            padding: EdgeInsets.zero,
+            physics: const NeverScrollableScrollPhysics(),
+            buildDefaultDragHandles: false,
+            itemCount: steps.length,
+            onReorderStart: _dragStarted,
+            onReorderEnd: _dragEnded,
+            onReorderItem: widget.onMoveStep,
+            proxyDecorator: (Widget child, int _, Animation<double> lift) =>
+                _LiftedStep(lift: lift, child: child),
+            itemBuilder: (BuildContext context, int i) => Padding(
+              key: ObjectKey(steps[i]),
+              padding: const EdgeInsets.only(bottom: 8),
+              child: _HabitStepField(
+                controller: steps[i],
+                index: i,
+                onDrop: steps.length > 1 ? () => widget.onDropStep(i) : null,
+              ),
             ),
           ),
+        ),
         AuroraPressable(
-          onTap: onAddStep,
+          onTap: widget.onAddStep,
           semanticLabel: 'Add a step',
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 44),
@@ -212,6 +230,140 @@ class HabitStepsEditor extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// A step while it is being dragged: a soft shadow under the same field.
+class _LiftedStep extends StatelessWidget {
+  const _LiftedStep({required this.lift, required this.child});
+
+  final Animation<double> lift;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    return AnimatedBuilder(
+      animation: lift,
+      builder: (BuildContext context, Widget? child) => Stack(
+        children: <Widget>[
+          // The item carries the 8 px gap below it, which casts no shadow.
+          Positioned.fill(
+            bottom: 8,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(theme.radii.r16),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.22 * lift.value),
+                    blurRadius: 16,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          child!,
+        ],
+      ),
+      child: Material(type: MaterialType.transparency, child: child),
+    );
+  }
+}
+
+/// One step: drag handle, number, text and remove button. A step on its own
+/// (null [onDrop]) can be neither moved nor removed.
+class _HabitStepField extends StatelessWidget {
+  const _HabitStepField({
+    required this.controller,
+    required this.index,
+    required this.onDrop,
+  });
+
+  final TextEditingController controller;
+  final int index;
+  final VoidCallback? onDrop;
+
+  @override
+  Widget build(BuildContext context) {
+    final AuroraTheme theme = AuroraTheme.of(context);
+    final AuroraColors c = theme.colors;
+    return Container(
+      padding: const EdgeInsets.only(right: 2),
+      decoration: BoxDecoration(
+        color: c.soft,
+        borderRadius: BorderRadius.circular(theme.radii.r16),
+      ),
+      child: Row(
+        children: <Widget>[
+          if (onDrop == null)
+            const SizedBox(width: 16)
+          else
+            ReorderableDragStartListener(
+              index: index,
+              child: Semantics(
+                label: 'Drag to move step ${index + 1}',
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.grab,
+                  child: SizedBox(
+                    width: 44,
+                    height: 46,
+                    child: Center(
+                      child: Icon(
+                        Icons.drag_indicator,
+                        size: 20,
+                        color: c.mute3,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          // One width for every number, so the texts line up.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minWidth: MediaQuery.textScalerOf(context).scale(18),
+            ),
+            child: Text(
+              '${index + 1}.',
+              style: theme.text.body16.copyWith(
+                fontWeight: FontWeight.w600,
+                color: c.mute,
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AuroraTextField(
+              controller: controller,
+              hintText: 'What comes next?',
+              semanticLabel: 'Step ${index + 1}',
+              style: theme.text.body16,
+              filled: false,
+              borderRadius: 6,
+              minHeight: 46,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+            ),
+          ),
+          if (onDrop != null)
+            Semantics(
+              button: true,
+              label: 'Remove step ${index + 1}',
+              child: GestureDetector(
+                onTap: onDrop,
+                behavior: HitTestBehavior.opaque,
+                child: SizedBox(
+                  width: 44,
+                  height: 46,
+                  child: Center(
+                    child: Icon(Icons.close, size: 16, color: c.mute3),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

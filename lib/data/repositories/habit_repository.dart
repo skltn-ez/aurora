@@ -119,9 +119,15 @@ class HabitRepository {
   /// Replace a habit and (when [steps] is given) its routine steps. The note
   /// is trimmed to at most [habitNoteMaxLength] characters, and `atMost` only
   /// sticks for count habits.
+  ///
+  /// [stepsFrom] gives, for each of [steps], the position it had before, or
+  /// null for a new step. With it, today's done steps move along with their
+  /// steps. Earlier days only ever show how many steps were done, so they are
+  /// left as they were.
   Future<void> updateHabit(
     Habit habit, {
     List<String>? steps,
+    List<int?>? stepsFrom,
     String who = 'user',
   }) => db.transaction(() async {
     final before = {'habit:${habit.id}': await _snap.habit(habit.id)};
@@ -148,6 +154,9 @@ class HabitRepository {
             .into(db.habitSteps)
             .insert(HabitStep(habitId: habit.id, position: i, body: steps[i]));
       }
+      if (stepsFrom != null && habit.kind == 'steps') {
+        await _moveDoneSteps(habit.id, stepsFrom);
+      }
     }
     final after = {'habit:${habit.id}': await _snap.habit(habit.id)};
     await _recorder.record(
@@ -158,6 +167,23 @@ class HabitRepository {
       after: after,
     );
   });
+
+  /// Rewrites today's done positions after the steps changed places. Part of
+  /// [updateHabit]'s transaction, so its change-log row covers this too.
+  Future<void> _moveDoneSteps(String habitId, List<int?> stepsFrom) async {
+    final day = ctx.today();
+    final entry = await entryOn(habitId, day);
+    final done = _parseDoneSteps(entry?.doneSteps);
+    if (done == null) return;
+    final moved = [
+      for (var i = 0; i < stepsFrom.length; i++)
+        if (done.contains(stepsFrom[i])) i,
+    ].join(',');
+    if (moved == entry!.doneSteps) return;
+    await (db.update(db.habitEntries)
+          ..where((e) => e.habitId.equals(habitId) & e.day.equals(day)))
+        .write(HabitEntriesCompanion(doneSteps: Value(moved)));
+  }
 
   Future<void> deleteHabit(String habitId, {String who = 'user'}) =>
       db.transaction(() async {

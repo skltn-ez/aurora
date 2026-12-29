@@ -77,6 +77,11 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
   late final TextEditingController _name;
   late final TextEditingController _note;
   late final List<TextEditingController> _steps;
+
+  /// The saved position each loaded step came from, so today's ticks follow
+  /// their step when it moves. Steps added in the form are not in here.
+  final Map<TextEditingController, int> _stepsFrom =
+      <TextEditingController, int>{};
   late String _kind;
   late int _goal;
   late String _unit;
@@ -121,14 +126,18 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
     _repeat = repeat != null;
     _every = repeat?.every ?? 60;
     _until = repeat?.until ?? defaultHabitUntilMinutes;
-    final List<String> bodies = vm == null
-        ? const <String>[]
-        : vm.steps.map((HabitStep s) => s.body).toList();
+    final List<HabitStep> saved = vm?.steps ?? const <HabitStep>[];
     _steps = <TextEditingController>[
-      for (final String body in bodies) TextEditingController(text: body),
-      if (bodies.isEmpty && _kind == 'steps') TextEditingController(),
-      if (bodies.isEmpty && _kind == 'steps') TextEditingController(),
+      if (saved.isEmpty && _kind == 'steps') TextEditingController(),
+      if (saved.isEmpty && _kind == 'steps') TextEditingController(),
     ];
+    for (final HabitStep step in saved) {
+      final TextEditingController field = TextEditingController(
+        text: step.body,
+      );
+      _steps.add(field);
+      _stepsFrom[field] = step.position;
+    }
     if (_kind != 'steps' && _steps.isEmpty) {
       _steps.add(TextEditingController());
       _steps.add(TextEditingController());
@@ -195,8 +204,14 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
 
   void _dropStep(int index) {
     setState(() {
-      _steps.removeAt(index).dispose();
+      final TextEditingController field = _steps.removeAt(index);
+      _stepsFrom.remove(field);
+      field.dispose();
     });
+  }
+
+  void _moveStep(int from, int to) {
+    setState(() => _steps.insert(to, _steps.removeAt(from)));
   }
 
   void _toggleDay(int day) {
@@ -293,12 +308,17 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
   Future<void> _save() async {
     final String name = _name.text.trim();
     if (name.isEmpty || _days.isEmpty) return;
-    final List<String> steps = _kind == 'steps'
+    final List<TextEditingController> filled = _kind == 'steps'
         ? _steps
-              .map((TextEditingController c) => c.text.trim())
-              .where((String s) => s.isNotEmpty)
+              .where((TextEditingController c) => c.text.trim().isNotEmpty)
               .toList()
-        : const <String>[];
+        : const <TextEditingController>[];
+    final List<String> steps = <String>[
+      for (final TextEditingController c in filled) c.text.trim(),
+    ];
+    final List<int?> stepsFrom = <int?>[
+      for (final TextEditingController c in filled) _stepsFrom[c],
+    ];
     // A routine with no steps left is a plain check-off, as the design does.
     final String kind = _kind == 'steps' && steps.isEmpty ? 'check' : _kind;
     final repeat = _repeat && _remind != null
@@ -344,7 +364,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
             gapNudge: _gapNudge,
             zone: zone,
           );
-          await actions.update(updated, steps: steps);
+          await actions.update(updated, steps: steps, stepsFrom: stepsFrom);
         }
       },
       message: widget.editing == null ? '$name added' : '$name saved',
@@ -456,6 +476,7 @@ class _HabitFormState extends ConsumerState<_HabitForm> {
               steps: _steps,
               onAddStep: _addStep,
               onDropStep: _dropStep,
+              onMoveStep: _moveStep,
             ),
           HabitNoteField(controller: _note, onChanged: _noteChanged),
           HabitDaysPicker(selected: _days, onToggle: _toggleDay),
