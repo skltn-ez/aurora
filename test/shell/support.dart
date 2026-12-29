@@ -223,6 +223,13 @@ class QuietAssistant implements Assistant {
   Future<void> clearChat() async {}
 
   @override
+  Future<DeletedMessages> deleteMessages(Set<String>? ids) async =>
+      const DeletedMessages(0);
+
+  @override
+  Future<void> restoreMessages(DeletedMessages deleted) async {}
+
+  @override
   Future<PhotoReadiness> photoReadiness() async => PhotoReadiness.needsKey;
 
   @override

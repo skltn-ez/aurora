@@ -20,6 +20,7 @@ import '../today/today_toast.dart';
 import 'talk_composer.dart';
 import 'talk_fix.dart';
 import 'talk_list.dart';
+import 'talk_select.dart';
 import 'talk_speech.dart';
 
 /// Talk page. [onBack] leaves the page; the camera, keys and memory buttons
@@ -138,6 +139,9 @@ class _TalkPageState extends ConsumerState<TalkPage>
   /// The last listen heard nothing, so the missed line shows.
   bool _missed = false;
 
+  /// The messages picked for deleting, or null when none are being picked.
+  Set<String>? _selected;
+
   // Fixing a heard message.
   String? _fixingId;
   String _keptDraft = '';
@@ -189,6 +193,10 @@ class _TalkPageState extends ConsumerState<TalkPage>
   /// In the browser panel Enter sends and Shift+Enter makes a new line.
   bool _onHardwareKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
+    if (event.logicalKey == LogicalKeyboardKey.escape && _selected != null) {
+      _stopSelecting();
+      return true;
+    }
     if (event.logicalKey != LogicalKeyboardKey.enter &&
         event.logicalKey != LogicalKeyboardKey.numpadEnter) {
       return false;
@@ -353,6 +361,8 @@ class _TalkPageState extends ConsumerState<TalkPage>
     setState(() {
       _entries = List<ChatEntry>.of(entries);
       _syncFixingLocked();
+      _selected?.retainAll(entries.map((ChatEntry e) => e.id).toSet());
+      if (entries.isEmpty) _selected = null;
     });
     _maybeScroll();
   }
@@ -801,6 +811,78 @@ class _TalkPageState extends ConsumerState<TalkPage>
     }
   }
 
+  // ---------------------------------------------------------------
+  // Deleting messages
+  // ---------------------------------------------------------------
+
+  /// Starts picking messages, with [first] already picked when one was held.
+  void _startSelecting([ChatEntry? first]) {
+    unawaited(_stopReading());
+    _cancelVoice();
+    _cancelFix();
+    _focus.unfocus();
+    setState(() => _selected = <String>{if (first != null) first.id});
+  }
+
+  void _stopSelecting() => setState(() => _selected = null);
+
+  void _select(ChatEntry entry) {
+    final Set<String>? selected = _selected;
+    if (selected == null) {
+      unawaited(HapticFeedback.selectionClick());
+      _startSelecting(entry);
+      return;
+    }
+    setState(() {
+      if (!selected.remove(entry.id)) selected.add(entry.id);
+    });
+  }
+
+  bool get _allSelected => _selected?.length == _entries.length;
+
+  void _selectAll() => setState(() {
+    _selected = _allSelected
+        ? <String>{}
+        : _entries.map((ChatEntry e) => e.id).toSet();
+  });
+
+  Future<void> _deleteSelected() async {
+    final Set<String>? selected = _selected;
+    if (selected == null || selected.isEmpty) return;
+    final bool addedSomething = _entries.any(
+      (ChatEntry e) =>
+          e is CardEntry &&
+          e.state == CardState.added &&
+          selected.contains(e.id),
+    );
+    // All means all: only the newest part of a long conversation is listed.
+    final Set<String>? ids = _allSelected ? null : Set<String>.of(selected);
+    _stopSelecting();
+    final DeletedMessages deleted;
+    try {
+      deleted = await _assistant.deleteMessages(ids);
+    } catch (_) {
+      _toast("Couldn't delete that. Try again.");
+      return;
+    }
+    final String done = deleted.count == 1
+        ? 'Message deleted'
+        : '${deleted.count} messages deleted';
+    _toast(
+      addedSomething ? '$done. What was added stays.' : done,
+      actionLabel: 'Undo',
+      onAction: () => unawaited(_restore(deleted)),
+    );
+  }
+
+  Future<void> _restore(DeletedMessages deleted) async {
+    try {
+      await _assistant.restoreMessages(deleted);
+    } catch (_) {
+      _toast("Couldn't undo that. Try again.");
+    }
+  }
+
   VoidCallback? _actionFor(TextAction? action) {
     if (action == null) return null;
     return switch (action) {
@@ -886,6 +968,7 @@ class _TalkPageState extends ConsumerState<TalkPage>
       if (_atBottom) _maybeScroll();
     }
 
+    final bool offerDelete = _entries.isNotEmpty && _selected == null;
     final Widget content = BackdropGroup(
       child: Stack(
         children: <Widget>[
@@ -907,6 +990,8 @@ class _TalkPageState extends ConsumerState<TalkPage>
                 onReject: _reject,
                 fixingId: _fixingId,
                 onFix: _startFix,
+                selected: _selected,
+                onSelect: _select,
               ),
             ),
           ),
@@ -940,7 +1025,9 @@ class _TalkPageState extends ConsumerState<TalkPage>
             left: 16,
             top: topOffset,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: mq.size.width - 32),
+              constraints: BoxConstraints(
+                maxWidth: mq.size.width - 32 - (offerDelete ? 68 : 0),
+              ),
               child: Semantics(
                 container: true,
                 explicitChildNodes: true,
@@ -948,60 +1035,98 @@ class _TalkPageState extends ConsumerState<TalkPage>
                 child: AuroraGlassPill(
                   key: _topBarKey,
                   radius: 30,
-                  padding: const EdgeInsets.fromLTRB(6, 6, 24, 6),
+                  padding: EdgeInsets.fromLTRB(
+                    6,
+                    6,
+                    _selected == null ? 24 : 6,
+                    6,
+                  ),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 48),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        if (widget.showBack) ...<Widget>[
-                          AuroraIconButton(
-                            icon: Icon(
-                              Icons.chevron_left,
-                              size: 24,
-                              color: c.ink,
-                            ),
-                            semanticLabel: 'Back',
-                            onPressed: () {
-                              _left = true;
-                              unawaited(_stopReading());
-                              widget.onBack();
-                            },
-                            backgroundColor: Colors.transparent,
-                            foregroundColor: c.ink,
+                    child: _selected != null
+                        ? TalkSelectBar(
+                            count: _selected!.length,
+                            all: _allSelected,
+                            onCancel: _stopSelecting,
+                            onAll: _selectAll,
+                            onDelete: () => unawaited(_deleteSelected()),
+                          )
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              if (widget.showBack) ...<Widget>[
+                                AuroraIconButton(
+                                  icon: Icon(
+                                    Icons.chevron_left,
+                                    size: 24,
+                                    color: c.ink,
+                                  ),
+                                  semanticLabel: 'Back',
+                                  onPressed: () {
+                                    _left = true;
+                                    unawaited(_stopReading());
+                                    widget.onBack();
+                                  },
+                                  backgroundColor: Colors.transparent,
+                                  foregroundColor: c.ink,
+                                ),
+                                const SizedBox(width: 10),
+                              ] else
+                                const SizedBox(width: 4),
+                              AuroraFace(kind: face, size: 40, mood: mood),
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: AuroraScriptTitle(
+                                  widget.panel ? 'Talk' : 'Aurora',
+                                  style: theme.text.script34,
+                                ),
+                              ),
+                              if (_reading) ...<Widget>[
+                                const SizedBox(width: 4),
+                                AuroraIconButton(
+                                  icon: Icon(
+                                    Icons.volume_up_rounded,
+                                    size: 20,
+                                    color: c.ink,
+                                  ),
+                                  semanticLabel: 'Stop reading',
+                                  onPressed: () => unawaited(_stopReading()),
+                                  backgroundColor: Colors.transparent,
+                                  foregroundColor: c.ink,
+                                ),
+                              ],
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                        ] else
-                          const SizedBox(width: 4),
-                        AuroraFace(kind: face, size: 40, mood: mood),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: AuroraScriptTitle(
-                            widget.panel ? 'Talk' : 'Aurora',
-                            style: theme.text.script34,
-                          ),
-                        ),
-                        if (_reading) ...<Widget>[
-                          const SizedBox(width: 4),
-                          AuroraIconButton(
-                            icon: Icon(
-                              Icons.volume_up_rounded,
-                              size: 20,
-                              color: c.ink,
-                            ),
-                            semanticLabel: 'Stop reading',
-                            onPressed: () => unawaited(_stopReading()),
-                            backgroundColor: Colors.transparent,
-                            foregroundColor: c.ink,
-                          ),
-                        ],
-                      ],
-                    ),
                   ),
                 ),
               ),
             ),
           ),
+          if (offerDelete)
+            Positioned(
+              right: 16,
+              top: topOffset,
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                sortKey: const OrdinalSortKey(0.5),
+                child: AuroraGlassPill(
+                  radius: 30,
+                  padding: const EdgeInsets.all(6),
+                  child: AuroraIconButton(
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 22,
+                      color: c.ink,
+                    ),
+                    semanticLabel: 'Delete messages',
+                    onPressed: _startSelecting,
+                    backgroundColor: Colors.transparent,
+                    foregroundColor: c.ink,
+                  ),
+                ),
+              ),
+            ),
           Positioned(
             left: 0,
             right: 0,
@@ -1013,30 +1138,33 @@ class _TalkPageState extends ConsumerState<TalkPage>
               child: Padding(
                 key: _bottomBarKey,
                 padding: EdgeInsets.only(top: 6, bottom: bottomSafe),
-                child: TalkComposer(
-                  hints: _hints,
-                  listening: _listening,
-                  missed: _missed,
-                  spoke: _spoke,
-                  level: _level,
-                  draft: _draft,
-                  focusNode: _focus,
-                  scrollController: _draftScroll,
-                  onDraftChanged: _onDraftChanged,
-                  onSend: (String text) => _send(text, heard: _heardInBox),
-                  onHint: _sendHint,
-                  onCamera: _leaveFor(widget.onOpenCamera),
-                  onSpeak: _startListening,
-                  onStop: _finishListening,
-                  voiceEnabled: widget.voice,
-                  sendAlways: widget.panel,
-                  cameraLabel: widget.panel
-                      ? 'Add a photo'
-                      : 'Take a food photo',
-                  fixHintText: _fixing
-                      ? talkFixHint(draftEmpty: _draft.text.trim().isEmpty)
-                      : null,
-                  onCancelFix: _fixing ? _cancelFix : null,
+                child: TalkWhileSelecting(
+                  selecting: _selected != null,
+                  child: TalkComposer(
+                    hints: _hints,
+                    listening: _listening,
+                    missed: _missed,
+                    spoke: _spoke,
+                    level: _level,
+                    draft: _draft,
+                    focusNode: _focus,
+                    scrollController: _draftScroll,
+                    onDraftChanged: _onDraftChanged,
+                    onSend: (String text) => _send(text, heard: _heardInBox),
+                    onHint: _sendHint,
+                    onCamera: _leaveFor(widget.onOpenCamera),
+                    onSpeak: _startListening,
+                    onStop: _finishListening,
+                    voiceEnabled: widget.voice,
+                    sendAlways: widget.panel,
+                    cameraLabel: widget.panel
+                        ? 'Add a photo'
+                        : 'Take a food photo',
+                    fixHintText: _fixing
+                        ? talkFixHint(draftEmpty: _draft.text.trim().isEmpty)
+                        : null,
+                    onCancelFix: _fixing ? _cancelFix : null,
+                  ),
                 ),
               ),
             ),
@@ -1045,10 +1173,17 @@ class _TalkPageState extends ConsumerState<TalkPage>
       ),
     );
     if (widget.panel) return ColoredBox(color: c.ground, child: content);
-    return Scaffold(
-      backgroundColor: c.ground,
-      resizeToAvoidBottomInset: false,
-      body: content,
+    // Back first leaves the picking, then the page.
+    return PopScope(
+      canPop: _selected == null,
+      onPopInvokedWithResult: (bool popped, Object? _) {
+        if (!popped && _selected != null) _stopSelecting();
+      },
+      child: Scaffold(
+        backgroundColor: c.ground,
+        resizeToAvoidBottomInset: false,
+        body: content,
+      ),
     );
   }
 }

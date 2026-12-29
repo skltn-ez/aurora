@@ -670,6 +670,21 @@ class AssistantEngine implements Assistant {
     if (!_changes.isClosed) _changes.add(null);
   });
 
+  @override
+  Future<DeletedMessages> deleteMessages(Set<String>? ids) =>
+      _writes.run(() async {
+        final deleted = await _store.deleteMessages(ids);
+        // A question that was deleted no longer waits for its answer.
+        if (deleted.newest) _clearPending();
+        return deleted;
+      });
+
+  @override
+  Future<void> restoreMessages(DeletedMessages deleted) =>
+      _writes.run(() async {
+        if (deleted is DeletedRows) await _store.restoreMessages(deleted);
+      });
+
   // ------------------------------------------------------------------
   // Photos
   // ------------------------------------------------------------------
